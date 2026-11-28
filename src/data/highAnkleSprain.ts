@@ -308,7 +308,7 @@ export const HIGH_ANKLE_QUIZ: readonly HighAnkleQuizStep[] = [
     kind: 'type',
     id: 'type-mechanism',
     region: 'MECHANISM',
-    prompt: 'Type the mechanism of a high ankle sprain.',
+    prompt: 'What is the mechanism of a high ankle sprain?',
     official: 'dorsiflexion, eversion, and tibial internal rotation',
     aliases: [
       'dorsiflexion and eversion with tibial internal rotation',
@@ -322,8 +322,7 @@ export const HIGH_ANKLE_QUIZ: readonly HighAnkleQuizStep[] = [
     choices: [
       'dorsiflexion, eversion, and tibial internal rotation',
       'inversion and plantarflexion',
-      'pain with external rotation of the foot',
-      'mid-calf squeeze',
+      'axial load on a plantarflexed foot',
     ],
     hint: 'The ankle goes up and out, and the tibia turns in.',
     reveal: 'The mechanism is dorsiflexion and eversion of the ankle with internal rotation of the tibia.',
@@ -423,9 +422,9 @@ export const HIGH_ANKLE_QUIZ: readonly HighAnkleQuizStep[] = [
     ],
     choices: [
       'pain around the syndesmosis; fracture, contusion, and compartment syndrome ruled out',
-      'pain with external rotation of the foot',
-      'mid-calf squeeze',
-      'inversion and plantarflexion',
+      'no pain around the syndesmosis',
+      'mid-calf squeeze is clear',
+      'pain with external rotation of the foot, without a mid-calf squeeze',
     ],
     hint: 'A positive test is pain at the syndesmosis. The lecture will not read that test until something more serious is out of the way.',
     reveal:
@@ -450,9 +449,8 @@ export const HIGH_ANKLE_QUIZ: readonly HighAnkleQuizStep[] = [
     ],
     choices: [
       'pain with external rotation of the foot',
-      'mid-calf squeeze',
-      'pain around the syndesmosis; fracture, contusion, and compartment syndrome ruled out',
-      'inversion and plantarflexion',
+      'pain around the syndesmosis on a mid-calf squeeze',
+      'pain with inversion and plantarflexion',
     ],
     hint: 'Stabilise the tibia. Turn the foot out. Pain means the test is positive.',
     reveal:
@@ -464,7 +462,7 @@ export const HIGH_ANKLE_QUIZ: readonly HighAnkleQuizStep[] = [
     kind: 'type',
     id: 'type-phase-1',
     region: 'PHASE 1',
-    prompt: 'Type the Phase 1 precautions in this high-ankle pathway.',
+    prompt: 'What are the Phase 1 precautions in this high-ankle pathway?',
     official: 'non-weight bearing with crutches, then a CAM boot; avoid painful dorsiflexion and eversion',
     aliases: [
       'non-weight bearing with crutches, then a CAM boot; avoid painful dorsiflexion and eversion',
@@ -480,8 +478,7 @@ export const HIGH_ANKLE_QUIZ: readonly HighAnkleQuizStep[] = [
     choices: [
       'non-weight bearing with crutches, then a CAM boot; avoid painful dorsiflexion and eversion',
       'jog-to-run, then cutting and pivoting',
-      'dorsiflexion, eversion, and tibial internal rotation',
-      'mid-calf squeeze',
+      'full weight bearing and early cutting',
     ],
     hint: 'Protection first. The motions to avoid are the same ones in the mechanism.',
     reveal:
@@ -493,7 +490,7 @@ export const HIGH_ANKLE_QUIZ: readonly HighAnkleQuizStep[] = [
     kind: 'type',
     id: 'type-phase-4',
     region: 'PHASE 4',
-    prompt: 'Type the Phase 4 work in this high-ankle pathway.',
+    prompt: 'What is the Phase 4 work in this high-ankle pathway?',
     official: 'jog-to-run, then cutting and pivoting',
     aliases: [
       'jog-to-run, then cutting and pivoting',
@@ -507,8 +504,7 @@ export const HIGH_ANKLE_QUIZ: readonly HighAnkleQuizStep[] = [
     choices: [
       'jog-to-run, then cutting and pivoting',
       'non-weight bearing with crutches, then a CAM boot; avoid painful dorsiflexion and eversion',
-      'pain with external rotation of the foot',
-      'mid-calf squeeze',
+      'control pain and swelling only, with no running',
     ],
     hint: 'Return to activity: run, then cut and pivot, then the sport. Clearance is not yours alone.',
     reveal:

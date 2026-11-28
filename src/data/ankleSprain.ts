@@ -277,7 +277,7 @@ export const ANKLE_QUIZ: readonly AnkleQuizStep[] = [
     kind: 'type',
     id: 'type-mechanism',
     region: 'MECHANISM',
-    prompt: 'Type the mechanism of this ankle sprain.',
+    prompt: 'What is the mechanism of this ankle sprain?',
     official: 'inversion and plantarflexion',
     aliases: [
       'inversion and plantarflexion',
@@ -294,9 +294,8 @@ export const ANKLE_QUIZ: readonly AnkleQuizStep[] = [
     ],
     choices: [
       'inversion and plantarflexion',
-      'anterior talofibular ligament',
-      'calcaneofibular ligament',
-      'plyometrics, agility, and sport-specific training',
+      'dorsiflexion, eversion, and tibial internal rotation',
+      'axial load on a plantarflexed foot',
     ],
     hint: 'The sole turns inward, and the foot points down.',
     reveal:
@@ -306,7 +305,7 @@ export const ANKLE_QUIZ: readonly AnkleQuizStep[] = [
     kind: 'type',
     id: 'type-pathway',
     region: 'PHASE 3',
-    prompt: 'Type the Phase 3 work in this Grade II ankle pathway.',
+    prompt: 'What is the Phase 3 work in this Grade II ankle pathway?',
     official: 'plyometrics, agility, and sport-specific training',
     aliases: [
       'plyometrics, agility, and sport training',
@@ -326,9 +325,8 @@ export const ANKLE_QUIZ: readonly AnkleQuizStep[] = [
     ],
     choices: [
       'plyometrics, agility, and sport-specific training',
-      'inversion and plantarflexion',
-      'anterior talofibular ligament',
-      'calcaneofibular ligament',
+      'RICE, pain-free range of motion, and isometrics',
+      'progressive weight-bearing, strengthening, and single-leg balance',
     ],
     hint: 'Return-to-sport work: hopping and jumping, then agility, then the sport itself.',
     reveal:

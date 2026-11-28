@@ -134,6 +134,8 @@ assert(startDisabledReason(0) === 'Nothing matches these filters', 'empty Start 
 assert(startDisabledReason(4) === '', 'a live count needs no reason')
 
 assert(quizContextLabel({ viewing: false, subject: 'rehab', activity: 'type' }) === 'Rehab · type it', 'rehab type-it is one label')
+assert(quizContextLabel({ viewing: false, subject: 'rehab', activity: 'choose' }) === 'Rehab · choose', 'rehab choice is one label')
+assert(quizContextLabel({ viewing: false, subject: 'sport', activity: 'choose' }) === 'Sport · choose', 'sport choice is one label')
 assert(quizContextLabel({ viewing: false, subject: 'rehab', activity: 'tap' }) === 'Rehab · tap it', 'rehab tap is one label')
 assert(quizContextLabel({ viewing: false, subject: 'rehab', activity: 'learn' }) === 'Rehab · learn', 'rehab learn is one label')
 assert(quizContextLabel({ viewing: false, subject: 'bones', activity: 'memory' }) === 'Bones · memory', 'a level names itself once')

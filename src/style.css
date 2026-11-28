@@ -777,6 +777,20 @@ html.touch-quiz .target-word {
   margin: var(--space-3) auto 0;
 }
 .type-choices[hidden] { display: none !important; }
+/* A choice question is the prompt, the choices, and Skip. The dashed
+   type-it word stays hidden until a correct tap or Skip reveals it. */
+.prompt-block.is-choice {
+  cursor: default;
+}
+.prompt-block.is-choice:not(.is-revealing) .type-field {
+  display: none !important;
+}
+.prompt-block.is-choice .hidden-input {
+  pointer-events: none;
+}
+.prompt-block.is-choice .tap-hint {
+  display: none !important;
+}
 .type-choice {
   appearance: none;
   margin: 0;

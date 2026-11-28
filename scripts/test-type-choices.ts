@@ -9,7 +9,13 @@ import { HAMSTRING_QUIZ, hamstringTypeMatch, type HamTypeStep } from '../src/dat
 import { HIGH_ANKLE_QUIZ, highAnkleTypeMatch, highAnkleTypeReject, type HighAnkleTypeStep } from '../src/data/highAnkleSprain.ts'
 import { LISFRANC_QUIZ, lisfrancTypeMatch, lisfrancTypeReject, type LisfrancTypeStep } from '../src/data/lisfrancInjury.ts'
 import { ACTION_QUIZ, actionTypeMatch, type ActionTypeStep } from '../src/data/muscleActions.ts'
-import { TYPE_CHOICE_WRONG, gradeTypeChoice, orderTypeChoices } from '../src/data/typeChoices.ts'
+import {
+  TYPE_CHOICE_WRONG,
+  acceptsTypedInput,
+  gradeTypeChoice,
+  orderTypeChoices,
+  quizAnswerMode,
+} from '../src/data/typeChoices.ts'
 
 let passed = 0
 let failed = 0
@@ -84,6 +90,176 @@ const WITH_CHOICES = new Set([
   'sport:type-serratus',
 ])
 
+/** Official first, then the locked distractors. */
+const LOCKED_CHOICES: Record<string, readonly string[]> = {
+  'achilles:type-overuse': [
+    'cumulative microtrauma from running and jumping',
+    'sudden complete or partial tear',
+    'chronic degeneration, no inflammation',
+  ],
+  'achilles:type-rupture': [
+    'sudden complete or partial tear',
+    'cumulative microtrauma from running and jumping',
+    'chronic degeneration, no inflammation',
+  ],
+  'achilles:type-thompson': [
+    'calf squeeze does not move the foot',
+    'calf squeeze moves the foot',
+    'sudden complete or partial tear',
+  ],
+  'achilles:type-tendinosis': [
+    'chronic degeneration, no inflammation',
+    'sudden overload',
+    'short-term overuse',
+  ],
+  'achilles:type-return': [
+    'minimal symptoms, and not daily morning stiffness',
+    'daily morning stiffness still present',
+    'still unable to take part in sport without difficulty',
+  ],
+  'ankle:type-mechanism': [
+    'inversion and plantarflexion',
+    'dorsiflexion, eversion, and tibial internal rotation',
+    'axial load on a plantarflexed foot',
+  ],
+  'ankle:type-pathway': [
+    'plyometrics, agility, and sport-specific training',
+    'RICE, pain-free range of motion, and isometrics',
+    'progressive weight-bearing, strengthening, and single-leg balance',
+  ],
+  'hamstring:type-mechanism': [
+    'eccentric tensile overload',
+    'concentric tensile overload',
+    'direct compressive impact',
+  ],
+  'hamstring:type-palpate': [
+    'away from the pain',
+    'over the most painful site first',
+    'skip ahead and go straight back to play',
+  ],
+  'hamstring:type-totaps-stages': [
+    'Talk, Observe, Touch, Active movement, Passive movement, Skill test',
+    'Talk, Observe, Touch, Skill test, Active movement, Passive movement',
+    'Talk, Observe, Touch only',
+  ],
+  'high-ankle:type-mechanism': [
+    'dorsiflexion, eversion, and tibial internal rotation',
+    'inversion and plantarflexion',
+    'axial load on a plantarflexed foot',
+  ],
+  'high-ankle:type-squeeze-positive': [
+    'pain around the syndesmosis; fracture, contusion, and compartment syndrome ruled out',
+    'no pain around the syndesmosis',
+    'mid-calf squeeze is clear',
+    'pain with external rotation of the foot, without a mid-calf squeeze',
+  ],
+  'high-ankle:type-external-rotation': [
+    'pain with external rotation of the foot',
+    'pain around the syndesmosis on a mid-calf squeeze',
+    'pain with inversion and plantarflexion',
+  ],
+  'high-ankle:type-phase-1': [
+    'non-weight bearing with crutches, then a CAM boot; avoid painful dorsiflexion and eversion',
+    'jog-to-run, then cutting and pivoting',
+    'full weight bearing and early cutting',
+  ],
+  'high-ankle:type-phase-4': [
+    'jog-to-run, then cutting and pivoting',
+    'non-weight bearing with crutches, then a CAM boot; avoid painful dorsiflexion and eversion',
+    'control pain and swelling only, with no running',
+  ],
+  'lisfranc:type-mechanism': [
+    'axial load on a plantarflexed foot',
+    'inversion and plantarflexion',
+    'dorsiflexion, eversion, and tibial internal rotation',
+  ],
+  'lisfranc:type-energy': [
+    'low-energy ligamentous versus high-energy',
+    'high-energy ligamentous versus low-energy bony',
+    'low-energy bony versus high-energy ligamentous',
+  ],
+  'lisfranc:type-tests': ['Piano key test and Compression test', 'Piano key test', 'Compression test'],
+  'lisfranc:type-piano': [
+    'move the toes or metatarsals up and down',
+    'compression across the width of the foot',
+    'midfoot palpation',
+  ],
+  'lisfranc:type-compression': [
+    'compression across the width of the foot',
+    'move the toes or metatarsals up and down',
+    'midfoot palpation',
+  ],
+  'lisfranc:type-nwb': [
+    'non-weight-bearing until specialist review',
+    'early weight-bearing in a CAM boot while waiting',
+    'return to play if pain is only mild',
+  ],
+  'sport:type-rectus': [
+    'knee extension and hip flexion',
+    'internal rotation, adduction, and extension',
+    'adduction, horizontal adduction, and medial rotation',
+    'protraction and upward rotation',
+  ],
+  'sport:type-lats': [
+    'internal rotation, adduction, and extension',
+    'knee extension and hip flexion',
+    'adduction, horizontal adduction, and medial rotation',
+    'protraction and upward rotation',
+  ],
+  'sport:type-pec-major': [
+    'adduction, horizontal adduction, and medial rotation',
+    'knee extension and hip flexion',
+    'internal rotation, adduction, and extension',
+    'protraction and upward rotation',
+  ],
+  'sport:type-serratus': [
+    'protraction and upward rotation',
+    'knee extension and hip flexion',
+    'internal rotation, adduction, and extension',
+    'adduction, horizontal adduction, and medial rotation',
+  ],
+}
+
+const CHOICE_PROMPTS: Record<string, string> = {
+  'achilles:type-overuse': 'What is the overuse mechanism for this tendon?',
+  'achilles:type-rupture': 'What is a rupture of this tendon?',
+  'achilles:type-thompson': 'What happens in Thompson’s test when this tendon is ruptured?',
+  'achilles:type-tendinosis': 'What does the lecture note beside tendinosis?',
+  'achilles:type-return': 'What is the return-to-sport status in this pathway?',
+  'ankle:type-mechanism': 'What is the mechanism of this ankle sprain?',
+  'ankle:type-pathway': 'What is the Phase 3 work in this Grade II ankle pathway?',
+  'hamstring:type-mechanism': 'What is the force pattern of this sprint injury?',
+  'hamstring:type-palpate': 'Where do you start palpation?',
+  'hamstring:type-totaps-stages': 'Name the six TOTAPS stages.',
+  'high-ankle:type-mechanism': 'What is the mechanism of a high ankle sprain?',
+  'high-ankle:type-squeeze-positive': 'What makes a Squeeze test positive, and what must already be ruled out?',
+  'high-ankle:type-external-rotation': 'What makes the External rotation test positive?',
+  'high-ankle:type-phase-1': 'What are the Phase 1 precautions in this high-ankle pathway?',
+  'high-ankle:type-phase-4': 'What is the Phase 4 work in this high-ankle pathway?',
+  'lisfranc:type-mechanism': 'What is the mechanism of a Lisfranc injury?',
+  'lisfranc:type-energy': 'Which two energy patterns do the notes distinguish for this injury?',
+  'lisfranc:type-tests': 'Which two special tests do the notes name for this injury?',
+  'lisfranc:type-piano': 'What is the shared idea of the Piano key test?',
+  'lisfranc:type-compression': 'How do the sourced notes describe the Compression test?',
+  'lisfranc:type-nwb': 'What is the safe first management step while this injury is being reviewed?',
+  'sport:type-rectus': 'What does this muscle do at the knee and the hip?',
+  'sport:type-lats': 'What does this muscle do at the shoulder?',
+  'sport:type-pec-major': 'What does this muscle do at the shoulder?',
+  'sport:type-serratus': 'What does this muscle do to the scapula?',
+}
+
+const TYPE_IT_PROMPTS: Record<string, string> = {
+  'achilles:type-injury': 'Type the overuse condition this case is about.',
+  'achilles:type-tendon': 'Type the name of this tendon.',
+  'achilles:type-phase': 'Type the first phase of this tendinopathy rehab pathway.',
+  'ankle:type-atfl': 'Type the ligament this case says is likely involved.',
+  'high-ankle:type-injury': 'Type the name of this sprain.',
+  'high-ankle:type-squeeze': 'How do you perform the Squeeze test?',
+  'lisfranc:type-injury': 'Type the name of this midfoot injury.',
+  'lisfranc:type-palpate': 'Type the palpation the notes name for this injury.',
+  'sport:type-glut-med': 'What does this muscle do at the hip?',
+}
+
 function rejectMessage(name: CaseName, step: TypeStep, typed: string): string | null {
   if (name === 'achilles') return achillesTypeReject(step as AchillesTypeStep, typed)
   if (name === 'high-ankle') return highAnkleTypeReject(step as HighAnkleTypeStep, typed)
@@ -123,18 +299,33 @@ for (const group of groups) {
     assert(wantsChoices !== typeOnly, `${key} is in exactly one locked list`)
     if (typeOnly) {
       assert(!step.choices || step.choices.length === 0, `${key} has no choice list`)
+      assert(quizAnswerMode(step) === 'type', `${key} stays type-it`)
+      assert(acceptsTypedInput('type'), `${key} still accepts typing`)
+      if (TYPE_IT_PROMPTS[key]) assert(step.prompt === TYPE_IT_PROMPTS[key], `${key} prompt stays type-it: ${step.prompt}`)
       continue
     }
     const choices = step.choices ?? []
+    assert(quizAnswerMode(step) === 'choice', `${key} is a choice question`)
+    assert(!acceptsTypedInput(quizAnswerMode(step)), `${key} has no typing path`)
     assert(choices.length >= 3 && choices.length <= 4, `${key} has 3 or 4 choices, got ${choices.length}`)
     assert(choices.includes(step.official), `${key} choices include the official wording`)
     assert(new Set(choices).size === choices.length, `${key} choices are unique`)
+    const locked = LOCKED_CHOICES[key]
+    assert(
+      !!locked && choices.length === locked.length && choices.every((choice, index) => choice === locked[index]),
+      `${key} uses the locked list, got ${choices.join(' | ')}`,
+    )
+    assert(step.prompt === CHOICE_PROMPTS[key], `${key} prompt is “${step.prompt}”`)
+    assert(
+      !step.prompt.startsWith('Type the') && !step.prompt.startsWith('Type '),
+      `${key} prompt is not a type-it instruction`,
+    )
     const ordered = orderTypeChoices(step.id, choices, step.official)
     assert(ordered.length === choices.length, `${key} shuffle keeps every choice`)
     assert(new Set(ordered).size === choices.length, `${key} shuffle does not duplicate`)
     assert(ordered[0] !== step.official, `${key} does not pin the official choice first`)
     officialSlots.add(ordered.indexOf(step.official))
-    assert(matches(group.name, step, step.official), `${key} official still auto-succeeds while typing`)
+    assert(matches(group.name, step, step.official, 'live'), `${key} official wording still matches`)
     for (const choice of choices) {
       if (choice === step.official) {
         const graded = gradeTypeChoice(choice, step.official, null)

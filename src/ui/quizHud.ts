@@ -14,6 +14,7 @@ export type QuizActivity =
   | 'hint'
   | 'memory'
   | 'type'
+  | 'choose'
   | 'tap'
   | 'complete'
 
@@ -67,6 +68,7 @@ const ACTIVITY_LABEL: Record<QuizActivity, string> = {
   hint: 'hint',
   memory: 'memory',
   type: 'type it',
+  choose: 'choose',
   tap: 'tap it',
   complete: 'complete',
 }

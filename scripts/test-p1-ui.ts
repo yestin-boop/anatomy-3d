@@ -199,7 +199,8 @@ assert(css.includes('prefers-reduced-transparency'), 'glass falls back to an opa
 assert(tapCueFor('type') === 'Tap to type', 'type-it cue stays Tap to type')
 assert(tapCueFor('tap') === 'Tap the model', 'tap-it cue is Tap the model')
 assert(tapCueFor('tap') !== tapCueFor('type'), 'tap and type cues differ')
-assert(main.includes('tapCueFor(step?.kind === \'tap\' ? \'tap\' : \'type\')'), 'the HUD switches the cue per step')
+assert(main.includes("tapCueFor(mode === 'tap' ? 'tap' : 'type')"), 'the HUD switches the cue per step')
+assert(main.includes("mode !== 'choice'"), 'a choice question does not show Tap to type')
 assert(main.includes('>Tap to type<'), 'the type-it markup still starts as Tap to type')
 assert(block('.tap-hint').includes('text-transform: uppercase'), 'the cue renders as TAP TO TYPE / TAP THE MODEL')
 
