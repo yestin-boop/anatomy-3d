@@ -3,6 +3,7 @@
  * and the iPhone type-it reopen cycle (dismiss, then open again).
  * Run: npm test
  */
+import { fieldActionForArrival, quizAnswerMode, acceptsTypedInput } from '../src/data/typeChoices.ts'
 import {
   armKeyboardSession,
   initialKeyboardSession,
@@ -164,6 +165,18 @@ assert(
   ),
   'a narrow touch device without coarse/hover signals still uses the native keyboard',
 )
+
+assert(fieldActionForArrival('type') === 'focus', 'type-it arrival focuses, including choice → type-it and type-it → type-it')
+assert(fieldActionForArrival('choice') === 'blur', 'choice arrival blurs, including type-it → choice and choice → choice')
+assert(fieldActionForArrival('tap') === 'blur', 'tap arrival blurs')
+assert(fieldActionForArrival('idle') === 'blur', 'the end of a quiz blurs')
+assert(quizAnswerMode({ kind: 'type', choices: ['official'] }) === 'choice', 'a choice list is a choice question')
+assert(quizAnswerMode({ kind: 'type' }) === 'type', 'a short name with no list stays type-it')
+assert(quizAnswerMode({ kind: 'tap' }) === 'tap', 'a tap step stays tap')
+assert(quizAnswerMode(null) === 'idle', 'no step is idle')
+assert(acceptsTypedInput('type') === true, 'type-it accepts typing')
+assert(acceptsTypedInput('choice') === false, 'a choice question has no typing path')
+assert(acceptsTypedInput('tap') === false, 'a tap step has no typing path')
 
 assert(sanitizeTypedInput('C3') === 'c3', 'vertebra numbers stay (C3)')
 assert(sanitizeTypedInput('T1') === 't1', 'vertebra numbers stay (T1)')

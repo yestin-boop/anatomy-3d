@@ -16,7 +16,14 @@ import {
   type FilterPreset,
 } from './data/axialBones'
 import { type AnswerMatchMode } from './data/answerMatch'
-import { gradeTypeChoice, orderTypeChoices } from './data/typeChoices'
+import {
+  acceptsTypedInput,
+  fieldActionForArrival,
+  gradeTypeChoice,
+  orderTypeChoices,
+  quizAnswerMode,
+  type QuizAnswerMode,
+} from './data/typeChoices'
 import {
   MUSCLES,
   MUSCLE_REGIONS,
@@ -886,7 +893,10 @@ function quizActivity(): QuizActivity {
   if (state.caseActive) {
     if (state.finished) return 'complete'
     if (state.casePhase === 'learn') return 'learn'
-    return currentCaseStep()?.kind === 'tap' ? 'tap' : 'type'
+    const mode = quizAnswerMode(currentCaseStep())
+    if (mode === 'tap') return 'tap'
+    if (mode === 'choice') return 'choose'
+    return 'type'
   }
   if (state.finished) return 'complete'
   if (state.mode === 'combined') return 'learn'
@@ -1007,7 +1017,13 @@ function applyTarget(): void {
 }
 
 function quizInputShouldFocus(): boolean {
-  if (state.caseActive) return state.caseTyping && !state.finished && !playHud.hidden
+  if (state.caseActive) {
+    if (state.finished || playHud.hidden || state.casePhase !== 'quiz') return false
+    if (state.caseTyping) return true
+    // The reveal is still this gesture. Focus now when the next question
+    // is type-it, or iOS will not raise the keyboard when it appears.
+    return state.revealing && landingAnswerMode() === 'type'
+  }
   return state.playing && !state.finished && !playHud.hidden
 }
 
@@ -1037,13 +1053,15 @@ function focusInput(): void {
 /** Show the tap cue on touch only when the system keyboard is not up. */
 function syncTapHint(): void {
   const step = state.caseActive && state.casePhase === 'quiz' ? currentCaseStep() : null
-  tapHint.textContent = tapCueFor(step?.kind === 'tap' ? 'tap' : 'type')
+  const mode = step ? quizAnswerMode(step) : 'type'
+  tapHint.textContent = tapCueFor(mode === 'tap' ? 'tap' : 'type')
   const show =
     touchQuiz &&
     state.playing &&
     !playHud.hidden &&
     !state.finished &&
     !state.revealing &&
+    mode !== 'choice' &&
     document.activeElement !== hiddenInput
   tapHint.classList.toggle('is-visible', show)
 }
@@ -1051,6 +1069,59 @@ function syncTapHint(): void {
 function blurQuizInput(): void {
   hiddenInput.blur()
   syncTapHint()
+}
+
+function caseStepAt(index: number): { kind: string; choices?: readonly string[] } | null {
+  if (state.caseKind === 'actions') return ACTION_QUIZ[index] ?? null
+  if (state.caseKind === 'hamstring') return HAMSTRING_QUIZ[index] ?? null
+  if (state.caseKind === 'high-ankle') return HIGH_ANKLE_QUIZ[index] ?? null
+  if (state.caseKind === 'achilles') return ACHILLES_QUIZ[index] ?? null
+  if (state.caseKind === 'lisfranc') return LISFRANC_QUIZ[index] ?? null
+  return ANKLE_QUIZ[index] ?? null
+}
+
+/** The question a correct tap, a typed success, or Skip will land on. */
+function landingAnswerMode(): QuizAnswerMode {
+  if (!state.caseActive) return 'type'
+  if (state.caseQuizIndex + 1 >= caseQuizTotal()) return 'idle'
+  return quizAnswerMode(caseStepAt(state.caseQuizIndex + 1))
+}
+
+/**
+ * While a reveal is on screen, aim the field at the question that reveal
+ * is about to open. Otherwise aim it at the question the learner is answering.
+ */
+function visibleFieldMode(): QuizAnswerMode {
+  if (!state.playing || state.finished || playHud.hidden) return 'idle'
+  if (!state.caseActive) return 'type'
+  if (state.casePhase !== 'quiz') return 'idle'
+  if (state.revealing) return landingAnswerMode()
+  return quizAnswerMode(currentCaseStep())
+}
+
+function clearPromptMode(): void {
+  promptBlock.classList.remove('is-choice', 'is-revealing')
+}
+
+/** Focus or blur inside the gesture that made this question current. */
+function applyAnswerField(mode: QuizAnswerMode): void {
+  const typing = fieldActionForArrival(mode) === 'focus'
+  hiddenInput.readOnly = !typing
+  hiddenInput.inputMode = typing ? 'text' : 'none'
+  hiddenInput.tabIndex = typing ? 0 : -1
+  if (!typing) {
+    if (document.activeElement === hiddenInput) hiddenInput.blur()
+    disarmKeyboardLift()
+    syncTapHint()
+    return
+  }
+  if (touchQuiz) focusInputNow()
+  else focusInput()
+  syncTapHint()
+}
+
+function syncAnswerField(): void {
+  applyAnswerField(visibleFieldMode())
 }
 
 function wait(ms: number): Promise<void> {
@@ -1941,9 +2012,9 @@ function syncTypeChoices(): void {
 }
 
 function onTypeChoice(choice: string): void {
-  if (!state.caseTyping || state.finished || state.revealing) return
+  if (state.finished || state.revealing) return
   const step = caseTypeStep()
-  if (!step) return
+  if (!step || quizAnswerMode(step) !== 'choice') return
   void unlockAudio()
   const graded = gradeTypeChoice(choice, step.official, caseTypeContrast(choice, 'confirm'))
   if (graded.ok) {
@@ -2693,7 +2764,9 @@ hiddenInput.addEventListener('blur', () => {
     return
   }
   disarmKeyboardLift()
-  syncTapHint()
+  // During blur, activeElement can still be this field. Sync after the
+  // focus move so TAP TO TYPE appears once the keyboard is actually down.
+  queueMicrotask(() => syncTapHint())
   scheduleKeyboardResync()
 })
 
@@ -2738,6 +2811,17 @@ hiddenInput.addEventListener('keydown', (e) => {
 
 promptBlock.addEventListener('pointerdown', (e) => {
   if ((e.target as HTMLElement | null)?.closest('#skip-btn, .type-choice')) return
+  if (
+    state.caseActive &&
+    state.casePhase === 'quiz' &&
+    !state.revealing &&
+    !state.finished &&
+    quizAnswerMode(currentCaseStep()) === 'choice'
+  ) {
+    e.preventDefault()
+    void unlockAudio()
+    return
+  }
   // Let a direct tap on the field focus it natively. preventDefault on that
   // path can cancel the focus and drop the iOS keyboard.
   if ((e.target as HTMLElement | null)?.closest('#answer')) {
@@ -3732,19 +3816,8 @@ function renderStudyHud(): void {
 
   const step = studyQuizStep()
   if (!step) return
-  state.caseTyping = step.kind === 'type' && !state.revealing
-  typeLabel.textContent = `${step.kind === 'type' ? 'TYPE IT' : 'TAP IT'} · ${step.region}`
-  glossLine.textContent =
-    state.revealing && step.kind === 'type'
-      ? step.reveal
-      : state.revealing && step.kind === 'tap'
-        ? step.correct
-        : step.prompt
-  glossLine.classList.add('show')
-  glossLine.classList.remove('is-wrong')
-  targetWord.classList.toggle('is-long', step.kind === 'type' && step.official.length > 28)
-  if (step.kind === 'type') renderCaseTypeWord(step)
-  else {
+  paintCasePrompt(step)
+  if (step.kind !== 'type') {
     targetWord.classList.toggle('reveal', state.revealing)
     targetWord.innerHTML = state.revealing
       ? `<span class="tw-done">${escapeHtml(step.revealName)}</span>`
@@ -3788,19 +3861,8 @@ function renderHighAnkleHud(): void {
 
   const step = HIGH_ANKLE_QUIZ[state.caseQuizIndex]
   if (!step) return
-  state.caseTyping = step.kind === 'type' && !state.revealing
-  typeLabel.textContent = `${step.kind === 'type' ? 'TYPE IT' : 'TAP IT'} · ${step.region}`
-  glossLine.textContent =
-    state.revealing && step.kind === 'type'
-      ? step.reveal
-      : state.revealing && step.kind === 'tap'
-        ? step.correct
-        : step.prompt
-  glossLine.classList.add('show')
-  glossLine.classList.remove('is-wrong')
-  targetWord.classList.toggle('is-long', step.kind === 'type' && step.official.length > 28)
-  if (step.kind === 'type') renderCaseTypeWord(step)
-  else {
+  paintCasePrompt(step)
+  if (step.kind !== 'type') {
     targetWord.classList.remove('is-long')
     targetWord.classList.toggle('reveal', state.revealing)
     targetWord.innerHTML = state.revealing
@@ -3845,19 +3907,8 @@ function renderAchillesHud(): void {
 
   const step = ACHILLES_QUIZ[state.caseQuizIndex]
   if (!step) return
-  state.caseTyping = step.kind === 'type' && !state.revealing
-  typeLabel.textContent = `${step.kind === 'type' ? 'TYPE IT' : 'TAP IT'} · ${step.region}`
-  glossLine.textContent =
-    state.revealing && step.kind === 'type'
-      ? step.reveal
-      : state.revealing && step.kind === 'tap'
-        ? step.correct
-        : step.prompt
-  glossLine.classList.add('show')
-  glossLine.classList.remove('is-wrong')
-  targetWord.classList.toggle('is-long', step.kind === 'type' && step.official.length > 28)
-  if (step.kind === 'type') renderCaseTypeWord(step)
-  else {
+  paintCasePrompt(step)
+  if (step.kind !== 'type') {
     targetWord.classList.remove('is-long')
     targetWord.classList.toggle('reveal', state.revealing)
     targetWord.innerHTML = state.revealing
@@ -3902,19 +3953,8 @@ function renderLisfrancHud(): void {
 
   const step = LISFRANC_QUIZ[state.caseQuizIndex]
   if (!step) return
-  state.caseTyping = step.kind === 'type' && !state.revealing
-  typeLabel.textContent = `${step.kind === 'type' ? 'TYPE IT' : 'TAP IT'} · ${step.region}`
-  glossLine.textContent =
-    state.revealing && step.kind === 'type'
-      ? step.reveal
-      : state.revealing && step.kind === 'tap'
-        ? step.correct
-        : step.prompt
-  glossLine.classList.add('show')
-  glossLine.classList.remove('is-wrong')
-  targetWord.classList.toggle('is-long', step.kind === 'type' && step.official.length > 28)
-  if (step.kind === 'type') renderCaseTypeWord(step)
-  else {
+  paintCasePrompt(step)
+  if (step.kind !== 'type') {
     targetWord.classList.remove('is-long')
     targetWord.classList.toggle('reveal', state.revealing)
     targetWord.innerHTML = state.revealing
@@ -3929,6 +3969,12 @@ function renderLisfrancHud(): void {
 }
 
 function renderCaseHud(): void {
+  clearPromptMode()
+  renderCaseHudNow()
+  syncAnswerField()
+}
+
+function renderCaseHudNow(): void {
   if (state.caseKind === 'lisfranc') {
     renderLisfrancHud()
     return
@@ -3973,18 +4019,8 @@ function renderCaseHud(): void {
 
   const step = currentCaseStep()
   if (!step) return
-  state.caseTyping = step.kind === 'type' && !state.revealing
-  typeLabel.textContent = `${step.kind === 'type' ? 'TYPE IT' : 'TAP IT'} · ${step.region}`
-  glossLine.textContent =
-    state.revealing && step.kind === 'type'
-      ? step.reveal
-      : state.revealing && step.kind === 'tap'
-        ? step.correct
-        : step.prompt
-  glossLine.classList.add('show')
-  glossLine.classList.remove('is-wrong')
-  if (step.kind === 'type') renderCaseTypeWord(step)
-  else {
+  paintCasePrompt(step)
+  if (step.kind !== 'type') {
     targetWord.classList.toggle('reveal', state.revealing)
     targetWord.innerHTML = state.revealing
       ? `<span class="tw-done">${escapeHtml(step.accept[0] === 'atfl' && step.id === 'palpate' ? 'ATFL region' : step.accept[0] === 'cfl' ? 'CFL' : 'ATFL')}</span>`
@@ -3998,7 +4034,34 @@ function renderCaseHud(): void {
   scheduleFramingSync()
 }
 
+function paintCasePrompt(
+  step: AnkleQuizStep | ActionQuizStep | HamQuizStep | HighAnkleQuizStep | AchillesQuizStep | LisfrancQuizStep,
+): void {
+  const mode = quizAnswerMode(step)
+  state.caseTyping = acceptsTypedInput(mode) && !state.revealing
+  promptBlock.classList.toggle('is-choice', mode === 'choice')
+  promptBlock.classList.toggle('is-revealing', state.revealing)
+  const verb = mode === 'tap' ? 'TAP IT' : mode === 'choice' ? 'CHOOSE' : 'TYPE IT'
+  typeLabel.textContent = `${verb} · ${step.region}`
+  glossLine.textContent =
+    state.revealing && step.kind === 'type'
+      ? step.reveal
+      : state.revealing && step.kind === 'tap'
+        ? step.correct
+        : step.prompt
+  glossLine.classList.add('show')
+  glossLine.classList.remove('is-wrong')
+  if (step.kind !== 'type') return
+  targetWord.classList.toggle('is-long', step.official.length > 28 && (state.revealing || mode === 'type'))
+  renderCaseTypeWord(step)
+}
+
 function renderCaseTypeWord(step: AnkleTypeStep | ActionTypeStep | HamTypeStep | HighAnkleTypeStep | AchillesTypeStep | LisfrancTypeStep): void {
+  if (!state.revealing && quizAnswerMode(step) === 'choice') {
+    targetWord.classList.remove('reveal')
+    targetWord.replaceChildren()
+    return
+  }
   if (state.revealing) {
     targetWord.classList.add('reveal')
     targetWord.innerHTML = `<span class="tw-done">${escapeHtml(step.official)}</span>`
@@ -4091,9 +4154,9 @@ function onCaseConfirm(): void {
     showMenu()
     return
   }
-  if (state.casePhase !== 'quiz' || state.revealing) return
+  if (!state.caseTyping || state.casePhase !== 'quiz' || state.revealing) return
   const step = caseTypeStep()
-  if (!step) return
+  if (!step || quizAnswerMode(step) !== 'type') return
   const contrast = caseTypeContrast(state.typed, 'confirm')
   if (contrast) {
     playWrongTick()
@@ -4253,8 +4316,12 @@ function revealCaseAnswer(): void {
     if (ankle && ankle.kind === 'tap') scene.setAnkleEmphasis(ankle.accept[0] === 'cfl' ? 'cfl' : 'atfl')
   }
   updateHud()
-  if (state.caseTyping) focusInputNow()
   void (async () => {
+    if (revealHold) await revealHold
+    if (skipRevealAdvance) {
+      skipRevealAdvance = false
+      return
+    }
     await wait(1400)
     if (state.caseKind === 'ankle') scene.setAnkleEmphasis('none')
     advanceCaseQuiz()
@@ -4602,6 +4669,10 @@ function qaTypeBar(): Record<string, unknown> {
     lookVisible: Boolean(lookStyle && lookStyle.display !== 'none' && !quizLook?.hasAttribute('hidden')),
     wordText: (targetWord.textContent ?? '').replace(/\s+/g, ' ').trim(),
     wordFont: Number.parseFloat(wordStyle.fontSize),
+    choiceQuestion: promptBlock.classList.contains('is-choice'),
+    revealing: state.revealing,
+    typeFieldHidden: getComputedStyle(document.querySelector('#type-field')!).display === 'none',
+    readOnly: hiddenInput.readOnly,
     inputBorder: inputStyle.borderTopWidth,
     inputColor: inputStyle.color,
     inputFill: inputStyle.getPropertyValue('-webkit-text-fill-color') || inputStyle.color,
@@ -4942,8 +5013,7 @@ async function qaShowActionStep(id: string, keyboardPx = 0): Promise<Record<stri
   casePanel.hidden = true
   playHud.hidden = false
   renderCaseHud()
-  if (keyboardPx > 0) focusInputNow()
-  else hiddenInput.blur()
+  if (state.caseTyping) focusInputNow()
   syncTapHint()
   syncFramingInsetsNow()
   await scene.whenPoseSettled()
@@ -4978,7 +5048,35 @@ async function qaShowActionStep(id: string, keyboardPx = 0): Promise<Record<stri
   }
 }
 
-function qaChoose(text: string): { revealing: boolean; id: string; prompt: string; word: string } {
+function qaSkip(): Record<string, unknown> {
+  revealCaseAnswer()
+  const step = currentCaseStep()
+  return {
+    ...qaTypeBar(),
+    id: step?.id ?? '',
+    official: step && step.kind === 'type' ? step.official : '',
+  }
+}
+
+function qaAdvance(): Record<string, unknown> {
+  skipRevealAdvance = true
+  const release = releaseRevealHoldFn
+  revealHold = null
+  releaseRevealHoldFn = () => {}
+  release()
+  advanceCaseQuiz()
+  queueMicrotask(() => {
+    skipRevealAdvance = false
+  })
+  const step = currentCaseStep()
+  return {
+    ...qaTypeBar(),
+    id: step?.id ?? '',
+    official: step && step.kind === 'type' ? step.official : '',
+  }
+}
+
+function qaChoose(text: string): { revealing: boolean; id: string; prompt: string; word: string; focused: boolean } {
   onTypeChoice(text)
   const step = currentCaseStep()
   return {
@@ -4986,6 +5084,7 @@ function qaChoose(text: string): { revealing: boolean; id: string; prompt: strin
     id: step?.id ?? '',
     prompt: (glossLine.textContent ?? '').replace(/\s+/g, ' ').trim(),
     word: (targetWord.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    focused: document.activeElement === hiddenInput,
   }
 }
 
@@ -5107,8 +5206,7 @@ async function qaShowRehabType(
   casePanel.hidden = true
   playHud.hidden = false
   renderCaseHud()
-  if (keyboardPx > 0) focusInputNow()
-  else hiddenInput.blur()
+  if (state.caseTyping) focusInputNow()
   syncTapHint()
   syncFramingInsetsNow()
   await scene.whenPoseSettled()
@@ -5302,6 +5400,8 @@ function installQaHooks(): void {
     showLisfranc: qaShowLisfranc,
     answer: qaAnswer,
     choose: qaChoose,
+    skip: qaSkip,
+    advance: qaAdvance,
     armRevealHold,
     releaseRevealHold,
     showView: qaShowView,

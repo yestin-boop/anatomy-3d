@@ -382,14 +382,13 @@ export const ACHILLES_QUIZ: readonly AchillesQuizStep[] = [
     kind: 'type',
     id: 'type-overuse',
     region: 'MECHANISM',
-    prompt: 'Type the overuse mechanism for this tendon.',
+    prompt: 'What is the overuse mechanism for this tendon?',
     official: 'cumulative microtrauma from running and jumping',
     aliases: OVERUSE_PHRASES,
     choices: [
       'cumulative microtrauma from running and jumping',
       'sudden complete or partial tear',
-      'inversion and plantarflexion',
-      'dorsiflexion, eversion, and tibial internal rotation',
+      'chronic degeneration, no inflammation',
     ],
     hint: 'It builds up from repetitive stress, in activities like running and jumping, when recovery is not enough.',
     reveal:
@@ -413,7 +412,7 @@ export const ACHILLES_QUIZ: readonly AchillesQuizStep[] = [
     kind: 'type',
     id: 'type-rupture',
     region: 'MECHANISM',
-    prompt: 'Type what a rupture of this tendon is.',
+    prompt: 'What is a rupture of this tendon?',
     official: 'sudden complete or partial tear',
     aliases: [
       'sudden complete or partial tear',
@@ -425,7 +424,6 @@ export const ACHILLES_QUIZ: readonly AchillesQuizStep[] = [
     choices: [
       'sudden complete or partial tear',
       'cumulative microtrauma from running and jumping',
-      'calf squeeze does not move the foot',
       'chronic degeneration, no inflammation',
     ],
     hint: 'It is sudden, and the tear may be complete or partial.',
@@ -461,7 +459,6 @@ export const ACHILLES_QUIZ: readonly AchillesQuizStep[] = [
       'calf squeeze does not move the foot',
       'calf squeeze moves the foot',
       'sudden complete or partial tear',
-      'cumulative microtrauma from running and jumping',
     ],
     hint: 'Squeeze the calf. Watch the foot.',
     reveal:
@@ -525,7 +522,7 @@ export const ACHILLES_QUIZ: readonly AchillesQuizStep[] = [
     kind: 'type',
     id: 'type-return',
     region: 'RETURN TO SPORT',
-    prompt: 'Type the return-to-sport status in this pathway.',
+    prompt: 'What is the return-to-sport status in this pathway?',
     official: 'minimal symptoms, and not daily morning stiffness',
     aliases: [
       'minimal symptoms, and not daily morning stiffness',
@@ -536,9 +533,8 @@ export const ACHILLES_QUIZ: readonly AchillesQuizStep[] = [
     ],
     choices: [
       'minimal symptoms, and not daily morning stiffness',
-      'symptom-management',
-      'chronic degeneration, no inflammation',
-      'sudden complete or partial tear',
+      'daily morning stiffness still present',
+      'still unable to take part in sport without difficulty',
     ],
     hint: 'Stiffness may still be there, but not every morning, and sport is possible without difficulty.',
     reveal:

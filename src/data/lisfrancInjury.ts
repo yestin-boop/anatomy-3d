@@ -430,14 +430,13 @@ export const LISFRANC_QUIZ: readonly LisfrancQuizStep[] = [
     kind: 'type',
     id: 'type-mechanism',
     region: 'MECHANISM',
-    prompt: 'Type the mechanism of a Lisfranc injury.',
+    prompt: 'What is the mechanism of a Lisfranc injury?',
     official: 'axial load on a plantarflexed foot',
     aliases: MECHANISM_PHRASES,
     choices: [
       'axial load on a plantarflexed foot',
       'inversion and plantarflexion',
       'dorsiflexion, eversion, and tibial internal rotation',
-      'low-energy ligamentous versus high-energy',
     ],
     hint: 'A load goes down the foot while the foot is pointed down.',
     reveal:
@@ -461,7 +460,7 @@ export const LISFRANC_QUIZ: readonly LisfrancQuizStep[] = [
     kind: 'type',
     id: 'type-energy',
     region: 'MECHANISM',
-    prompt: 'Type the two energy patterns the notes distinguish for this injury.',
+    prompt: 'Which two energy patterns do the notes distinguish for this injury?',
     official: 'low-energy ligamentous versus high-energy',
     aliases: [
       'low-energy ligamentous versus high-energy',
@@ -473,9 +472,8 @@ export const LISFRANC_QUIZ: readonly LisfrancQuizStep[] = [
     ],
     choices: [
       'low-energy ligamentous versus high-energy',
-      'axial load on a plantarflexed foot',
-      'Piano key test and Compression test',
-      'non-weight-bearing until specialist review',
+      'high-energy ligamentous versus low-energy bony',
+      'low-energy bony versus high-energy ligamentous',
     ],
     hint: 'One pattern is in athletes and often ligamentous. The notes’ high-energy example is a car accident.',
     reveal:
@@ -549,7 +547,7 @@ export const LISFRANC_QUIZ: readonly LisfrancQuizStep[] = [
     kind: 'type',
     id: 'type-tests',
     region: 'SPECIAL TEST',
-    prompt: 'Type the two special tests the notes name for this injury.',
+    prompt: 'Which two special tests do the notes name for this injury?',
     official: 'Piano key test and Compression test',
     aliases: [
       'Piano key test and Compression test',
@@ -563,7 +561,6 @@ export const LISFRANC_QUIZ: readonly LisfrancQuizStep[] = [
       'Piano key test and Compression test',
       'Piano key test',
       'Compression test',
-      'midfoot palpation',
     ],
     hint: 'One shares its name with a keyboard. The notes also name a compression test.',
     reveal:
@@ -597,7 +594,6 @@ export const LISFRANC_QUIZ: readonly LisfrancQuizStep[] = [
     choices: [
       'move the toes or metatarsals up and down',
       'compression across the width of the foot',
-      'Piano key test and Compression test',
       'midfoot palpation',
     ],
     hint: 'The motion is up and down, and it stresses the midfoot.',
@@ -625,7 +621,6 @@ export const LISFRANC_QUIZ: readonly LisfrancQuizStep[] = [
     choices: [
       'compression across the width of the foot',
       'move the toes or metatarsals up and down',
-      'Piano key test and Compression test',
       'midfoot palpation',
     ],
     hint: 'The squeeze is across the midfoot, toward the space between the first and second metatarsals.',
@@ -638,7 +633,7 @@ export const LISFRANC_QUIZ: readonly LisfrancQuizStep[] = [
     kind: 'type',
     id: 'type-nwb',
     region: 'MANAGEMENT',
-    prompt: 'Type the safe first management step while this injury is being reviewed.',
+    prompt: 'What is the safe first management step while this injury is being reviewed?',
     official: 'non-weight-bearing until specialist review',
     aliases: [
       'non-weight-bearing until specialist review',
@@ -652,9 +647,8 @@ export const LISFRANC_QUIZ: readonly LisfrancQuizStep[] = [
     ],
     choices: [
       'non-weight-bearing until specialist review',
-      'six to eight weeks',
-      'CAM boot',
-      'axial load on a plantarflexed foot',
+      'early weight-bearing in a CAM boot while waiting',
+      'return to play if pain is only mild',
     ],
     hint: 'Do not load the midfoot until a specialist has reviewed the injury.',
     reveal:

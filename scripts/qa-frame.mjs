@@ -581,45 +581,28 @@ async function assertSportTypeIt(cdp) {
   await setViewport(cdp, 390, 844, true)
   await openApp(cdp, true)
   const phone = await cdp.evaluate(`window.__anatomyQA.showActionStep('type-rectus', 0)`, true)
-  note('phone sport type-it', 'rectus prompt', phone.prompt === 'Type what this muscle does at the knee and the hip.', phone.prompt)
-  note('phone sport type-it', 'context', phone.context === 'Sport · type it', phone.context)
-  note('phone sport type-it', 'Skip is compact', phone.skipHeight >= 30 && phone.skipHeight <= 36, `height ${phone.skipHeight}`)
-  note('phone sport type-it', 'Skip label is Skip', phone.skipText === 'Skip', phone.skipText)
+  note('phone sport choice', 'rectus prompt', phone.prompt === 'What does this muscle do at the knee and the hip?', phone.prompt)
+  note('phone sport choice', 'context', phone.context === 'Sport · choose', phone.context)
+  note('phone sport choice', 'Skip is compact', phone.skipHeight >= 30 && phone.skipHeight <= 36, `height ${phone.skipHeight}`)
+  note('phone sport choice', 'Skip label is Skip', phone.skipText === 'Skip', phone.skipText)
   const choiceTops = (phone.choices || []).map((choice) => choice.top)
-  const choiceBottoms = (phone.choices || []).map((choice) => choice.bottom)
   note(
-    'phone sport type-it',
+    'phone sport choice',
     'choices under the prompt',
-    phone.choiceCount >= 3 && choiceTops.length > 0 && Math.min(...choiceTops) >= phone.glossBottom - 2,
-    `${phone.choiceCount} first ${choiceTops[0]} gloss ${phone.glossBottom}`,
+    phone.choiceCount === 4 &&
+      phone.typeFieldHidden === true &&
+      phone.focused === false &&
+      phone.tapVisible === false &&
+      choiceTops.length > 0 &&
+      Math.min(...choiceTops) >= phone.glossBottom - 2 &&
+      phone.choices.every((choice) => choice.bottom <= phone.innerHeight - 4 && choice.height >= 32),
+    `${phone.choiceCount} focused ${phone.focused} tap ${phone.tapVisible}`,
   )
-  note(
-    'phone sport type-it',
-    'cue under the choices',
-    choiceBottoms.length > 0 && phone.hintTop >= Math.max(...choiceBottoms) - 2 && phone.hintTop - Math.max(...choiceBottoms) <= 16,
-    `hint ${phone.hintTop} choices ${Math.max(...choiceBottoms, 0)}`,
-  )
-  note('phone sport type-it', 'Skip sits under the cue', phone.gapHintToSkip >= 0 && phone.gapHintToSkip <= 14, `gap ${phone.gapHintToSkip}`)
-  note('phone sport type-it', 'TAP TO TYPE', phone.tapVisible === true && phone.tapText === 'Tap to type', `${phone.tapText} visible ${phone.tapVisible}`)
-  note('phone sport type-it', 'answer word is not a field', phone.promptDisplay !== 'flex' && !phone.promptPanel, `${phone.promptDisplay} panel ${phone.promptPanel}`)
-  note('phone sport type-it', 'menu chip is compact', phone.menuHeight >= 28 && phone.menuHeight <= 36, `height ${phone.menuHeight}`)
-  note('phone sport type-it', 'look chip is compact', phone.lookHeight >= 28 && phone.lookHeight <= 36, `height ${phone.lookHeight}`)
-  await saveShot(cdp, 'phone-sport-type-rectus')
-
-  const phoneKb = await cdp.evaluate(`window.__anatomyQA.showActionStep('type-rectus', 300)`, true)
-  const limit = phoneKb.innerHeight - 300 + 8
-  note('phone sport keyboard', 'prompt above the keyboard', phoneKb.glossBottom <= limit && phoneKb.glossTop >= phoneKb.chromeBottom - 2, `gloss ${phoneKb.glossTop}-${phoneKb.glossBottom} chrome ${phoneKb.chromeBottom} limit ${limit}`)
-  note('phone sport keyboard', 'Skip above the keyboard', phoneKb.skipBottom <= limit, `bottom ${phoneKb.skipBottom} limit ${limit}`)
-  note(
-    'phone sport keyboard',
-    'choices above the keyboard',
-    (phoneKb.choices || []).length >= 3 &&
-      phoneKb.choices.every((choice) => choice.top >= phoneKb.chromeBottom - 2 && choice.bottom <= limit && choice.height >= 32),
-    JSON.stringify(phoneKb.choices),
-  )
-  note('phone sport keyboard', 'Skip stays compact', phoneKb.skipHeight >= 30 && phoneKb.skipHeight <= 36, `height ${phoneKb.skipHeight}`)
-  note('phone sport keyboard', 'Skip label is Skip', phoneKb.skipText === 'Skip', phoneKb.skipText)
-  await saveShot(cdp, 'phone-sport-type-keyboard')
+  note('phone sport choice', 'no dashes', !String(phone.wordText || '').includes('_'), phone.wordText || 'hidden')
+  note('phone sport choice', 'answer word is not a field', phone.promptDisplay !== 'flex' && !phone.promptPanel, `${phone.promptDisplay} panel ${phone.promptPanel}`)
+  note('phone sport choice', 'menu chip is compact', phone.menuHeight >= 28 && phone.menuHeight <= 36, `height ${phone.menuHeight}`)
+  note('phone sport choice', 'look chip is compact', phone.lookHeight >= 28 && phone.lookHeight <= 36, `height ${phone.lookHeight}`)
+  await saveShot(cdp, 'phone-sport-rectus-choice')
 
   const glut = await cdp.evaluate(`window.__anatomyQA.showActionStep('type-glut-med', 300)`, true)
   const glutLimit = glut.innerHeight - 300 + 8
@@ -632,45 +615,61 @@ async function assertSportTypeIt(cdp) {
   await saveShot(cdp, 'phone-sport-glut-med-keyboard')
   const glutOpen = await cdp.evaluate(`window.__anatomyQA.showActionStep('type-glut-med', 0)`, true)
   note('phone glute med open', 'Skip stays Skip', glutOpen.skipText === 'Skip', glutOpen.skipText)
-  note('phone glute med open', 'TAP TO TYPE', glutOpen.tapVisible === true && glutOpen.tapText === 'Tap to type', `${glutOpen.tapText} visible ${glutOpen.tapVisible}`)
+  note('phone glute med open', 'keyboard requested', glutOpen.focused === true && glutOpen.tapVisible === false, `focused ${glutOpen.focused} tap ${glutOpen.tapVisible}`)
   note('phone glute med open', 'no choices', glutOpen.choiceCount === 0, String(glutOpen.choiceCount))
   await saveShot(cdp, 'phone-sport-glut-med')
+  const glutDismissed = await cdp.evaluate(`(() => {
+    const input = document.querySelector('#answer')
+    input.blur()
+    // Headless Chrome moves focus without dispatching blur. A real keyboard
+    // dismiss does dispatch it, which is what shows TAP TO TYPE.
+    if (!input.matches(':focus')) input.dispatchEvent(new FocusEvent('blur'))
+    return new Promise((resolve) => setTimeout(() => resolve(window.__anatomyQA.typeBar()), 0))
+  })()`, true)
+  note(
+    'phone glute med dismissed',
+    'TAP TO TYPE',
+    glutDismissed.tapVisible === true && glutDismissed.tapText === 'Tap to type' && glutDismissed.focused === false,
+    `${glutDismissed.tapText} visible ${glutDismissed.tapVisible} focused ${glutDismissed.focused}`,
+  )
+  await saveShot(cdp, 'phone-sport-glut-med-dismissed')
 
   const serratus = await cdp.evaluate(`window.__anatomyQA.showActionStep('type-serratus', 0)`, true)
   const serratusTexts = (serratus.choices || []).map((choice) => choice.text)
+  const serratusLocked = [
+    'protraction and upward rotation',
+    'knee extension and hip flexion',
+    'internal rotation, adduction, and extension',
+    'adduction, horizontal adduction, and medial rotation',
+  ]
   note('phone serratus', 'choices include the official', serratusTexts.includes('protraction and upward rotation'), serratusTexts.join(' | '))
   note(
     'phone serratus',
-    'choices on screen',
-    (serratus.choices || []).length >= 3 &&
-      serratus.choices.every((choice) => choice.top >= serratus.chromeBottom - 2 && choice.bottom <= serratus.innerHeight - 4 && choice.height >= 32),
+    'locked compound list, no keyboard',
+    serratus.choiceQuestion === true &&
+      serratus.focused === false &&
+      serratus.typeFieldHidden === true &&
+      serratus.tapVisible === false &&
+      serratusLocked.every((text) => serratusTexts.includes(text)) &&
+      (serratus.choices || []).every((choice) => choice.top >= serratus.chromeBottom - 2 && choice.bottom <= serratus.innerHeight - 4 && choice.height >= 32),
     JSON.stringify(serratus.choices),
   )
   await saveShot(cdp, 'phone-sport-serratus')
-  const serratusEarly = await cdp.evaluate(`window.__anatomyQA.answer('protraction')`, true)
-  note('phone serratus', 'live protraction does not finish', serratusEarly.revealing === false && serratusEarly.typed === 'protraction', JSON.stringify(serratusEarly))
-  await saveShot(cdp, 'phone-sport-serratus-protraction')
+  const serratusTyped = await cdp.evaluate(`window.__anatomyQA.answer('protraction and upward rotation')`, true)
+  note('phone serratus', 'typing does not finish a choice', serratusTyped.revealing === false, JSON.stringify(serratusTyped))
+  const serratusWrong = await cdp.evaluate(`window.__anatomyQA.choose('knee extension and hip flexion')`, true)
+  note('phone serratus', 'distractor stays wrong', serratusWrong.revealing === false, serratusWrong.prompt)
+  await saveShot(cdp, 'phone-sport-serratus-wrong')
   await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
-  const serratusFull = await cdp.evaluate(
-    `window.__anatomyQA.showActionStep('type-serratus', 0).then(() => window.__anatomyQA.answer('protraction and upward rotation'))`,
-    true,
+  const serratusFull = await cdp.evaluate(`window.__anatomyQA.choose('protraction and upward rotation')`, true)
+  note(
+    'phone serratus',
+    'official tap shows the phrase',
+    serratusFull.revealing === true && serratusFull.word === 'protraction and upward rotation',
+    JSON.stringify(serratusFull),
   )
-  note('phone serratus', 'full official auto-succeeds', serratusFull.revealing === true, JSON.stringify(serratusFull))
   await saveShot(cdp, 'phone-sport-serratus-official')
   await cdp.evaluate(`window.__anatomyQA.releaseRevealHold()`)
-  const serratusKb = await cdp.evaluate(`window.__anatomyQA.showActionStep('type-serratus', 300)`, true)
-  const serratusLimit = serratusKb.innerHeight - 300 + 8
-  note(
-    'phone serratus keyboard',
-    'prompt, Skip, and choices stay above the keyboard',
-    serratusKb.glossTop >= serratusKb.chromeBottom - 2 &&
-      serratusKb.glossBottom <= serratusLimit &&
-      serratusKb.skipBottom <= serratusLimit &&
-      (serratusKb.choices || []).length >= 3 &&
-      serratusKb.choices.every((choice) => choice.top >= serratusKb.chromeBottom - 2 && choice.bottom <= serratusLimit && choice.height >= 32),
-    JSON.stringify({ gloss: [serratusKb.glossTop, serratusKb.glossBottom], skip: serratusKb.skipBottom, choices: serratusKb.choices }),
-  )
-  await saveShot(cdp, 'phone-sport-serratus-keyboard')
 
   const adduct = await cdp.evaluate(`window.__anatomyQA.showActionStep('type-glut-med', 0).then(() => window.__anatomyQA.answer('adduction'))`, true)
   note('phone sport answer', 'adduction is not abduction', adduct.revealing === false && adduct.id === 'type-glut-med', JSON.stringify(adduct))
@@ -680,13 +679,18 @@ async function assertSportTypeIt(cdp) {
   await setViewport(cdp, 1440, 900, false)
   await openApp(cdp, false)
   const desk = await cdp.evaluate(`window.__anatomyQA.showActionStep('type-rectus', 0)`, true)
-  note('desktop sport type-it', 'rectus prompt', desk.prompt === 'Type what this muscle does at the knee and the hip.', desk.prompt)
-  note('desktop sport type-it', 'Skip stays 44px', desk.skipHeight >= 44, `height ${desk.skipHeight}`)
-  note('desktop sport type-it', 'Skip label stays full', desk.skipText === 'Skip · show answer', desk.skipText)
-  note('desktop sport type-it', 'no TAP TO TYPE', desk.tapVisible === false, `visible ${desk.tapVisible} display ${desk.hintDisplay}`)
-  note('desktop sport type-it', 'prompt is not a landscape row', desk.promptDisplay !== 'flex' && !desk.promptPanel, desk.promptDisplay)
-  note('desktop sport type-it', 'answer word stays the display', (desk.wordText || '').includes('_') || (desk.wordText || '').length > 10, desk.wordText)
-  await saveShot(cdp, 'desktop-sport-type-rectus')
+  note('desktop sport choice', 'rectus prompt', desk.prompt === 'What does this muscle do at the knee and the hip?', desk.prompt)
+  note('desktop sport choice', 'Skip stays 44px', desk.skipHeight >= 44, `height ${desk.skipHeight}`)
+  note('desktop sport choice', 'Skip label stays full', desk.skipText === 'Skip · show answer', desk.skipText)
+  note('desktop sport choice', 'no TAP TO TYPE', desk.tapVisible === false, `visible ${desk.tapVisible} display ${desk.hintDisplay}`)
+  note('desktop sport choice', 'prompt is not a landscape row', desk.promptDisplay !== 'flex' && !desk.promptPanel, desk.promptDisplay)
+  note(
+    'desktop sport choice',
+    'click to choose, no typing field',
+    desk.choiceQuestion === true && desk.focused === false && desk.typeFieldHidden === true && desk.choiceCount === 4 && !String(desk.wordText || '').includes('_'),
+    desk.wordText || 'hidden',
+  )
+  await saveShot(cdp, 'desktop-sport-rectus-choice')
 
   await setViewport(cdp, 844, 390, true)
   const land = await cdp.evaluate(`window.__anatomyQA.showActionStep('type-glut-med', 0)`, true)
@@ -815,26 +819,26 @@ async function assertRehabType(cdp) {
   const steps = [
     ['ankle', 'type-atfl', 'Type the ligament this case says is likely involved.', 'anterior talofibular ligament'],
     ['high-ankle', 'type-palpate', 'Type the ligament this assessment tells you to palpate.', 'anterior inferior tibiofibular ligament'],
-    ['high-ankle', 'type-mechanism', 'Type the mechanism of a high ankle sprain.', 'dorsiflexion, eversion, and tibial internal rotation'],
+    ['high-ankle', 'type-mechanism', 'What is the mechanism of a high ankle sprain?', 'dorsiflexion, eversion, and tibial internal rotation'],
     ['high-ankle', 'type-squeeze', 'How do you perform the Squeeze test?', 'mid-calf squeeze'],
     ['hamstring', 'type-totaps-stages', 'Name the six TOTAPS stages.', 'Talk, Observe, Touch, Active movement, Passive movement, Skill test'],
     ['achilles', 'type-injury', 'Type the overuse condition this case is about.', 'Achilles tendinopathy'],
     ['achilles', 'type-tendon', 'Type the name of this tendon.', 'Achilles tendon'],
-    ['achilles', 'type-overuse', 'Type the overuse mechanism for this tendon.', 'cumulative microtrauma from running and jumping'],
-    ['achilles', 'type-rupture', 'Type what a rupture of this tendon is.', 'sudden complete or partial tear'],
+    ['achilles', 'type-overuse', 'What is the overuse mechanism for this tendon?', 'cumulative microtrauma from running and jumping'],
+    ['achilles', 'type-rupture', 'What is a rupture of this tendon?', 'sudden complete or partial tear'],
     ['achilles', 'type-thompson', 'What happens in Thompson’s test when this tendon is ruptured?', 'calf squeeze does not move the foot'],
     ['achilles', 'type-tendinosis', 'What does the lecture note beside tendinosis?', 'chronic degeneration, no inflammation'],
     ['achilles', 'type-phase', 'Type the first phase of this tendinopathy rehab pathway.', 'symptom-management'],
-    ['achilles', 'type-return', 'Type the return-to-sport status in this pathway.', 'minimal symptoms, and not daily morning stiffness'],
+    ['achilles', 'type-return', 'What is the return-to-sport status in this pathway?', 'minimal symptoms, and not daily morning stiffness'],
     ['lisfranc', 'type-injury', 'Type the name of this midfoot injury.', 'Lisfranc injury'],
     ['lisfranc', 'type-joint', 'Type the joint complex this injury involves.', 'tarsometatarsal joint complex'],
-    ['lisfranc', 'type-mechanism', 'Type the mechanism of a Lisfranc injury.', 'axial load on a plantarflexed foot'],
-    ['lisfranc', 'type-energy', 'Type the two energy patterns the notes distinguish for this injury.', 'low-energy ligamentous versus high-energy'],
+    ['lisfranc', 'type-mechanism', 'What is the mechanism of a Lisfranc injury?', 'axial load on a plantarflexed foot'],
+    ['lisfranc', 'type-energy', 'Which two energy patterns do the notes distinguish for this injury?', 'low-energy ligamentous versus high-energy'],
     ['lisfranc', 'type-palpate', 'Type the palpation the notes name for this injury.', 'midfoot palpation'],
-    ['lisfranc', 'type-tests', 'Type the two special tests the notes name for this injury.', 'Piano key test and Compression test'],
+    ['lisfranc', 'type-tests', 'Which two special tests do the notes name for this injury?', 'Piano key test and Compression test'],
     ['lisfranc', 'type-piano', 'What is the shared idea of the Piano key test?', 'move the toes or metatarsals up and down'],
     ['lisfranc', 'type-compression', 'How do the sourced notes describe the Compression test?', 'compression across the width of the foot'],
-    ['lisfranc', 'type-nwb', 'Type the safe first management step while this injury is being reviewed.', 'non-weight-bearing until specialist review'],
+    ['lisfranc', 'type-nwb', 'What is the safe first management step while this injury is being reviewed?', 'non-weight-bearing until specialist review'],
   ]
   let touchPage = null
   const show = async (kind, id, keyboard, width, height, mobile) => {
@@ -905,10 +909,22 @@ async function assertRehabType(cdp) {
     for (const [kind, id, prompt, official] of steps) {
       const report = await show(kind, id, keyboard, width, height, mobile)
       const surface = `${label} ${id}`
+      const choice = choiceKeys.has(`${kind}:${id}`)
       note(surface, 'prompt', report.prompt === prompt, report.prompt)
       note(surface, 'official', report.official === official, report.official)
-      note(surface, 'official blanks', report.wordText === rehabBlanks(official), report.wordText)
-      note(surface, 'context', report.context === 'Rehab · type it', report.context)
+      if (choice) {
+        note(surface, 'no dashes', report.typeFieldHidden === true && !String(report.wordText || '').includes('_'), report.wordText || 'hidden')
+        note(surface, 'choice label', String(report.label || '').startsWith('CHOOSE'), report.label)
+        note(surface, 'context', report.context === 'Rehab · choose', report.context)
+        note(surface, 'no keyboard', report.focused === false && report.readOnly === true, `focused ${report.focused} readOnly ${report.readOnly}`)
+        note(surface, 'no TAP TO TYPE', report.tapVisible === false, `${report.tapText} visible ${report.tapVisible}`)
+      } else {
+        note(surface, 'official blanks', report.wordText === rehabBlanks(official), report.wordText)
+        note(surface, 'context', report.context === 'Rehab · type it', report.context)
+        if (label === 'phone') {
+          note(surface, 'keyboard requested', report.focused === true && report.tapVisible === false, `focused ${report.focused} tap ${report.tapVisible}`)
+        }
+      }
       note(surface, 'Skip stays full', report.skipText === 'Skip · show answer', report.skipText)
       note(surface, 'no card', report.promptPanel === false, String(report.promptPanel))
       noteChoices(surface, report, kind)
@@ -919,64 +935,44 @@ async function assertRehabType(cdp) {
   const lifted = await show('ankle', 'type-atfl', 300, 390, 844, true)
   const limit = lifted.innerHeight - 300 + 8
   note('phone ATFL keyboard', 'official blanks', lifted.wordText === rehabBlanks('anterior talofibular ligament'), lifted.wordText)
+  note('phone ATFL keyboard', 'keyboard requested', lifted.focused === true && lifted.tapVisible === false, `focused ${lifted.focused}`)
   note('phone ATFL keyboard', 'word above the keyboard', lifted.wordBottom <= limit, `bottom ${lifted.wordBottom} limit ${limit}`)
   note('phone ATFL keyboard', 'prompt above the keyboard', lifted.promptBottom <= limit, `bottom ${lifted.promptBottom} limit ${limit}`)
   note('phone ATFL keyboard', 'Skip above the keyboard', lifted.skipBottom <= limit, `bottom ${lifted.skipBottom} limit ${limit}`)
   note('phone ATFL keyboard', 'Skip stays full', lifted.skipText === 'Skip · show answer', lifted.skipText)
   await capture('phone-type-atfl-keyboard')
-  const lisfrancKb = await show('lisfranc', 'type-nwb', 300, 390, 844, true)
-  const lisfrancLimit = lisfrancKb.innerHeight - 300 + 8
-  const lisfrancOfficial = 'non-weight-bearing until specialist review'
-  note('phone Lisfranc keyboard', 'official blanks', lisfrancKb.wordText === rehabBlanks(lisfrancOfficial), lisfrancKb.wordText)
-  note('phone Lisfranc keyboard', 'word above the keyboard', lisfrancKb.wordBottom <= lisfrancLimit, `bottom ${lisfrancKb.wordBottom} limit ${lisfrancLimit}`)
-  note('phone Lisfranc keyboard', 'prompt above the keyboard', lisfrancKb.promptBottom <= lisfrancLimit, `bottom ${lisfrancKb.promptBottom} limit ${lisfrancLimit}`)
-  note('phone Lisfranc keyboard', 'Skip above the keyboard', lisfrancKb.skipBottom <= lisfrancLimit, `bottom ${lisfrancKb.skipBottom} limit ${lisfrancLimit}`)
-  note('phone Lisfranc keyboard', 'Skip stays full', lisfrancKb.skipText === 'Skip · show answer', lisfrancKb.skipText)
-  note(
-    'phone Lisfranc keyboard',
-    'choices above the keyboard',
-    (lisfrancKb.choices || []).length >= 3 &&
-      lisfrancKb.glossTop >= lisfrancKb.chromeBottom - 2 &&
-      lisfrancKb.choices.every((choice) => choice.top >= lisfrancKb.chromeBottom - 2 && choice.bottom <= lisfrancLimit && choice.height >= 32),
-    JSON.stringify(lisfrancKb.choices),
-  )
-  await capture('phone-type-nwb-keyboard')
-  const achillesKb = await show('achilles', 'type-return', 300, 390, 844, true)
-  const achillesLimit = achillesKb.innerHeight - 300 + 8
-  const achillesOfficial = 'minimal symptoms, and not daily morning stiffness'
-  note('phone Achilles keyboard', 'official blanks', achillesKb.wordText === rehabBlanks(achillesOfficial), achillesKb.wordText)
-  note('phone Achilles keyboard', 'word above the keyboard', achillesKb.wordBottom <= achillesLimit, `bottom ${achillesKb.wordBottom} limit ${achillesLimit}`)
-  note('phone Achilles keyboard', 'prompt above the keyboard', achillesKb.promptBottom <= achillesLimit, `bottom ${achillesKb.promptBottom} limit ${achillesLimit}`)
-  note('phone Achilles keyboard', 'Skip above the keyboard', achillesKb.skipBottom <= achillesLimit, `bottom ${achillesKb.skipBottom} limit ${achillesLimit}`)
-  note('phone Achilles keyboard', 'Skip stays full', achillesKb.skipText === 'Skip · show answer', achillesKb.skipText)
-  note(
-    'phone Achilles keyboard',
-    'choices above the keyboard',
-    (achillesKb.choices || []).length >= 3 &&
-      achillesKb.glossTop >= achillesKb.chromeBottom - 2 &&
-      achillesKb.choices.every((choice) => choice.top >= achillesKb.chromeBottom - 2 && choice.bottom <= achillesLimit && choice.height >= 32),
-    JSON.stringify(achillesKb.choices),
-  )
-  await capture('phone-type-return-keyboard')
-  const tendinosisKb = await show('achilles', 'type-tendinosis', 300, 390, 844, true)
-  const tendinosisLimit = tendinosisKb.innerHeight - 300 + 8
+  const choicesOnPhone = (report) =>
+    report.choiceQuestion === true &&
+    report.typeFieldHidden === true &&
+    report.focused === false &&
+    report.tapVisible === false &&
+    (report.choices || []).length >= 3 &&
+    report.choices.every(
+      (choice) => choice.top >= report.chromeBottom - 2 && choice.bottom <= report.innerHeight - 4 && choice.height >= 32,
+    )
+  const lisfrancKb = await show('lisfranc', 'type-nwb', 0, 390, 844, true)
+  note('phone Lisfranc choice', 'no keyboard and choices fit', choicesOnPhone(lisfrancKb), JSON.stringify(lisfrancKb.choices))
+  note('phone Lisfranc choice', 'Skip stays full', lisfrancKb.skipText === 'Skip · show answer', lisfrancKb.skipText)
+  await capture('phone-type-nwb-choice')
+  const achillesKb = await show('achilles', 'type-return', 0, 390, 844, true)
+  note('phone Achilles choice', 'no keyboard and choices fit', choicesOnPhone(achillesKb), JSON.stringify(achillesKb.choices))
+  note('phone Achilles choice', 'Skip stays full', achillesKb.skipText === 'Skip · show answer', achillesKb.skipText)
+  await capture('phone-type-return-choice')
+  const tendinosisKb = await show('achilles', 'type-tendinosis', 0, 390, 844, true)
   const tendinosisOfficial = 'chronic degeneration, no inflammation'
-  note('phone tendinosis keyboard', 'official blanks', tendinosisKb.wordText === rehabBlanks(tendinosisOfficial), tendinosisKb.wordText)
+  note('phone tendinosis', 'no keyboard and choices fit', choicesOnPhone(tendinosisKb), JSON.stringify(tendinosisKb.choices))
   note(
-    'phone tendinosis keyboard',
-    'prompt above the keyboard',
-    tendinosisKb.glossTop >= tendinosisKb.chromeBottom - 2 && tendinosisKb.glossBottom <= tendinosisLimit,
-    `gloss ${tendinosisKb.glossTop}-${tendinosisKb.glossBottom} limit ${tendinosisLimit}`,
+    'phone tendinosis',
+    'locked choices',
+    ['chronic degeneration, no inflammation', 'sudden overload', 'short-term overuse'].every((text) =>
+      (tendinosisKb.choices || []).some((choice) => choice.text === text),
+    ),
+    (tendinosisKb.choices || []).map((choice) => choice.text).join(' | '),
   )
-  note('phone tendinosis keyboard', 'Skip above the keyboard', tendinosisKb.skipBottom <= tendinosisLimit, `bottom ${tendinosisKb.skipBottom}`)
-  note(
-    'phone tendinosis keyboard',
-    'choices above the keyboard',
-    (tendinosisKb.choices || []).some((choice) => choice.text === tendinosisOfficial) &&
-      tendinosisKb.choices.every((choice) => choice.top >= tendinosisKb.chromeBottom - 2 && choice.bottom <= tendinosisLimit && choice.height >= 32),
-    JSON.stringify(tendinosisKb.choices),
-  )
-  await capture('phone-type-tendinosis-keyboard')
+  await capture('phone-tendinosis-choice')
+  const tendinosisDesk = await show('achilles', 'type-tendinosis', 0, 1440, 900, false)
+  note('desktop tendinosis', 'click to choose, no field', choicesOnPhone(tendinosisDesk) && tendinosisDesk.tapVisible === false, tendinosisDesk.wordText)
+  await capture('desktop-tendinosis-choice')
   const tendinosisOpen = await show('achilles', 'type-tendinosis', 0, 390, 844, true)
   note('phone tendinosis', 'choices visible', (tendinosisOpen.choices || []).some((choice) => choice.text === tendinosisOfficial), String(tendinosisOpen.choiceCount))
   const tendinosisWrong = await cdp.evaluate(`window.__anatomyQA.choose('sudden overload')`, true)
@@ -987,6 +983,7 @@ async function assertRehabType(cdp) {
     tendinosisWrong.prompt,
   )
   await capture('phone-type-tendinosis-wrong')
+  await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
   const tendinosisRight = await cdp.evaluate(
     `window.__anatomyQA.showRehabType('achilles', 'type-tendinosis', 0).then(() => window.__anatomyQA.choose('chronic degeneration, no inflammation'))`,
     true,
@@ -994,10 +991,173 @@ async function assertRehabType(cdp) {
   note(
     'phone tendinosis',
     'official tap fills the phrase',
-    tendinosisRight.revealing === true && tendinosisRight.word === tendinosisOfficial,
-    `${tendinosisRight.word} revealing ${tendinosisRight.revealing}`,
+    tendinosisRight.revealing === true && tendinosisRight.word === tendinosisOfficial && tendinosisRight.focused === true,
+    `${tendinosisRight.word} revealing ${tendinosisRight.revealing} focused ${tendinosisRight.focused}`,
   )
   await capture('phone-type-tendinosis-correct')
+  await cdp.evaluate(`window.__anatomyQA.releaseRevealHold()`)
+
+  const erOfficial = 'pain with external rotation of the foot'
+  const erChoices = [
+    erOfficial,
+    'pain around the syndesmosis on a mid-calf squeeze',
+    'pain with inversion and plantarflexion',
+  ]
+  const erPhone = await show('high-ankle', 'type-external-rotation', 0, 390, 844, true)
+  const erTexts = (erPhone.choices || []).map((choice) => choice.text)
+  note('phone external rotation', 'choice question', choicesOnPhone(erPhone), JSON.stringify(erTexts))
+  note(
+    'phone external rotation',
+    'locked list',
+    erChoices.every((text) => erTexts.includes(text)) && erTexts.length === 3 && erTexts[0] !== erOfficial,
+    erTexts.join(' | '),
+  )
+  await capture('phone-external-rotation-choice')
+  const erDesk = await show('high-ankle', 'type-external-rotation', 0, 1440, 900, false)
+  const erDeskTexts = (erDesk.choices || []).map((choice) => choice.text)
+  note('desktop external rotation', 'click to choose, no field', choicesOnPhone(erDesk), erDeskTexts.join(' | '))
+  await capture('desktop-external-rotation-choice')
+
+  await show('high-ankle', 'type-external-rotation', 0, 390, 844, true)
+  const erWrong = await cdp.evaluate(`window.__anatomyQA.choose('pain around the syndesmosis on a mid-calf squeeze')`, true)
+  note(
+    'phone external rotation',
+    'distractor stays wrong',
+    erWrong.revealing === false && erWrong.focused === false && /not the answer/i.test(erWrong.prompt),
+    erWrong.prompt,
+  )
+  await capture('phone-external-rotation-wrong')
+  await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
+  const erRight = await cdp.evaluate(`window.__anatomyQA.choose(${JSON.stringify(erOfficial)})`, true)
+  note(
+    'phone external rotation',
+    'official tap shows the phrase',
+    erRight.revealing === true && erRight.word === erOfficial,
+    `${erRight.word} focused ${erRight.focused}`,
+  )
+  await capture('phone-external-rotation-correct')
+  await cdp.evaluate(`window.__anatomyQA.releaseRevealHold()`)
+
+  await show('high-ankle', 'type-external-rotation', 0, 390, 844, true)
+  await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
+  const erSkip = await cdp.evaluate(`window.__anatomyQA.skip()`, true)
+  note(
+    'phone external rotation skip',
+    'official, no keyboard',
+    erSkip.revealing === true && erSkip.wordText === erOfficial && erSkip.focused === false && erSkip.choiceCount === 0,
+    `word ${erSkip.wordText} focused ${erSkip.focused}`,
+  )
+  await capture('phone-external-rotation-skip')
+  const erAfterSkip = await cdp.evaluate(`window.__anatomyQA.advance()`, true)
+  note(
+    'choice to choice',
+    'next choice has no keyboard',
+    erAfterSkip.id === 'type-phase-1' && erAfterSkip.focused === false && erAfterSkip.choiceCount === 3 && erAfterSkip.typeFieldHidden === true,
+    `${erAfterSkip.id} focused ${erAfterSkip.focused} choices ${erAfterSkip.choiceCount}`,
+  )
+  await capture('phone-choice-to-choice')
+
+  await show('high-ankle', 'type-mechanism', 0, 390, 844, true)
+  await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
+  const mechanism = await cdp.evaluate(
+    `window.__anatomyQA.choose('dorsiflexion, eversion, and tibial internal rotation')`,
+    true,
+  )
+  note(
+    'choice to type-it',
+    'gesture focuses for the type-it question',
+    mechanism.revealing === true && mechanism.focused === true && mechanism.word === 'dorsiflexion, eversion, and tibial internal rotation',
+    `focused ${mechanism.focused} word ${mechanism.word}`,
+  )
+  const palpate = await cdp.evaluate(`window.__anatomyQA.advance()`, true)
+  note(
+    'choice to type-it',
+    'keyboard is up on the short name',
+    palpate.id === 'type-palpate' &&
+      palpate.focused === true &&
+      palpate.choiceCount === 0 &&
+      palpate.tapVisible === false &&
+      String(palpate.wordText || '').includes('_'),
+    `${palpate.id} focused ${palpate.focused} word ${palpate.wordText} tap ${palpate.tapVisible}`,
+  )
+  await capture('phone-choice-to-type')
+  const palpateKb = await show('high-ankle', 'type-palpate', 300, 390, 844, true)
+  const palpateLimit = palpateKb.innerHeight - 300 + 8
+  note(
+    'phone palpate keyboard',
+    'type-it sits above the keyboard',
+    palpateKb.focused === true && palpateKb.wordBottom <= palpateLimit && palpateKb.skipBottom <= palpateLimit,
+    `word ${palpateKb.wordBottom} skip ${palpateKb.skipBottom} limit ${palpateLimit}`,
+  )
+  await capture('phone-type-palpate-keyboard')
+
+  await show('high-ankle', 'type-squeeze', 0, 390, 844, true)
+  await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
+  await cdp.evaluate(`window.__anatomyQA.answer('mid-calf squeeze')`, true)
+  const squeezeReveal = await cdp.evaluate(`window.__anatomyQA.typeBar()`, true)
+  note(
+    'type-it to choice',
+    'gesture dismisses the keyboard',
+    squeezeReveal.revealing === true && squeezeReveal.focused === false,
+    `focused ${squeezeReveal.focused} word ${squeezeReveal.wordText}`,
+  )
+  const squeezeNext = await cdp.evaluate(`window.__anatomyQA.advance()`, true)
+  note(
+    'type-it to choice',
+    'choices are fully visible',
+    squeezeNext.id === 'type-squeeze-positive' && choicesOnPhone(squeezeNext),
+    `${squeezeNext.id} ${JSON.stringify(squeezeNext.choices)}`,
+  )
+  await capture('phone-type-to-choice')
+
+  await show('high-ankle', 'type-injury', 0, 390, 844, true)
+  await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
+  await cdp.evaluate(`window.__anatomyQA.answer('high ankle sprain')`, true)
+  const injuryReveal = await cdp.evaluate(`window.__anatomyQA.typeBar()`, true)
+  note(
+    'type-it to type-it',
+    'keyboard stays through the reveal',
+    injuryReveal.revealing === true && injuryReveal.focused === true,
+    `focused ${injuryReveal.focused}`,
+  )
+  const joint = await cdp.evaluate(`window.__anatomyQA.advance()`, true)
+  note(
+    'type-it to type-it',
+    'keyboard is up on the next short name',
+    joint.id === 'type-joint' && joint.focused === true && joint.choiceCount === 0 && joint.tapVisible === false && String(joint.wordText || '').includes('_'),
+    `${joint.id} focused ${joint.focused} word ${joint.wordText}`,
+  )
+  await capture('phone-type-to-type')
+
+  const tendon = await show('achilles', 'type-tendon', 0, 390, 844, true)
+  note(
+    'phone Achilles tendon',
+    'type-it only, keyboard requested',
+    tendon.choiceCount === 0 && tendon.focused === true && tendon.tapVisible === false && tendon.wordText === rehabBlanks('Achilles tendon'),
+    `focused ${tendon.focused} word ${tendon.wordText} choices ${tendon.choiceCount}`,
+  )
+  await capture('phone-achilles-tendon')
+  const tendonKb = await show('achilles', 'type-tendon', 300, 390, 844, true)
+  const tendonLimit = tendonKb.innerHeight - 300 + 8
+  note(
+    'phone Achilles tendon keyboard',
+    'short name sits above the keyboard',
+    tendonKb.focused === true && tendonKb.choiceCount === 0 && tendonKb.wordBottom <= tendonLimit && tendonKb.skipBottom <= tendonLimit,
+    `word ${tendonKb.wordBottom} limit ${tendonLimit}`,
+  )
+  await capture('phone-achilles-tendon-keyboard')
+
+  const typedOnChoice = await cdp.evaluate(
+    `window.__anatomyQA.showRehabType('high-ankle', 'type-external-rotation', 0).then(() => window.__anatomyQA.answer(${JSON.stringify(erOfficial)}))`,
+    true,
+  )
+  note(
+    'phone external rotation',
+    'typing does not answer a choice question',
+    typedOnChoice.revealing === false,
+    JSON.stringify(typedOnChoice),
+  )
+
   const licence = await cdp.evaluate(`(document.querySelector('.footer-attr')?.textContent || '').replace(/\\s+/g, ' ').trim()`)
   note('attribution', 'BodyParts3D stays', /BodyParts3D/i.test(licence), licence)
   console.log('REHAB TYPE QA')
@@ -1097,15 +1257,20 @@ async function assertAchillesScene(cdp) {
     await shot(`${label}-tap`)
   }
 
-  const lifted = await cdp.evaluate(`window.__anatomyQA.showRehabType('achilles', 'type-return', 300)`, true)
-  const limit = lifted.innerHeight - 300 + 8
-  const official = 'minimal symptoms, and not daily morning stiffness'
-  note('phone keyboard', 'official blanks', lifted.wordText === rehabBlanks(official), lifted.wordText)
-  note('phone keyboard', 'word above the keyboard', lifted.wordBottom <= limit, `bottom ${lifted.wordBottom} limit ${limit}`)
-  note('phone keyboard', 'prompt above the keyboard', lifted.promptBottom <= limit, `bottom ${lifted.promptBottom} limit ${limit}`)
-  note('phone keyboard', 'Skip above the keyboard', lifted.skipBottom <= limit, `bottom ${lifted.skipBottom} limit ${limit}`)
-  note('phone keyboard', 'Skip stays full', lifted.skipText === 'Skip · show answer', lifted.skipText)
-  await shot('phone-return-keyboard')
+  const lifted = await cdp.evaluate(`window.__anatomyQA.showRehabType('achilles', 'type-return', 0)`, true)
+  note(
+    'phone return',
+    'choice question, no keyboard',
+    lifted.choiceQuestion === true &&
+      lifted.typeFieldHidden === true &&
+      lifted.focused === false &&
+      lifted.tapVisible === false &&
+      (lifted.choices || []).length === 3 &&
+      lifted.choices.every((choice) => choice.bottom <= lifted.innerHeight - 4 && choice.height >= 32),
+    JSON.stringify(lifted.choices),
+  )
+  note('phone return', 'Skip stays full', lifted.skipText === 'Skip · show answer', lifted.skipText)
+  await shot('phone-return-choice')
 
   const licence = await cdp.evaluate(`(document.querySelector('.footer-attr')?.textContent || '').replace(/\\s+/g, ' ').trim()`)
   note('attribution', 'BodyParts3D stays', /BodyParts3D/i.test(licence), licence)
@@ -1211,36 +1376,57 @@ async function assertLisfrancScene(cdp) {
   const blanks = [
     ['type-injury', 'Type the name of this midfoot injury.', 'Lisfranc injury'],
     ['type-joint', 'Type the joint complex this injury involves.', 'tarsometatarsal joint complex'],
-    ['type-mechanism', 'Type the mechanism of a Lisfranc injury.', 'axial load on a plantarflexed foot'],
-    ['type-energy', 'Type the two energy patterns the notes distinguish for this injury.', 'low-energy ligamentous versus high-energy'],
+    ['type-mechanism', 'What is the mechanism of a Lisfranc injury?', 'axial load on a plantarflexed foot'],
+    ['type-energy', 'Which two energy patterns do the notes distinguish for this injury?', 'low-energy ligamentous versus high-energy'],
     ['type-palpate', 'Type the palpation the notes name for this injury.', 'midfoot palpation'],
-    ['type-tests', 'Type the two special tests the notes name for this injury.', 'Piano key test and Compression test'],
+    ['type-tests', 'Which two special tests do the notes name for this injury?', 'Piano key test and Compression test'],
     ['type-piano', 'What is the shared idea of the Piano key test?', 'move the toes or metatarsals up and down'],
     ['type-compression', 'How do the sourced notes describe the Compression test?', 'compression across the width of the foot'],
-    ['type-nwb', 'Type the safe first management step while this injury is being reviewed.', 'non-weight-bearing until specialist review'],
+    ['type-nwb', 'What is the safe first management step while this injury is being reviewed?', 'non-weight-bearing until specialist review'],
   ]
+  const lisfrancChoices = new Set(['type-mechanism', 'type-energy', 'type-tests', 'type-piano', 'type-compression', 'type-nwb'])
   for (const [label, width, height, mobile] of layouts) {
     await setViewport(cdp, width, height, mobile)
     await delay(200)
     for (const [id, prompt, official] of blanks) {
       const report = await cdp.evaluate(`window.__anatomyQA.showRehabType('lisfranc', ${JSON.stringify(id)}, 0)`, true)
       note(`${label} ${id}`, 'prompt', report.prompt === prompt, report.prompt)
-      note(`${label} ${id}`, 'official blanks', report.wordText === rehabBlanks(official), report.wordText)
+      if (lisfrancChoices.has(id)) {
+        note(
+          `${label} ${id}`,
+          'choice, no dashes, no keyboard',
+          report.choiceQuestion === true &&
+            report.typeFieldHidden === true &&
+            report.focused === false &&
+            !String(report.wordText || '').includes('_') &&
+            (report.choices || []).some((choice) => choice.text === official),
+          report.wordText || report.label,
+        )
+      } else {
+        note(`${label} ${id}`, 'official blanks', report.wordText === rehabBlanks(official), report.wordText)
+        if (label === 'phone') {
+          note(`${label} ${id}`, 'keyboard requested', report.focused === true && report.tapVisible === false, `focused ${report.focused}`)
+        }
+      }
       note(`${label} ${id}`, 'Skip stays full', report.skipText === 'Skip · show answer', report.skipText)
       await shot(`${label}-${id}`)
     }
   }
 
   await setViewport(cdp, 390, 844, true)
-  const lifted = await cdp.evaluate(`window.__anatomyQA.showRehabType('lisfranc', 'type-nwb', 300)`, true)
-  const limit = lifted.innerHeight - 300 + 8
-  const official = 'non-weight-bearing until specialist review'
-  note('phone keyboard', 'official blanks', lifted.wordText === rehabBlanks(official), lifted.wordText)
-  note('phone keyboard', 'word above the keyboard', lifted.wordBottom <= limit, `bottom ${lifted.wordBottom} limit ${limit}`)
-  note('phone keyboard', 'prompt above the keyboard', lifted.promptBottom <= limit, `bottom ${lifted.promptBottom} limit ${limit}`)
-  note('phone keyboard', 'Skip above the keyboard', lifted.skipBottom <= limit, `bottom ${lifted.skipBottom} limit ${limit}`)
-  note('phone keyboard', 'Skip stays full', lifted.skipText === 'Skip · show answer', lifted.skipText)
-  await shot('phone-nwb-keyboard')
+  const lifted = await cdp.evaluate(`window.__anatomyQA.showRehabType('lisfranc', 'type-nwb', 0)`, true)
+  note(
+    'phone nwb',
+    'choice question, no keyboard',
+    lifted.choiceQuestion === true &&
+      lifted.focused === false &&
+      lifted.typeFieldHidden === true &&
+      (lifted.choices || []).length === 3 &&
+      lifted.choices.every((choice) => choice.bottom <= lifted.innerHeight - 4 && choice.height >= 32),
+    JSON.stringify(lifted.choices),
+  )
+  note('phone nwb', 'Skip stays full', lifted.skipText === 'Skip · show answer', lifted.skipText)
+  await shot('phone-nwb-choice')
 
   const licence = await cdp.evaluate(`(document.querySelector('.footer-attr')?.textContent || '').replace(/\\s+/g, ' ').trim()`)
   note('attribution', 'BodyParts3D stays', /BodyParts3D/i.test(licence), licence)

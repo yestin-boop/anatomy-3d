@@ -1839,9 +1839,19 @@ export class ThoraxScene {
   whenPoseSettled(): Promise<void> {
     return new Promise((resolve) => {
       const start = performance.now()
+      let settled = false
+      const finish = () => {
+        if (settled) return
+        settled = true
+        window.clearTimeout(timer)
+        resolve()
+      }
+      // requestAnimationFrame can stall in headless Chrome after a screenshot.
+      // The time cap has to live on a timer, or a stalled frame never resolves.
+      const timer = window.setTimeout(finish, 4000)
       const tick = () => {
-        if (this.disposed) {
-          resolve()
+        if (settled || this.disposed) {
+          finish()
           return
         }
         const c = this.framingCurrent
@@ -1852,7 +1862,7 @@ export class ThoraxScene {
           Math.abs(c.left - t.left) < 0.6 &&
           Math.abs(c.right - t.right) < 0.6
         if ((!this.framePending && !this.viewFrame && insetsDone) || performance.now() - start > 3500) {
-          resolve()
+          finish()
           return
         }
         requestAnimationFrame(tick)
