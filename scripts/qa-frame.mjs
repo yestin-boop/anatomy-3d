@@ -788,6 +788,7 @@ async function assertRevision(cdp) {
       rehabPlace.rows.some((row) => row.sel === '#btn-prevention-case' && row.inPanel),
       JSON.stringify(rehabPlace),
     )
+    await saveShot(cdp, `${label}-menu-rehab`)
     const hamPlace = await scrollTo('#btn-hamstring-case')
     note(
       label,
@@ -795,7 +796,6 @@ async function assertRevision(cdp) {
       hamPlace.rows.some((row) => row.sel === '#btn-hamstring-case' && row.inPanel),
       JSON.stringify(hamPlace),
     )
-    await saveShot(cdp, `${label}-menu-rehab`)
 
     const marked = await cdp.evaluate(`window.__anatomyQA.setRevision({
       done: ['ankle-learn', 'actions-quiz'],
