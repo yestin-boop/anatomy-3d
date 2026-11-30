@@ -1448,6 +1448,202 @@ async function assertLisfrancScene(cdp) {
   for (const row of table) console.log(`${row.surface} | ${row.check} | ${row.ok ? 'pass' : 'fail'} | ${row.detail}`)
 }
 
+async function assertAclScene(cdp) {
+  const table = []
+  const note = (surface, check, ok, detail) => {
+    table.push({ surface, check, ok, detail: String(detail) })
+    console.log(`${ok ? 'ok' : 'FAIL'}  ${surface}  ${check}  ${detail}`)
+    if (!ok) throw new Error(`${surface}: ${check}: ${detail}`)
+  }
+  let touchPage = null
+  const show = async (mode, width, height, mobile) => {
+    await setViewport(cdp, width, height, mobile)
+    await delay(250)
+    if (touchPage !== mobile) {
+      await openApp(cdp, mobile)
+      touchPage = mobile
+    }
+    return cdp.evaluate(`window.__anatomyQA.showAcl(${JSON.stringify(mode)}, 0)`, true)
+  }
+  const shot = async (name) => {
+    const png = await cdp.send('Page.captureScreenshot', { format: 'png' })
+    await writeFile(`${OUT}/acl-${name}.png`, Buffer.from(png.data, 'base64'))
+  }
+  const layouts = [
+    ['phone', 390, 844, true],
+    ['desktop', 1440, 900, false],
+  ]
+  for (const [label, width, height, mobile] of layouts) {
+    const menu = await show('menu', width, height, mobile)
+    note(label, 'menu title', menu.title === 'ACL rupture', menu.title)
+    note(label, 'menu subtitle', menu.sub === 'soccer · cutting and landing', menu.sub)
+    note(label, 'menu region', menu.region === 'knee' && menu.regionLabel === 'Knee', `${menu.region} ${menu.regionLabel}`)
+    note(label, 'menu row', menu.rowId === 'btn-acl-rupture-case', menu.rowId)
+    note(label, 'group order', menu.groups === 'prevention|ankle-foot|thigh|knee', menu.groups)
+    note(label, 'menu row visible', menu.visible === true && menu.hudHidden === true && menu.panelHidden === true, JSON.stringify({ visible: menu.visible }))
+    await shot(`${label}-menu`)
+
+    const learn = await show('learn', width, height, mobile)
+    note(label, 'learn title', learn.title === 'ACL rupture', learn.title)
+    note(label, 'learn kicker', learn.kicker === 'Rehab · Knee', learn.kicker)
+    note(label, 'lesson slot', String(learn.body || '').includes('Lesson 5, Injury 1'), learn.body)
+    note(label, 'study quiet', learn.studyQuiet === true && learn.ankleClass === false, `quiet ${learn.studyQuiet}`)
+    note(label, 'no type-it in study', learn.hudHidden === true && learn.panelHidden === false && learn.replayHidden === true, `hud ${learn.hudHidden}`)
+    note(label, 'still', learn.spinning === false && learn.active === true, `spin ${learn.spinning} active ${learn.active}`)
+    note(label, 'acl loaded', Boolean(learn.points?.acl_r), learn.points?.acl_r ? 'yes' : 'missing')
+    note(label, 'acl on screen', learn.screen?.acl_r?.inFrame === true, JSON.stringify(learn.screen?.acl_r))
+    note(label, 'acl highlighted', learn.aclColor === '#c99216' && learn.aclOpacity === 1, `${learn.aclColor} ${learn.aclOpacity}`)
+    const seat = learn.seat || {}
+    note(
+      label,
+      'acl seated on femur and tibia',
+      Number.isFinite(seat.femoralMeanMm) &&
+        Number.isFinite(seat.tibialMeanMm) &&
+        seat.femoralMeanMm < 10 &&
+        seat.tibialMeanMm < 10,
+      JSON.stringify(seat),
+    )
+    await shot(`${label}-learn`)
+    const cam = learn.camera
+    const tgt = learn.target
+    const aim = cam && tgt ? { x: +(cam.x - tgt.x).toFixed(3), y: +(cam.y - tgt.y).toFixed(3), z: +(cam.z - tgt.z).toFixed(3) } : null
+    note(label, 'tap target is the right ACL', learn.picks?.acl_r === 'acl', `${learn.picks?.acl_r} aim ${JSON.stringify(aim)}`)
+
+    const anatomy = await show('anatomy', width, height, mobile)
+    note(label, 'anatomy title', anatomy.title === 'The anterior cruciate ligament', anatomy.title)
+    note(label, 'source-gap stays on the card', String(anatomy.body || '').includes('not an official answer'), anatomy.body)
+    note(label, 'acl still on screen', anatomy.screen?.acl_r?.inFrame === true, JSON.stringify(anatomy.screen?.acl_r))
+    await shot(`${label}-anatomy`)
+  }
+
+  const sources = await show('sources', 1440, 900, false)
+  note('desktop', 'sources title', sources.title === 'The unhappy triad', sources.title)
+  const sourceHref = (sources.sourcesLinks || []).map((link) => link.href).join(' ')
+  note('desktop', 'sources line', String(sources.sourcesText || '').startsWith('Sources:'), sources.sourcesText)
+  note('desktop', 'three source links', sourceHref.includes('sma.org.au') && sourceHref.includes('melbourneaclguide.com') && sourceHref.includes('aspetar.com'), sourceHref)
+  await shot('desktop-sources')
+
+  for (const [label, width, height, mobile] of layouts) {
+    const typed = await show('type', width, height, mobile)
+    note(label, 'type prompt', typed.prompt === 'Type the ligament this Lesson 5 injury is about.', typed.prompt)
+    note(label, 'type label', typed.label === 'TYPE IT · NAME IT', typed.label)
+    note(label, 'official blanks', typed.wordText === rehabBlanks('anterior cruciate ligament'), typed.wordText)
+    note(label, 'no choices on type-it', typed.choiceCount === 0 && typed.choiceQuestion === false, String(typed.choiceCount))
+    note(label, 'Skip stays full', typed.skipText === 'Skip · show answer', typed.skipText)
+    if (label === 'phone') {
+      note(label, 'keyboard requested', typed.focused === true && typed.tapVisible === false, `focused ${typed.focused} tap ${typed.tapVisible}`)
+    }
+    await shot(`${label}-type`)
+
+    const choice = await show('choice', width, height, mobile)
+    note(label, 'choice prompt', choice.prompt === 'On the lecture’s classification slide, what is a complete torn ACL called?', choice.prompt)
+    note(label, 'choice label', choice.label === 'CHOOSE · GRADE', choice.label)
+    const choiceTexts = (choice.choices || []).map((item) => item.text)
+    note(
+      label,
+      'choice, no dashes, no keyboard',
+      choice.choiceQuestion === true &&
+        choice.typeFieldHidden === true &&
+        choice.focused === false &&
+        choice.readOnly === true &&
+        !String(choice.wordText || '').includes('_') &&
+        choiceTexts.includes('Grade 3') &&
+        choiceTexts.includes('Grade 1') &&
+        choiceTexts.includes('Grade 2'),
+      choiceTexts.join(' | ') || choice.wordText,
+    )
+    await shot(`${label}-choice`)
+
+    const tap = await show('tap', width, height, mobile)
+    note(label, 'tap prompt', tap.prompt === 'Tap the anterior cruciate ligament on the right knee.', tap.prompt)
+    note(label, 'tap label', tap.label === 'TAP IT · FIND IT', tap.label)
+    note(label, 'tap context', tap.context === 'Rehab · tap it', tap.context)
+    note(label, 'official tap', tap.picks?.acl_r === 'acl', tap.picks?.acl_r)
+    note(label, 'pcl tap fails', tap.picks?.pcl_r === 'pcl', tap.picks?.pcl_r)
+    note(label, 'tap stays still', tap.spinning === false, String(tap.spinning))
+    note(label, 'acl still highlighted', tap.aclColor === '#c99216', tap.aclColor)
+    if (tap.screen?.acl_l?.inFrame) {
+      note(label, 'left ACL is the other knee', tap.picks?.acl_l === 'other-side', tap.picks?.acl_l)
+    }
+    await shot(`${label}-tap`)
+  }
+
+  await setViewport(cdp, 390, 844, true)
+  await openApp(cdp, true)
+  await delay(200)
+  const lifted = await cdp.evaluate(`window.__anatomyQA.showRehabType('acl', 'type-ligament', 300)`, true)
+  const limit = lifted.innerHeight - 300 + 8
+  note('phone type keyboard', 'official blanks', lifted.wordText === rehabBlanks('anterior cruciate ligament'), lifted.wordText)
+  note('phone type keyboard', 'keyboard requested', lifted.focused === true && lifted.tapVisible === false && lifted.choiceCount === 0, `focused ${lifted.focused}`)
+  note('phone type keyboard', 'word above the keyboard', lifted.wordBottom <= limit, `bottom ${lifted.wordBottom} limit ${limit}`)
+  note('phone type keyboard', 'prompt above the keyboard', lifted.promptBottom <= limit, `bottom ${lifted.promptBottom} limit ${limit}`)
+  note('phone type keyboard', 'Skip above the keyboard', lifted.skipBottom <= limit, `bottom ${lifted.skipBottom} limit ${limit}`)
+  note('phone type keyboard', 'Skip stays full', lifted.skipText === 'Skip · show answer', lifted.skipText)
+  await shot('phone-type-keyboard')
+
+  const grade = await cdp.evaluate(`window.__anatomyQA.showRehabType('acl', 'type-grade', 0)`, true)
+  note(
+    'phone grade',
+    'choice question, no keyboard',
+    grade.choiceQuestion === true &&
+      grade.focused === false &&
+      grade.typeFieldHidden === true &&
+      (grade.choices || []).length === 3 &&
+      grade.choices.every((choice) => choice.bottom <= grade.innerHeight - 4 && choice.height >= 32),
+    JSON.stringify(grade.choices),
+  )
+  await shot('phone-grade-choice')
+
+  await cdp.evaluate(`window.__anatomyQA.showRehabType('acl', 'type-drawer', 0)`, true)
+  await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
+  const drawer = await cdp.evaluate(`window.__anatomyQA.answer('Anterior Drawer test')`, true)
+  note('type-it to choice', 'drawer accepted', drawer.revealing === true, drawer.typed)
+  const gradeNext = await cdp.evaluate(`window.__anatomyQA.advance()`, true)
+  note(
+    'type-it to choice',
+    'next choice has no keyboard',
+    gradeNext.id === 'type-grade' &&
+      gradeNext.focused === false &&
+      gradeNext.choiceCount === 3 &&
+      gradeNext.typeFieldHidden === true &&
+      !String(gradeNext.wordText || '').includes('_'),
+    `${gradeNext.id} focused ${gradeNext.focused} choices ${gradeNext.choiceCount} word ${gradeNext.wordText}`,
+  )
+  await shot('phone-type-to-choice')
+
+  await cdp.evaluate(`window.__anatomyQA.showRehabType('acl', 'type-risk', 0)`, true)
+  await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
+  const risk = await cdp.evaluate(
+    `window.__anatomyQA.choose('poor hamstring strength relative to quadriceps')`,
+    true,
+  )
+  note(
+    'choice to type-it',
+    'gesture focuses for the type-it question',
+    risk.revealing === true && risk.focused === true,
+    `focused ${risk.focused} word ${risk.word}`,
+  )
+  const prehabNext = await cdp.evaluate(`window.__anatomyQA.advance()`, true)
+  note(
+    'choice to type-it',
+    'keyboard is up on Prehabilitation',
+    prehabNext.id === 'type-prehab' &&
+      prehabNext.focused === true &&
+      prehabNext.choiceCount === 0 &&
+      prehabNext.tapVisible === false &&
+      String(prehabNext.wordText || '').includes('_'),
+    `${prehabNext.id} focused ${prehabNext.focused} word ${prehabNext.wordText}`,
+  )
+  await shot('phone-choice-to-type')
+  await cdp.evaluate(`window.__anatomyQA.releaseRevealHold()`)
+
+  const licence = await cdp.evaluate(`(document.querySelector('.footer-attr')?.textContent || '').replace(/\\s+/g, ' ').trim()`)
+  note('attribution', 'Open3D credit stays', /Open3D/i.test(licence) && /CC BY-SA/i.test(licence), licence)
+  console.log('ACL QA')
+  console.log('surface | check | ok | detail')
+  for (const row of table) console.log(`${row.surface} | ${row.check} | ${row.ok ? 'pass' : 'fail'} | ${row.detail}`)
+}
+
 async function assertPreventionScene(cdp) {
   const table = []
   const note = (surface, check, ok, detail) => {
@@ -1715,6 +1911,11 @@ async function main() {
 
     if (process.env.QA_ASSERT_LISFRANC === '1') {
       await assertLisfrancScene(cdp)
+      return
+    }
+
+    if (process.env.QA_ASSERT_ACL === '1') {
+      await assertAclScene(cdp)
       return
     }
 

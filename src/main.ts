@@ -110,6 +110,18 @@ import {
   type PreventionQuizStep,
   type PreventionTypeStep,
 } from './data/injuryPrevention'
+import {
+  ACL_INLINE_LINKS,
+  ACL_LEARN,
+  ACL_QUIZ,
+  ACL_SOURCE_LINKS,
+  aclTypeMatch,
+  aclTypeReject,
+  gradeAclTap,
+  type AclLearnCard,
+  type AclQuizStep,
+  type AclTypeStep,
+} from './data/aclRupture'
 import { insetsChanged, type FramingInsets } from './scene/framing'
 import { playCorrectChime, playKeyTap, playWrongTick, unlockAudio } from './audio/chime'
 import { getBoneView, getCartilageView, getMuscleView, getTissueView, type ViewAttachmentSite, type ViewSide } from './data/viewInfo'
@@ -368,6 +380,19 @@ app.innerHTML = `
               </div>
             </div>
           </div>
+          <div class="region-group" data-region="knee">
+            <h3 class="region-label">Knee</h3>
+            <div class="module-row" id="btn-acl-rupture-case">
+              <div class="module-copy">
+                <span class="mode-title">ACL rupture</span>
+                <span class="mode-sub">soccer · cutting and landing</span>
+              </div>
+              <div class="module-actions">
+                <button type="button" class="module-btn" id="btn-acl-rupture-case-learn" data-revision="acl-learn"><span class="module-btn-label">Learn</span><span class="module-done" hidden>✓</span></button>
+                <button type="button" class="module-btn module-btn--quiet" id="btn-acl-rupture-case-quiz" data-revision="acl-quiz"><span class="module-btn-label">Quiz</span><span class="module-done" hidden>✓</span></button>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -595,6 +620,9 @@ const btnMuscleLearn = document.querySelector<HTMLButtonElement>('#btn-muscle-ac
 const btnMuscleQuiz = document.querySelector<HTMLButtonElement>('#btn-muscle-actions-quiz')!
 const btnHamstringLearn = document.querySelector<HTMLButtonElement>('#btn-hamstring-case-learn')!
 const btnHamstringQuiz = document.querySelector<HTMLButtonElement>('#btn-hamstring-case-quiz')!
+const btnAclCase = document.querySelector<HTMLElement>('#btn-acl-rupture-case')!
+const btnAclLearn = document.querySelector<HTMLButtonElement>('#btn-acl-rupture-case-learn')!
+const btnAclQuiz = document.querySelector<HTMLButtonElement>('#btn-acl-rupture-case-quiz')!
 const casePanel = document.querySelector<HTMLElement>('#case-panel')!
 const caseKicker = document.querySelector<HTMLElement>('#case-kicker')!
 const caseTitle = document.querySelector<HTMLElement>('#case-title')!
@@ -678,7 +706,7 @@ const scene = new ThoraxScene({
 })
 ;(window as unknown as { __anatomyScene: typeof scene }).__anatomyScene = scene
 
-type CaseKind = 'ankle' | 'actions' | 'hamstring' | 'high-ankle' | 'achilles' | 'lisfranc' | 'prevention'
+type CaseKind = 'ankle' | 'actions' | 'hamstring' | 'high-ankle' | 'achilles' | 'lisfranc' | 'prevention' | 'acl'
 
 type QuizState = {
   playing: boolean
@@ -946,6 +974,7 @@ function caseLearnTotal(): number {
   if (state.caseKind === 'high-ankle') return HIGH_ANKLE_LEARN.length
   if (state.caseKind === 'achilles') return ACHILLES_LEARN.length
   if (state.caseKind === 'lisfranc') return LISFRANC_LEARN.length
+  if (state.caseKind === 'acl') return ACL_LEARN.length
   return ANKLE_LEARN.length
 }
 
@@ -956,6 +985,7 @@ function caseQuizTotal(): number {
   if (state.caseKind === 'high-ankle') return HIGH_ANKLE_QUIZ.length
   if (state.caseKind === 'achilles') return ACHILLES_QUIZ.length
   if (state.caseKind === 'lisfranc') return LISFRANC_QUIZ.length
+  if (state.caseKind === 'acl') return ACL_QUIZ.length
   return ANKLE_QUIZ.length
 }
 
@@ -1106,6 +1136,7 @@ function caseStepAt(index: number): { kind: string; choices?: readonly string[] 
   if (state.caseKind === 'high-ankle') return HIGH_ANKLE_QUIZ[index] ?? null
   if (state.caseKind === 'achilles') return ACHILLES_QUIZ[index] ?? null
   if (state.caseKind === 'lisfranc') return LISFRANC_QUIZ[index] ?? null
+  if (state.caseKind === 'acl') return ACL_QUIZ[index] ?? null
   return ANKLE_QUIZ[index] ?? null
 }
 
@@ -1158,9 +1189,10 @@ function wait(ms: number): Promise<void> {
 }
 
 function showMenu(): void {
-  if (state.caseActive || scene.isAnkleCase() || scene.isStudyCase()) {
+  if (state.caseActive || scene.isAnkleCase() || scene.isStudyCase() || scene.isKneeCase()) {
     scene.exitAnkleCase()
     scene.exitStudyCase()
+    scene.exitKneeCase()
     state.caseActive = false
     state.caseTyping = false
     state.caseKind = 'ankle'
@@ -1265,6 +1297,7 @@ function openCase(kind: CaseKind, phase: 'learn' | 'quiz'): void {
   else if (kind === 'high-ankle') void startHighAnkleCase(phase, index)
   else if (kind === 'achilles') void startAchillesCase(phase, index)
   else if (kind === 'lisfranc') void startLisfrancCase(phase, index)
+  else if (kind === 'acl') void startAclCase(phase, index)
   else void startStudyCase(kind, phase, index)
 }
 
@@ -1772,9 +1805,10 @@ function onViewPick(clientX: number, clientY: number): void {
 
 async function startView(): Promise<void> {
   void unlockAudio()
-  if (state.caseActive || scene.isAnkleCase() || scene.isStudyCase()) {
+  if (state.caseActive || scene.isAnkleCase() || scene.isStudyCase() || scene.isKneeCase()) {
     scene.exitAnkleCase()
     scene.exitStudyCase()
+    scene.exitKneeCase()
     state.caseActive = false
     state.caseTyping = false
     appliedFocusId = ''
@@ -2491,6 +2525,15 @@ btnPreventionQuiz.addEventListener('pointerdown', (e) => {
   openCase('prevention', 'quiz')
 })
 
+btnAclLearn.addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  openCase('acl', 'learn')
+})
+btnAclQuiz.addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  openCase('acl', 'quiz')
+})
+
 btnView.addEventListener('pointerdown', (e) => {
   e.preventDefault()
   void startView()
@@ -2625,6 +2668,7 @@ function restartCurrent(): void {
     else if (state.caseKind === 'high-ankle') startHighAnkleQuiz()
     else if (state.caseKind === 'achilles') startAchillesQuiz()
     else if (state.caseKind === 'lisfranc') startLisfrancQuiz()
+    else if (state.caseKind === 'acl') startAclQuiz()
     else startAnkleQuiz()
     return
   }
@@ -3180,17 +3224,18 @@ mainCanvas.addEventListener('pointercancel', () => {
   pointerIsPick = false
 })
 
-function currentCaseStep(): AnkleQuizStep | ActionQuizStep | HamQuizStep | HighAnkleQuizStep | AchillesQuizStep | LisfrancQuizStep | PreventionQuizStep | null {
+function currentCaseStep(): AnkleQuizStep | ActionQuizStep | HamQuizStep | HighAnkleQuizStep | AchillesQuizStep | LisfrancQuizStep | PreventionQuizStep | AclQuizStep | null {
   if (state.caseKind === 'actions') return ACTION_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'hamstring') return HAMSTRING_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'prevention') return PREVENTION_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'high-ankle') return HIGH_ANKLE_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'achilles') return ACHILLES_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'lisfranc') return LISFRANC_QUIZ[state.caseQuizIndex] ?? null
+  if (state.caseKind === 'acl') return ACL_QUIZ[state.caseQuizIndex] ?? null
   return ANKLE_QUIZ[state.caseQuizIndex] ?? null
 }
 
-function caseTypeStep(): AnkleTypeStep | ActionTypeStep | HamTypeStep | HighAnkleTypeStep | AchillesTypeStep | LisfrancTypeStep | PreventionTypeStep | null {
+function caseTypeStep(): AnkleTypeStep | ActionTypeStep | HamTypeStep | HighAnkleTypeStep | AchillesTypeStep | LisfrancTypeStep | PreventionTypeStep | AclTypeStep | null {
   const step = currentCaseStep()
   return step && step.kind === 'type' ? step : null
 }
@@ -3220,6 +3265,10 @@ function caseTypeMatches(typed: string, mode: AnswerMatchMode = 'live'): boolean
     const step = LISFRANC_QUIZ[state.caseQuizIndex]
     return !!step && step.kind === 'type' && lisfrancTypeMatch(step, typed, mode)
   }
+  if (state.caseKind === 'acl') {
+    const step = ACL_QUIZ[state.caseQuizIndex]
+    return !!step && step.kind === 'type' && aclTypeMatch(step, typed, mode)
+  }
   const step = ANKLE_QUIZ[state.caseQuizIndex]
   return !!step && step.kind === 'type' && ankleTypeMatch(step, typed, mode)
 }
@@ -3244,6 +3293,11 @@ function caseTypeContrast(typed: string, mode: AnswerMatchMode = 'live'): string
     const step = PREVENTION_QUIZ[state.caseQuizIndex]
     if (!step || step.kind !== 'type') return null
     return preventionTypeReject(step, typed, mode)
+  }
+  if (state.caseKind === 'acl') {
+    const step = ACL_QUIZ[state.caseQuizIndex]
+    if (!step || step.kind !== 'type') return null
+    return aclTypeReject(step, typed, mode)
   }
   return null
 }
@@ -3304,6 +3358,69 @@ function applyLisfrancFocus(id: string, light: LisfrancQuizStep['light'], span: 
   scene.holdAnklePose(0)
 }
 
+function applyAclFocus(id: string, light: AclQuizStep['light']): void {
+  if (appliedFocusId === id) return
+  appliedFocusId = id
+  scene.setKneeFocus(light)
+}
+
+function paragraphWithAclLinks(text: string): HTMLParagraphElement {
+  const p = document.createElement('p')
+  let rest = text
+  while (rest.length > 0) {
+    let foundAt = -1
+    let found: (typeof ACL_INLINE_LINKS)[number] | null = null
+    for (const entry of ACL_INLINE_LINKS) {
+      const at = rest.indexOf(entry.phrase)
+      if (at >= 0 && (foundAt < 0 || at < foundAt)) {
+        foundAt = at
+        found = entry
+      }
+    }
+    if (!found || foundAt < 0) {
+      p.append(document.createTextNode(rest))
+      break
+    }
+    if (foundAt > 0) p.append(document.createTextNode(rest.slice(0, foundAt)))
+    const a = document.createElement('a')
+    a.href = found.link.href
+    a.target = '_blank'
+    a.rel = 'noopener noreferrer'
+    a.textContent = found.phrase
+    p.append(a)
+    rest = rest.slice(foundAt + found.phrase.length)
+  }
+  return p
+}
+
+function buildAclSources(): HTMLParagraphElement {
+  const p = document.createElement('p')
+  p.className = 'case-sources'
+  p.id = 'case-sources'
+  p.append(document.createTextNode('Sources: '))
+  ACL_SOURCE_LINKS.forEach((link, index) => {
+    if (index > 0) p.append(document.createTextNode('; '))
+    const a = document.createElement('a')
+    a.href = link.href
+    a.target = '_blank'
+    a.rel = 'noopener noreferrer'
+    a.textContent = link.label
+    p.append(a)
+    if (link.label.startsWith('Melbourne')) p.append(document.createTextNode(' (Randall Cooper and Mick Hughes)'))
+    if (link.label.startsWith('Aspetar')) p.append(document.createTextNode(' (2023-24 edition)'))
+  })
+  p.append(document.createTextNode('.'))
+  return p
+}
+
+function fillAclCopy(card: AclLearnCard): void {
+  caseKicker.textContent = card.kicker
+  caseTitle.textContent = card.title
+  const nodes: Node[] = card.paragraphs.map((text) => paragraphWithAclLinks(text))
+  if (card.id === 'triad') nodes.push(buildAclSources())
+  caseBody.replaceChildren(...nodes)
+}
+
 function buildLisfrancSources(): HTMLParagraphElement {
   const p = document.createElement('p')
   p.className = 'case-sources'
@@ -3335,6 +3452,20 @@ function fillLisfrancCopy(card: LisfrancLearnCard): void {
 }
 
 function renderLearnCard(): void {
+  if (state.caseKind === 'acl') {
+    const card = ACL_LEARN[state.caseLearnIndex]
+    if (!card) return
+    fillAclCopy(card)
+    caseReplay.hidden = true
+    caseBack.hidden = state.caseLearnIndex === 0
+    const last = state.caseLearnIndex === ACL_LEARN.length - 1
+    caseNext.textContent = 'Next'
+    caseNext.hidden = last
+    caseQuizJump.hidden = !last
+    applyAclFocus(card.id, card.light)
+    syncChromeContext()
+    return
+  }
   if (state.caseKind === 'lisfranc') {
     const card = LISFRANC_LEARN[state.caseLearnIndex]
     if (!card) return
@@ -3424,6 +3555,7 @@ function renderLearnCard(): void {
 
 async function startAnkleCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0): Promise<void> {
   void unlockAudio()
+  if (scene.isKneeCase()) scene.exitKneeCase()
   if (scene.isStudyCase()) scene.exitStudyCase()
   if (scene.isHighAnkleCase() || scene.isAchillesCase() || scene.isLisfrancCase()) scene.exitAnkleCase()
   if (state.viewing) {
@@ -3481,6 +3613,7 @@ async function startAnkleCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0): P
 
 async function startHighAnkleCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0): Promise<void> {
   void unlockAudio()
+  if (scene.isKneeCase()) scene.exitKneeCase()
   if (scene.isStudyCase()) scene.exitStudyCase()
   if (scene.isAnkleCase() && !scene.isHighAnkleCase()) scene.exitAnkleCase()
   if (state.viewing) {
@@ -3539,6 +3672,7 @@ async function startHighAnkleCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0
 
 async function startAchillesCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0): Promise<void> {
   void unlockAudio()
+  if (scene.isKneeCase()) scene.exitKneeCase()
   if (scene.isStudyCase()) scene.exitStudyCase()
   if (scene.isAnkleCase() && !scene.isAchillesCase()) scene.exitAnkleCase()
   if (state.viewing) {
@@ -3597,6 +3731,7 @@ async function startAchillesCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0)
 
 async function startLisfrancCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0): Promise<void> {
   void unlockAudio()
+  if (scene.isKneeCase()) scene.exitKneeCase()
   if (scene.isStudyCase()) scene.exitStudyCase()
   if (scene.isAnkleCase() && !scene.isLisfrancCase()) scene.exitAnkleCase()
   if (state.viewing) {
@@ -3670,7 +3805,87 @@ function jumpFromLearnToQuiz(): void {
   else if (state.caseKind === 'high-ankle') startHighAnkleQuiz()
   else if (state.caseKind === 'achilles') startAchillesQuiz()
   else if (state.caseKind === 'lisfranc') startLisfrancQuiz()
+  else if (state.caseKind === 'acl') startAclQuiz()
   else startAnkleQuiz()
+}
+
+async function startAclCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0): Promise<void> {
+  void unlockAudio()
+  if (scene.isStudyCase()) scene.exitStudyCase()
+  if (scene.isAnkleCase()) scene.exitAnkleCase()
+  if (state.viewing) {
+    scene.exitView()
+    state.viewing = false
+  }
+  state.caseKind = 'acl'
+  appliedFocusId = ''
+  document.documentElement.classList.remove('ankle-case')
+  document.documentElement.classList.add('study-quiet')
+  caseReplay.hidden = true
+  caseReplay.textContent = 'Replay'
+  targetWord.classList.remove('is-long')
+  state.caseActive = true
+  state.casePhase = phase
+  state.caseLearnIndex = 0
+  state.caseQuizIndex = 0
+  state.caseTyping = false
+  state.playing = true
+  state.finished = false
+  state.revealing = false
+  state.typed = ''
+  state.correct = 0
+  state.attempts = 0
+  hiddenInput.value = ''
+  menuOverlay.hidden = true
+  playHud.hidden = phase !== 'quiz'
+  viewPanel.hidden = true
+  chromeTop.hidden = false
+  chromeTop.classList.remove('is-view')
+  viewFilters.hidden = true
+  viewFilters.classList.remove('is-quiz')
+  sideViews.hidden = true
+  casePanel.hidden = phase !== 'learn'
+  setMenuSheet(false)
+  syncChromeContext()
+  statusEl.style.display = ''
+  statusEl.textContent = 'Loading knee…'
+  scene.setLook('solid')
+  if (!scene.isKneeCase()) await scene.enterKneeCase()
+  if (!state.caseActive || state.caseKind !== 'acl') {
+    syncSportQuizClass()
+    return
+  }
+  statusEl.style.display = 'none'
+  if (phase === 'quiz') startAclQuiz(atIndex)
+  else {
+    state.caseLearnIndex = clampIndex(atIndex, caseLearnTotal())
+    renderLearnCard()
+    syncRevision()
+  }
+  syncSportQuizClass()
+  syncFramingInsetsNow()
+  scheduleFramingSync()
+}
+
+function startAclQuiz(atIndex = 0): void {
+  state.casePhase = 'quiz'
+  state.caseQuizIndex = clampIndex(atIndex, caseQuizTotal())
+  state.finished = false
+  state.revealing = false
+  state.typed = ''
+  state.correct = 0
+  state.attempts = 0
+  hiddenInput.value = ''
+  appliedFocusId = ''
+  casePanel.hidden = true
+  playHud.hidden = false
+  document.documentElement.classList.add('study-quiet')
+  document.documentElement.classList.remove('ankle-case')
+  renderCaseHud()
+  syncSportQuizClass()
+  syncRevision()
+  syncFramingInsetsNow()
+  if (state.caseTyping) focusInput()
 }
 
 async function startStudyCase(
@@ -3679,6 +3894,7 @@ async function startStudyCase(
   atIndex = 0,
 ): Promise<void> {
   void unlockAudio()
+  if (scene.isKneeCase()) scene.exitKneeCase()
   if (scene.isAnkleCase()) scene.exitAnkleCase()
   if (state.viewing) {
     scene.exitView()
@@ -3981,6 +4197,52 @@ function renderAchillesHud(): void {
   scheduleFramingSync()
 }
 
+function renderAclHud(): void {
+  document.documentElement.classList.remove('ankle-case')
+  document.documentElement.classList.add('study-quiet')
+  playHud.classList.toggle('case-quiz', state.casePhase === 'quiz')
+  const acc = state.attempts === 0 ? 100 : Math.round((state.correct / state.attempts) * 100)
+  statAcc.textContent = `${acc}%`
+  syncChromeContext()
+
+  if (state.casePhase === 'learn') {
+    syncSkipButton()
+    scheduleFramingSync()
+    return
+  }
+
+  if (state.finished) {
+    state.caseTyping = false
+    typeLabel.textContent = 'CASE COMPLETE · TAP OR ESC FOR MENU'
+    targetWord.classList.add('reveal')
+    targetWord.classList.remove('is-long')
+    targetWord.innerHTML = `<span class="tw-done">case complete</span>`
+    glossLine.textContent =
+      'Injury 1 is anterior cruciate ligament rupture. The packed ligament is not shown torn. Sources are on the last Learn card.'
+    glossLine.classList.add('show')
+    glossLine.classList.remove('is-wrong')
+    syncSkipButton()
+    scheduleFramingSync()
+    return
+  }
+
+  const step = ACL_QUIZ[state.caseQuizIndex]
+  if (!step) return
+  paintCasePrompt(step)
+  if (step.kind !== 'type') {
+    targetWord.classList.remove('is-long')
+    targetWord.classList.toggle('reveal', state.revealing)
+    targetWord.innerHTML = state.revealing
+      ? `<span class="tw-done">${escapeHtml(step.revealName)}</span>`
+      : `<span class="tw-on">tap</span>`
+  }
+  applyAclFocus(step.id, step.light)
+  syncSkipButton()
+  if (step.kind === 'tap') blurQuizInput()
+  syncTapHint()
+  scheduleFramingSync()
+}
+
 function renderLisfrancHud(): void {
   document.documentElement.classList.remove('ankle-case')
   document.documentElement.classList.add('study-quiet')
@@ -4034,6 +4296,10 @@ function renderCaseHud(): void {
 }
 
 function renderCaseHudNow(): void {
+  if (state.caseKind === 'acl') {
+    renderAclHud()
+    return
+  }
   if (state.caseKind === 'lisfranc') {
     renderLisfrancHud()
     return
@@ -4094,7 +4360,7 @@ function renderCaseHudNow(): void {
 }
 
 function paintCasePrompt(
-  step: AnkleQuizStep | ActionQuizStep | HamQuizStep | HighAnkleQuizStep | AchillesQuizStep | LisfrancQuizStep | PreventionQuizStep,
+  step: AnkleQuizStep | ActionQuizStep | HamQuizStep | HighAnkleQuizStep | AchillesQuizStep | LisfrancQuizStep | PreventionQuizStep | AclQuizStep,
 ): void {
   const mode = quizAnswerMode(step)
   state.caseTyping = acceptsTypedInput(mode) && !state.revealing
@@ -4115,7 +4381,7 @@ function paintCasePrompt(
   renderCaseTypeWord(step)
 }
 
-function renderCaseTypeWord(step: AnkleTypeStep | ActionTypeStep | HamTypeStep | HighAnkleTypeStep | AchillesTypeStep | LisfrancTypeStep | PreventionTypeStep): void {
+function renderCaseTypeWord(step: AnkleTypeStep | ActionTypeStep | HamTypeStep | HighAnkleTypeStep | AchillesTypeStep | LisfrancTypeStep | PreventionTypeStep | AclTypeStep): void {
   if (!state.revealing && quizAnswerMode(step) === 'choice') {
     targetWord.classList.remove('reveal')
     targetWord.replaceChildren()
@@ -4230,6 +4496,20 @@ function onCaseTap(clientX: number, clientY: number): void {
   if (state.casePhase !== 'quiz' || state.revealing || state.finished || state.caseTyping) return
   if (isStudyCase()) {
     onStudyTap(clientX, clientY)
+    return
+  }
+  if (state.caseKind === 'acl') {
+    const step = ACL_QUIZ[state.caseQuizIndex]
+    if (!step || step.kind !== 'tap') return
+    const picked = scene.pickKnee(clientX, clientY)
+    const graded = gradeAclTap(step, picked?.hit ?? null)
+    if (!graded.ok) {
+      playWrongTick()
+      glossLine.textContent = graded.message
+      glossLine.classList.add('show', 'is-wrong')
+      return
+    }
+    void onCaseCorrect(graded.message)
     return
   }
   if (state.caseKind === 'lisfranc') {
@@ -4424,7 +4704,7 @@ caseQuizJump.addEventListener('click', () => {
 })
 
 caseReplay.addEventListener('click', () => {
-  if (state.caseKind === 'high-ankle' || state.caseKind === 'achilles' || state.caseKind === 'lisfranc') return
+  if (state.caseKind === 'high-ankle' || state.caseKind === 'achilles' || state.caseKind === 'lisfranc' || state.caseKind === 'acl') return
   if (isStudyCase()) scene.replayStudyCue()
   else scene.replayAnkleMotion()
 })
@@ -5226,7 +5506,7 @@ async function qaShowHighAnkle(
 }
 
 async function qaShowRehabType(
-  kind: 'ankle' | 'high-ankle' | 'hamstring' | 'achilles' | 'lisfranc' | 'prevention',
+  kind: 'ankle' | 'high-ankle' | 'hamstring' | 'achilles' | 'lisfranc' | 'prevention' | 'acl',
   id: string,
   keyboardPx = 0,
 ): Promise<Record<string, unknown>> {
@@ -5242,7 +5522,9 @@ async function qaShowRehabType(
             ? LISFRANC_QUIZ
             : kind === 'prevention'
               ? PREVENTION_QUIZ
-              : HAMSTRING_QUIZ
+              : kind === 'acl'
+                ? ACL_QUIZ
+                : HAMSTRING_QUIZ
   const index = quiz.findIndex((step) => step.id === id)
   if (index < 0) throw new Error(`unknown rehab step ${kind}/${id}`)
   if (kind === 'ankle') {
@@ -5260,6 +5542,9 @@ async function qaShowRehabType(
   } else if (kind === 'prevention') {
     if (!state.caseActive || state.caseKind !== 'prevention') await startStudyCase('prevention', 'quiz', index)
     else startStudyQuiz(index)
+  } else if (kind === 'acl') {
+    if (!state.caseActive || state.caseKind !== 'acl') await startAclCase('quiz', index)
+    else startAclQuiz(index)
   } else if (!state.caseActive || state.caseKind !== 'hamstring') {
     await startStudyCase('hamstring', 'quiz', index)
   } else {
@@ -5537,6 +5822,96 @@ async function qaShowPrevention(
   }
 }
 
+async function qaShowAcl(
+  mode: 'menu' | 'learn' | 'anatomy' | 'triad' | 'sources' | 'type' | 'choice' | 'tap',
+  keyboardPx = 0,
+): Promise<Record<string, unknown>> {
+  pinForcedKeyboard(keyboardPx)
+  if (mode === 'menu') {
+    showMenu()
+    btnAclCase.scrollIntoView({ block: 'center' })
+    const rect = btnAclCase.getBoundingClientRect()
+    const region = btnAclCase.closest('.region-group')
+    const groups = [...document.querySelectorAll('#rehab-section .region-group')].map(
+      (el) => el.getAttribute('data-region') ?? '',
+    )
+    return {
+      title: btnAclCase.querySelector('.mode-title')?.textContent ?? '',
+      sub: btnAclCase.querySelector('.mode-sub')?.textContent ?? '',
+      visible: rect.width > 8 && rect.height > 8 && rect.bottom > 0 && rect.top < window.innerHeight,
+      region: region?.getAttribute('data-region') ?? '',
+      regionLabel: (region?.querySelector('.region-label')?.textContent ?? '').trim(),
+      groups: groups.join('|'),
+      rowId: btnAclCase.id,
+      studyQuiet: document.documentElement.classList.contains('study-quiet'),
+      hudHidden: playHud.hidden,
+      panelHidden: casePanel.hidden,
+    }
+  }
+  if (!state.caseActive || state.caseKind !== 'acl') {
+    const learnMode = mode === 'learn' || mode === 'anatomy' || mode === 'triad' || mode === 'sources'
+    await startAclCase(learnMode ? 'learn' : 'quiz')
+  }
+  if (mode === 'learn' || mode === 'anatomy' || mode === 'triad' || mode === 'sources') {
+    const cardId = mode === 'anatomy' ? 'anatomy' : mode === 'triad' || mode === 'sources' ? 'triad' : 'scenario'
+    state.casePhase = 'learn'
+    state.caseLearnIndex = Math.max(0, ACL_LEARN.findIndex((card) => card.id === cardId))
+    state.finished = false
+    appliedFocusId = ''
+    casePanel.hidden = false
+    playHud.hidden = true
+    renderLearnCard()
+  } else {
+    const id = mode === 'type' ? 'type-ligament' : mode === 'choice' ? 'type-grade' : 'tap-acl'
+    const index = ACL_QUIZ.findIndex((step) => step.id === id)
+    state.casePhase = 'quiz'
+    state.caseQuizIndex = index < 0 ? 0 : index
+    state.finished = false
+    state.revealing = false
+    state.typed = ''
+    state.caseTyping = mode === 'type'
+    appliedFocusId = ''
+    casePanel.hidden = true
+    playHud.hidden = false
+    hiddenInput.value = ''
+    renderCaseHud()
+    if (mode === 'tap' || mode === 'choice') blurQuizInput()
+    if (keyboardPx > 0 && mode === 'type') focusInputNow()
+  }
+  syncChromeContext()
+  syncFramingInsetsNow()
+  await scene.whenPoseSettled()
+  syncFramingInsetsNow()
+  await scene.whenPoseSettled()
+  if (mode === 'sources') document.querySelector('#case-sources')?.scrollIntoView({ block: 'nearest' })
+  const step = ACL_QUIZ[state.caseQuizIndex]
+  const sources = document.querySelector<HTMLElement>('#case-sources')
+  const links = sources
+    ? [...sources.querySelectorAll('a')].map((a) => ({ text: a.textContent ?? '', href: a.getAttribute('href') ?? '' }))
+    : []
+  const body = (caseBody.textContent ?? '').replace(/\s+/g, ' ').trim()
+  return {
+    ...scene.getKneeReport(),
+    ...qaTypeBar(),
+    mode,
+    official: step && step.kind === 'type' ? step.official : '',
+    studyQuiet: document.documentElement.classList.contains('study-quiet'),
+    ankleClass: document.documentElement.classList.contains('ankle-case'),
+    hudHidden: playHud.hidden,
+    panelHidden: casePanel.hidden,
+    replayHidden: caseReplay.hidden,
+    title: caseTitle.textContent ?? '',
+    kicker: caseKicker.textContent ?? '',
+    prompt: (glossLine.textContent ?? '').trim(),
+    label: (typeLabel.textContent ?? '').trim(),
+    context: (quizContext.textContent ?? '').trim(),
+    body,
+    sourcesText: (sources?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    sourcesLinks: links,
+    innerHeight: window.innerHeight,
+  }
+}
+
 function installQaHooks(): void {
   const api = {
     showQuiz: qaShowQuiz,
@@ -5547,6 +5922,7 @@ function installQaHooks(): void {
     showAchilles: qaShowAchilles,
     showLisfranc: qaShowLisfranc,
     showPrevention: qaShowPrevention,
+    showAcl: qaShowAcl,
     answer: qaAnswer,
     choose: qaChoose,
     skip: qaSkip,
