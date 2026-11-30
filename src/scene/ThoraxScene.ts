@@ -81,6 +81,15 @@ import {
   type LisfrancSpan,
 } from '../data/lisfrancInjury'
 import { classifyStudyMesh, type StudyFocus } from '../data/muscleActions'
+import {
+  ACL_CONTEXT_BONES,
+  ACL_JOINT_FRACTION,
+  ACL_MEDIAL_MENISCUS,
+  ACL_QUIET_LIGAMENTS,
+  classifyAclMesh,
+  type AclHit,
+  type AclLight,
+} from '../data/aclRupture'
 
 const _segV = new THREE.Vector3()
 const _segW = new THREE.Vector3()
@@ -419,6 +428,9 @@ export class ThoraxScene {
   private ankleLabelsWanted = false
   private ankleLabelGroup = new THREE.Group()
   private studyCase = false
+  /** ACL rupture. Its own stage, so the ankle pivot and the study poses stay put. */
+  private kneeCase = false
+  private kneeLight: AclLight = 'acl'
   private studyPivots: THREE.Group[] = []
   private studyHomes: Array<{ mesh: THREE.Mesh; parent: THREE.Object3D }> = []
   private studyMotion: { t: number; duration: number; playing: boolean; cue: LimbCue } | null = null
@@ -879,6 +891,10 @@ export class ThoraxScene {
   }
 
   private applySubjectVisibility(): void {
+    if (this.kneeCase) {
+      this.applyKneeLook()
+      return
+    }
     if (this.studyCase) {
       this.applyStudyLook()
       return
@@ -1217,6 +1233,7 @@ export class ThoraxScene {
     this.spinning = shouldResumeIdleSpinOnMenuOrExitView({
       ankleCase: this.ankleCase,
       studyCase: this.studyCase,
+      kneeCase: this.kneeCase,
     })
   }
 
@@ -1261,6 +1278,7 @@ export class ThoraxScene {
     this.spinning = shouldResumeIdleSpinOnMenuOrExitView({
       ankleCase: this.ankleCase,
       studyCase: this.studyCase,
+      kneeCase: this.kneeCase,
     })
     this.applySubjectVisibility()
   }
@@ -1469,6 +1487,10 @@ export class ThoraxScene {
   }
 
   private applyViewPresentation(): void {
+    if (this.kneeCase) {
+      this.applyKneeLook()
+      return
+    }
     if (this.ankleCase) {
       this.applyAnkleLook()
       return
@@ -2323,6 +2345,95 @@ export class ThoraxScene {
     this.frameLisfranc(span)
   }
 
+  /**
+   * ACL rupture. The packed ligament stays where the knee registration put it.
+   * Nothing is inflated, reseated, or painted with a tear.
+   */
+  async enterKneeCase(): Promise<void> {
+    this.kneeCase = true
+    this.kneeLight = 'acl'
+    this.spinning = false
+    this.spin.rotation.y = 0
+    this.viewMode = false
+    this.targetIds = new Set()
+    this.controls.enablePan = true
+    this.controls.screenSpacePanning = true
+    this.controls.minDistance = VIEW_MIN_DISTANCE
+    await this.ensureLigamentsLoaded()
+    if (this.disposed || !this.kneeCase) return
+    this.applyKneeLook()
+    this.frameKnee()
+  }
+
+  exitKneeCase(): void {
+    if (!this.kneeCase) return
+    this.kneeCase = false
+    this.kneeLight = 'acl'
+    this.studyFrameLocked = false
+    this.targetIds = new Set()
+    this.framedBox = null
+    this.framedExtents = null
+    this.cancelViewFrame()
+    if (!this.viewMode) {
+      this.controls.enablePan = false
+      this.controls.minDistance = DEFAULT_MIN_DISTANCE
+    }
+    this.applySubjectVisibility()
+  }
+
+  isKneeCase(): boolean {
+    return this.kneeCase
+  }
+
+  /** Keep the same knee frame. The triad card may also show the medial meniscus. */
+  setKneeFocus(light: AclLight): void {
+    if (!this.kneeCase) return
+    this.kneeLight = light
+    this.applyKneeLook()
+    this.frameKnee()
+  }
+
+  pickKnee(clientX: number, clientY: number): { hit: AclHit; meshName: string } | null {
+    if (!this.kneeCase) return null
+    const rect = this.mainCanvas.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return null
+    this.pointerNdc.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
+    )
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera)
+    const targets: THREE.Object3D[] = []
+    for (const mesh of this.meshByName.values()) {
+      if (!mesh.visible) continue
+      const kind = this.kindByName.get(mesh.name)
+      const mat = this.materials.get(mesh.name)
+      // Faded whole-body bones stay on screen as context. They are not targets.
+      if ((kind === 'bone' || kind === 'cartilage') && mat && mat.opacity < 0.2) continue
+      targets.push(mesh)
+    }
+    const hits = this.raycaster.intersectObjects(targets, false)
+    let first: { hit: AclHit; meshName: string; distance: number } | null = null
+    for (const hit of hits) {
+      const obj = hit.object
+      if (!(obj instanceof THREE.Mesh) || !obj.name) continue
+      const kind = this.kindByName.get(obj.name)
+      if (kind !== 'ligament' && kind !== 'bone' && kind !== 'cartilage') continue
+      first = { hit: classifyAclMesh(obj.name), meshName: obj.name, distance: hit.distance }
+      break
+    }
+    const ribbons = ['acl_r', 'acl_l', 'pcl_r', 'lcl_r', 'med_meniscus_r', 'lat_meniscus_r']
+    const near = this.nearestRightLigament(0.012, ribbons)
+    const firstKind = first ? this.kindByName.get(first.meshName) : null
+    const firstIsSoft = firstKind === 'ligament' || firstKind === 'cartilage'
+    // A thin ribbon can sit just off a bone ray. Do not let that pull a tap
+    // through a closer ligament onto the one behind it.
+    const slack = firstIsSoft ? 0.004 : 0.02
+    if (near && (first == null || near.distance <= first.distance + slack)) {
+      return { hit: classifyAclMesh(near.name), meshName: near.name }
+    }
+    return first ? { hit: first.hit, meshName: first.meshName } : null
+  }
+
   setAnkleEmphasis(emphasis: AnkleEmphasis): void {
     this.ankleEmphasis = emphasis
     if (this.ankleCase) this.applyAnkleLook()
@@ -2518,6 +2629,131 @@ export class ThoraxScene {
       }
     }
     return bestName ? { name: bestName, distance: bestAlong } : null
+  }
+
+  /**
+   * A screen point on this mesh where the case pick returns that mesh.
+   * Used to tell a visible ligament from one hidden behind the condyle.
+   */
+  private visibleSurfacePick(name: string): string | null {
+    const mesh = this.meshByName.get(name)
+    if (!mesh?.visible) return null
+    const pos = mesh.geometry.getAttribute('position')
+    if (!pos) return null
+    const canvas = this.mainCanvas.getBoundingClientRect()
+    if (canvas.width <= 0 || canvas.height <= 0) return null
+    mesh.updateWorldMatrix(true, false)
+    const stride = Math.max(1, Math.floor(pos.count / 24))
+    const sample = new THREE.Vector3()
+    for (let i = 0; i < pos.count; i += stride) {
+      sample.fromBufferAttribute(pos as THREE.BufferAttribute, i).applyMatrix4(mesh.matrixWorld)
+      const ndc = sample.clone().project(this.camera)
+      if (ndc.z <= -1 || ndc.z >= 1) continue
+      const x = canvas.left + (ndc.x * 0.5 + 0.5) * canvas.width
+      const y = canvas.top + (-ndc.y * 0.5 + 0.5) * canvas.height
+      if (x < canvas.left + 2 || y < canvas.top + 2 || x > canvas.right - 2 || y > canvas.bottom - 2) continue
+      const picked = this.pickKnee(x, y)
+      if (picked?.meshName === name) return picked.hit
+    }
+    return null
+  }
+
+  getKneeReport(): {
+    active: boolean
+    spinning: boolean
+    light: AclLight
+    camera: { x: number; y: number; z: number }
+    target: { x: number; y: number; z: number }
+    pan: boolean
+    points: Record<string, { x: number; y: number; z: number } | null>
+    screen: Record<string, { x: number; y: number; inFrame: boolean } | null>
+    picks: Record<string, string | null>
+    aclColor: string
+    aclOpacity: number
+    seat: { femoralMeanMm: number | null; tibialMeanMm: number | null }
+  } {
+    const round = (v: THREE.Vector3) => ({
+      x: +v.x.toFixed(4),
+      y: +v.y.toFixed(4),
+      z: +v.z.toFixed(4),
+    })
+    const centerOf = (name: string) => {
+      const mesh = this.meshByName.get(name)
+      if (!mesh) return null
+      mesh.updateWorldMatrix(true, false)
+      const box = new THREE.Box3().setFromObject(mesh)
+      if (box.isEmpty()) return null
+      return round(box.getCenter(new THREE.Vector3()))
+    }
+    const names = ['acl_r', 'acl_l', 'pcl_r', 'lcl_r', 'femur_r', 'tibia_r', 'patella_r', 'med_meniscus_r']
+    const points: Record<string, { x: number; y: number; z: number } | null> = {}
+    for (const name of names) points[name] = centerOf(name)
+    const canvas = this.mainCanvas.getBoundingClientRect()
+    const project = (name: string) => {
+      const mesh = this.meshByName.get(name)
+      if (!mesh || canvas.width <= 0) return null
+      mesh.updateWorldMatrix(true, false)
+      const center = new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3())
+      center.project(this.camera)
+      return {
+        x: Math.round(canvas.left + (center.x * 0.5 + 0.5) * canvas.width),
+        y: Math.round(canvas.top + (-center.y * 0.5 + 0.5) * canvas.height),
+        z: center.z,
+      }
+    }
+    const screen: Record<string, { x: number; y: number; inFrame: boolean } | null> = {}
+    for (const name of names) {
+      const at = project(name)
+      if (!at) {
+        screen[name] = null
+        continue
+      }
+      const inFrame =
+        at.z > -1 &&
+        at.z < 1 &&
+        at.x >= canvas.left + 2 &&
+        at.y >= canvas.top + 2 &&
+        at.x <= canvas.right - 2 &&
+        at.y <= canvas.bottom - 2
+      screen[name] = { x: at.x, y: at.y, inFrame }
+    }
+    const picks: Record<string, string | null> = {}
+    for (const name of ['acl_r', 'acl_l', 'pcl_r', 'lcl_r', 'med_meniscus_r', 'femur_r']) {
+      const visible = name === 'acl_r' ? this.visibleSurfacePick(name) : null
+      if (visible) {
+        picks[name] = visible
+        continue
+      }
+      const anchor = this.meshFacingCamera(name)
+      if (!anchor || canvas.width <= 0) {
+        picks[name] = null
+        continue
+      }
+      const ndc = anchor.clone().project(this.camera)
+      const at = {
+        x: Math.round(canvas.left + (ndc.x * 0.5 + 0.5) * canvas.width),
+        y: Math.round(canvas.top + (-ndc.y * 0.5 + 0.5) * canvas.height),
+      }
+      picks[name] = this.pickKnee(at.x, at.y)?.hit ?? null
+    }
+    const aclMat = this.materials.get('acl_r')
+    return {
+      active: this.kneeCase,
+      spinning: this.spinning,
+      light: this.kneeLight,
+      camera: round(this.camera.position),
+      target: round(this.controls.target),
+      pan: this.controls.enablePan,
+      points,
+      screen,
+      picks,
+      aclColor: aclMat ? `#${aclMat.color.getHexString()}` : '',
+      aclOpacity: aclMat ? +aclMat.opacity.toFixed(2) : 0,
+      seat: {
+        femoralMeanMm: this.meanGapMm('acl_r', 0.66, 1, ['femur_r']),
+        tibialMeanMm: this.meanGapMm('acl_r', 0, 0.34, ['tibia_r']),
+      },
+    }
   }
 
   getAnkleReport(): {
@@ -2765,6 +3001,7 @@ export class ThoraxScene {
         viewMode: this.viewMode,
         ankleCase: this.ankleCase,
         studyCase: this.studyCase,
+        kneeCase: this.kneeCase,
         targetCount: this.targetIds.size,
       })
     ) {
@@ -2985,6 +3222,133 @@ export class ThoraxScene {
     const view = span === 'plantar' ? 'posterior' : 'anterior'
     const context = span === 'interval' ? 0.02 : 0.028
     this.frameLockedBox(box, view, dir, up, context)
+  }
+
+  /**
+   * Right knee, close enough to read the packed ACL.
+   * The camera moves. The ligament and the bones stay where they were packed.
+   * The patella sits in front of the whole ligament, so an anterior camera
+   * looks at bone. From behind, the ACL is the surface in the notch.
+   */
+  private frameKnee(): void {
+    this.holdUserOrbit = false
+    this.spinning = false
+    this.spin.rotation.y = 0
+    const box = new THREE.Box3()
+    const femur = this.endShaftBox('femur_r', 'min', ACL_JOINT_FRACTION.femur)
+    const tibia = this.endShaftBox('tibia_r', 'max', ACL_JOINT_FRACTION.tibia)
+    if (femur) box.union(femur)
+    if (tibia) box.union(tibia)
+    for (const name of ['acl_r', 'pcl_r']) {
+      const mesh = this.meshByName.get(name)
+      if (!mesh) continue
+      mesh.updateWorldMatrix(true, false)
+      box.expandByObject(mesh)
+    }
+    if (box.isEmpty()) return
+    const size = box.getSize(new THREE.Vector3())
+    box.expandByScalar(Math.max(0.006, Math.max(size.x, size.y, size.z) * 0.08))
+    // The patella covers the ACL from the front. From the posteromedial
+    // side the packed band faces the camera. Patient right is −X, anterior is +Z.
+    const dir = new THREE.Vector3(0.4, 0.04, -1)
+    this.frameLockedBox(box, 'posterior', dir, undefined, 0.012)
+  }
+
+  /** Keep the knee end of a long bone. `min` is the distal end on this Y-up skeleton. */
+  private endShaftBox(name: string, end: 'min' | 'max', fraction: number): THREE.Box3 | null {
+    const mesh = this.meshByName.get(name)
+    if (!mesh) return null
+    mesh.updateWorldMatrix(true, false)
+    const full = new THREE.Box3().setFromObject(mesh)
+    if (full.isEmpty()) return null
+    const height = full.max.y - full.min.y
+    if (!(height > 0)) return null
+    const box = full.clone()
+    if (end === 'min') box.max.y = full.min.y + height * fraction
+    else box.min.y = full.max.y - height * fraction
+    return box.max.y > box.min.y ? box : null
+  }
+
+  /**
+   * Gold on the right ACL only. Neighbours stay quieter. No grade colour
+   * and no tear gap. The packed vertices are not rewritten.
+   */
+  private applyKneeLook(): void {
+    const hot = new Set<string>(['acl_r'])
+    const quiet = new Set<string>([...ACL_QUIET_LIGAMENTS, 'acl_l'])
+    const meniscus = this.kneeLight === 'triad' ? new Set<string>(ACL_MEDIAL_MENISCUS) : new Set<string>()
+    const context = new Set<string>(ACL_CONTEXT_BONES)
+    const paintHot = (mat: THREE.MeshStandardMaterial, mesh: THREE.Mesh) => {
+      mat.color.setHex(LIGAMENT_LOOK.atfl.color)
+      mat.emissive.setHex(LIGAMENT_LOOK.atfl.emissive)
+      mat.emissiveIntensity = LIGAMENT_LOOK.atfl.emissiveIntensity
+      mat.opacity = 1
+      mat.transparent = false
+      mat.depthWrite = true
+      mat.roughness = 0.42
+      mat.metalness = 0.02
+      mat.side = THREE.DoubleSide
+      mat.polygonOffset = true
+      mat.polygonOffsetFactor = -2
+      mat.polygonOffsetUnits = -2
+      mesh.renderOrder = 16
+      mat.needsUpdate = true
+    }
+    for (const [name, mat] of this.materials) {
+      const mesh = this.meshByName.get(name)
+      if (!mesh) continue
+      const kind = this.kindByName.get(name) ?? 'bone'
+      if (kind === 'muscle' || kind === 'fascia' || kind === 'tendon' || name === 'diaphragm') {
+        mesh.visible = false
+        continue
+      }
+      if (kind === 'cartilage') {
+        mesh.visible = meniscus.has(name)
+        if (!mesh.visible) continue
+        mat.color.setHex(0x7f9398)
+        mat.emissive.setHex(0x1c3034)
+        mat.emissiveIntensity = 0.12
+        mat.opacity = 0.72
+        mat.transparent = true
+        mat.depthWrite = false
+        mat.roughness = 0.5
+        mat.metalness = 0.02
+        mat.side = THREE.DoubleSide
+        mesh.renderOrder = 8
+        mat.needsUpdate = true
+        continue
+      }
+      if (kind === 'ligament') {
+        const shown = hot.has(name) || quiet.has(name)
+        mesh.visible = shown
+        if (!shown) continue
+        if (hot.has(name)) {
+          paintHot(mat, mesh)
+          continue
+        }
+        mat.color.setHex(LIGAMENT_DIM.color)
+        mat.emissive.setHex(LIGAMENT_DIM.emissive)
+        mat.emissiveIntensity = LIGAMENT_DIM.emissiveIntensity
+        mat.opacity = name === 'acl_l' ? 0.38 : LIGAMENT_DIM.opacity
+        mat.transparent = true
+        mat.depthWrite = false
+        mat.roughness = 0.46
+        mat.metalness = 0.02
+        mat.side = THREE.DoubleSide
+        mesh.renderOrder = 12
+        mat.needsUpdate = true
+        continue
+      }
+      mesh.visible = true
+      if (context.has(name)) {
+        this.applyPalette(mat, VIEW_BONE, { transparent: false, depthWrite: true })
+        mesh.renderOrder = 2
+      } else {
+        this.applyPalette(mat, BONE_CONTEXT_FADE, { transparent: true, depthWrite: false })
+        mat.opacity = 0.07
+        mesh.renderOrder = 0
+      }
+    }
   }
 
   /** Vertices of a mesh that sit in the fraction closest to `toward`. */

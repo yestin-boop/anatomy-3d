@@ -10,6 +10,8 @@ export type IdleSpinState = {
   ankleCase: boolean
   /** Muscle-action and hamstring modules. Omitted means not in one. */
   studyCase?: boolean
+  /** ACL rupture. Omitted means not in that case. */
+  kneeCase?: boolean
   targetCount: number
 }
 
@@ -19,12 +21,12 @@ export type IdleSpinState = {
  * even though those modes clear `targetIds`.
  */
 export function shouldResumeIdleSpinAfterControlsEnd(state: IdleSpinState): boolean {
-  return !state.disposed && !state.viewMode && !state.ankleCase && !state.studyCase && state.targetCount === 0
+  return !state.disposed && !state.viewMode && !state.ankleCase && !state.studyCase && !state.kneeCase && state.targetCount === 0
 }
 
 /** `showMenuView` and `exitView` may resume idle spin only outside a held case. */
 export function shouldResumeIdleSpinOnMenuOrExitView(
-  state: Pick<IdleSpinState, 'ankleCase' | 'studyCase'>,
+  state: Pick<IdleSpinState, 'ankleCase' | 'studyCase' | 'kneeCase'>,
 ): boolean {
-  return !state.ankleCase && !state.studyCase
+  return !state.ankleCase && !state.studyCase && !state.kneeCase
 }
