@@ -10,6 +10,8 @@ import type { LimbCue } from '../scene/limbCue'
 
 export type StudyFocus = {
   highlight: readonly string[]
+  /** Same colour as the target, dimmer. Existing cards leave this empty. */
+  quiet?: readonly string[]
   frame: readonly string[]
   hide: readonly string[]
   context: readonly string[]

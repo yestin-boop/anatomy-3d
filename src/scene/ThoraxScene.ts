@@ -208,6 +208,16 @@ const MUSCLE_TARGET = {
   roughness: 0.55,
 }
 
+/** Shoulder-girdle muscles on the prevention card: visible, not the target. */
+const MUSCLE_QUIET = {
+  color: 0xf3b4b8,
+  emissive: 0x5a181c,
+  emissiveIntensity: 0.08,
+  opacity: 0.45,
+  metalness: 0.03,
+  roughness: 0.62,
+}
+
 /** Warm bone underlay in muscle quiz — not the cyan ghost used in bone quiz. */
 const BONE_UNDER_MUSCLE = {
   color: 0xe9dcc8,
@@ -429,6 +439,7 @@ export class ThoraxScene {
     t: Float32Array
   }> = []
   private studyHighlight = new Set<string>()
+  private studyQuiet = new Set<string>()
   private studyHide = new Set<string>()
   private studyContext = new Set<string>()
   private targetIds = new Set<string>()
@@ -3536,6 +3547,7 @@ export class ThoraxScene {
     this.studyCase = false
     this.studyCue = 'none'
     this.studyHighlight = new Set()
+    this.studyQuiet = new Set()
     this.studyHide = new Set()
     this.studyContext = new Set()
     this.targetIds = new Set()
@@ -3558,6 +3570,7 @@ export class ThoraxScene {
     if (!this.studyCase) return
     this.clearStudyPivots()
     this.studyHighlight = new Set(focus.highlight)
+    this.studyQuiet = new Set(focus.quiet ?? [])
     this.studyHide = new Set(focus.hide)
     this.studyContext = new Set(focus.context)
     this.studyCue = focus.cue
@@ -3631,6 +3644,7 @@ export class ThoraxScene {
     seated: { skins: number; rides: number }
     pose: { primary: number; knee: number }
     highlighted: string[]
+    quiet: string[]
     camera: { x: number; y: number; z: number }
     target: { x: number; y: number; z: number }
     pan: boolean
@@ -3656,6 +3670,7 @@ export class ThoraxScene {
       'metacarpal3_r',
       'phal_hand_dist_middle_r',
       ...this.studyHighlight,
+      ...this.studyQuiet,
     ]
     const points: Record<string, { x: number; y: number; z: number } | null> = {}
     const screen: Record<string, { x: number; y: number; inFrame: boolean } | null> = {}
@@ -3717,6 +3732,7 @@ export class ThoraxScene {
       seated: { ...this.studySeatCount },
       pose: { primary: +this.studyPose.primary.toFixed(4), knee: +this.studyPose.knee.toFixed(4) },
       highlighted: [...this.studyHighlight].sort(),
+      quiet: [...this.studyQuiet].sort(),
       camera: round(this.camera.position),
       target: round(this.controls.target),
       pan: this.controls.enablePan,
@@ -3994,6 +4010,7 @@ export class ThoraxScene {
     const names = new Set<string>([
       ...focus.frame,
       ...focus.highlight,
+      ...(focus.quiet ?? []),
       ...focus.context,
       ...pivotsFor(focus.cue).flatMap((spec) => spec.bones),
     ])
@@ -4048,6 +4065,7 @@ export class ThoraxScene {
 
   private applyStudyLook(): void {
     const highlight = this.studyHighlight
+    const quiet = this.studyQuiet
     const hide = this.studyHide
     const context = this.studyContext
     for (const [name, mat] of this.materials) {
@@ -4059,7 +4077,7 @@ export class ThoraxScene {
         continue
       }
       if (kind === 'muscle') {
-        if (hide.has(name) && !highlight.has(name)) {
+        if (hide.has(name) && !highlight.has(name) && !quiet.has(name)) {
           mesh.visible = false
           continue
         }
@@ -4067,6 +4085,10 @@ export class ThoraxScene {
         if (highlight.has(name)) {
           this.applyPalette(mat, MUSCLE_TARGET, { transparent: false, depthWrite: true })
           mesh.renderOrder = 10
+        } else if (quiet.has(name)) {
+          this.applyPalette(mat, MUSCLE_QUIET, { transparent: true, depthWrite: false })
+          mat.opacity = MUSCLE_QUIET.opacity
+          mesh.renderOrder = 6
         } else {
           this.applyPalette(mat, MUSCLE_CONTEXT_FADE, { transparent: true, depthWrite: false })
           mat.opacity = 0.1
