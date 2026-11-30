@@ -8,6 +8,7 @@ import { type AnswerMatchMode } from '../src/data/answerMatch.ts'
 import { HAMSTRING_QUIZ, hamstringTypeMatch, type HamTypeStep } from '../src/data/hamstringStrain.ts'
 import { HIGH_ANKLE_QUIZ, highAnkleTypeMatch, highAnkleTypeReject, type HighAnkleTypeStep } from '../src/data/highAnkleSprain.ts'
 import { LISFRANC_QUIZ, lisfrancTypeMatch, lisfrancTypeReject, type LisfrancTypeStep } from '../src/data/lisfrancInjury.ts'
+import { PREVENTION_QUIZ, preventionTypeMatch, preventionTypeReject, type PreventionTypeStep } from '../src/data/injuryPrevention.ts'
 import { ACTION_QUIZ, actionTypeMatch, type ActionTypeStep } from '../src/data/muscleActions.ts'
 import {
   TYPE_CHOICE_WRONG,
@@ -29,9 +30,9 @@ function assert(cond: unknown, msg: string): void {
   console.error(`FAIL  ${msg}`)
 }
 
-type TypeStep = AchillesTypeStep | AnkleTypeStep | HamTypeStep | HighAnkleTypeStep | LisfrancTypeStep | ActionTypeStep
+type TypeStep = AchillesTypeStep | AnkleTypeStep | HamTypeStep | HighAnkleTypeStep | LisfrancTypeStep | ActionTypeStep | PreventionTypeStep
 
-type CaseName = 'achilles' | 'ankle' | 'hamstring' | 'high-ankle' | 'lisfranc' | 'sport'
+type CaseName = 'achilles' | 'ankle' | 'hamstring' | 'high-ankle' | 'lisfranc' | 'sport' | 'prevention'
 
 const TYPE_ONLY = new Set([
   'achilles:type-injury',
@@ -60,6 +61,10 @@ const TYPE_ONLY = new Set([
   'sport:type-triceps',
   'sport:type-supra',
   'sport:type-brachialis',
+  'prevention:type-toolkit',
+  'prevention:type-warmup',
+  'prevention:type-conditioning',
+  'prevention:type-neuromuscular',
 ])
 
 const WITH_CHOICES = new Set([
@@ -88,6 +93,12 @@ const WITH_CHOICES = new Set([
   'sport:type-lats',
   'sport:type-pec-major',
   'sport:type-serratus',
+  'prevention:type-emphasis',
+  'prevention:type-landing',
+  'prevention:type-rest',
+  'prevention:type-equipment',
+  'prevention:type-load',
+  'prevention:type-overuse',
 ])
 
 /** Official first, then the locked distractors. */
@@ -218,6 +229,32 @@ const LOCKED_CHOICES: Record<string, readonly string[]> = {
     'internal rotation, adduction, and extension',
     'adduction, horizontal adduction, and medial rotation',
   ],
+  'prevention:type-emphasis': [
+    'glutes for knees, shoulders for stability',
+    'learning to land and pivot properly',
+    'good shoes, protective gear',
+  ],
+  'prevention:type-landing': [
+    'learning to land and pivot properly',
+    'glutes for knees, shoulders for stability',
+    'warm-up and cool-down',
+  ],
+  'prevention:type-rest': ['rest is training', 'warm-up and cool-down', 'good shoes, protective gear'],
+  'prevention:type-equipment': [
+    'good shoes, protective gear',
+    'warm-up and cool-down',
+    'volume, intensity, and frequency',
+  ],
+  'prevention:type-load': [
+    'volume, intensity, and frequency',
+    'learning to land and pivot properly',
+    'listen to your body, rest is training',
+  ],
+  'prevention:type-overuse': [
+    'repetitive loading without sufficient recovery',
+    'a single high-force event with immediate symptoms',
+    'force applied only at the injury site',
+  ],
 }
 
 const CHOICE_PROMPTS: Record<string, string> = {
@@ -246,6 +283,12 @@ const CHOICE_PROMPTS: Record<string, string> = {
   'sport:type-lats': 'What does this muscle do at the shoulder?',
   'sport:type-pec-major': 'What does this muscle do at the shoulder?',
   'sport:type-serratus': 'What does this muscle do to the scapula?',
+  'prevention:type-emphasis': 'What should strength and conditioning especially train, according to the lecture?',
+  'prevention:type-landing': 'What does neuromuscular training teach the athlete?',
+  'prevention:type-rest': 'What does the lecture say about rest?',
+  'prevention:type-equipment': 'What does the lecture name as proper equipment?',
+  'prevention:type-load': 'What does training load analysis focus on, in gradual-onset overuse cases?',
+  'prevention:type-overuse': 'What is the overuse pattern the lecture describes?',
 }
 
 const TYPE_IT_PROMPTS: Record<string, string> = {
@@ -258,12 +301,17 @@ const TYPE_IT_PROMPTS: Record<string, string> = {
   'lisfranc:type-injury': 'Type the name of this midfoot injury.',
   'lisfranc:type-palpate': 'Type the palpation the notes name for this injury.',
   'sport:type-glut-med': 'What does this muscle do at the hip?',
+  'prevention:type-toolkit': 'Type the Lesson 2 toolkit this module is about.',
+  'prevention:type-warmup': 'Type the first Toolkit #3 habit, the one that prepares for activity and finishes it.',
+  'prevention:type-conditioning': 'Type the Toolkit #3 training that especially targets the glutes and the shoulders.',
+  'prevention:type-neuromuscular': 'Type the Toolkit #3 training that teaches landing and pivoting.',
 }
 
 function rejectMessage(name: CaseName, step: TypeStep, typed: string): string | null {
   if (name === 'achilles') return achillesTypeReject(step as AchillesTypeStep, typed)
   if (name === 'high-ankle') return highAnkleTypeReject(step as HighAnkleTypeStep, typed)
   if (name === 'lisfranc') return lisfrancTypeReject(step as LisfrancTypeStep, typed, 'confirm')
+  if (name === 'prevention') return preventionTypeReject(step as PreventionTypeStep, typed, 'confirm')
   return null
 }
 
@@ -273,6 +321,7 @@ function matches(name: CaseName, step: TypeStep, typed: string, mode: AnswerMatc
   if (name === 'hamstring') return hamstringTypeMatch(step as HamTypeStep, typed, mode)
   if (name === 'high-ankle') return highAnkleTypeMatch(step as HighAnkleTypeStep, typed, mode)
   if (name === 'lisfranc') return lisfrancTypeMatch(step as LisfrancTypeStep, typed, mode)
+  if (name === 'prevention') return preventionTypeMatch(step as PreventionTypeStep, typed, mode)
   return actionTypeMatch(step as ActionTypeStep, typed, mode)
 }
 
@@ -283,6 +332,7 @@ const groups: { name: CaseName; steps: readonly { kind: string; id: string }[] }
   { name: 'high-ankle', steps: HIGH_ANKLE_QUIZ },
   { name: 'lisfranc', steps: LISFRANC_QUIZ },
   { name: 'sport', steps: ACTION_QUIZ },
+  { name: 'prevention', steps: PREVENTION_QUIZ },
 ]
 
 const seen = new Set<string>()

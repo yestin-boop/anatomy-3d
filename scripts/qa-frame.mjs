@@ -742,7 +742,7 @@ async function assertRevision(cdp) {
       const el = document.querySelector(${JSON.stringify(selector)})
       if (el) el.scrollIntoView({ block: 'start' })
       const panel = document.querySelector('#menu-panel').getBoundingClientRect()
-      const rows = ['#btn-muscle-actions', '#btn-ankle-case', '#btn-hamstring-case'].map((sel) => {
+      const rows = ['#btn-muscle-actions', '#btn-prevention-case', '#btn-ankle-case', '#btn-hamstring-case'].map((sel) => {
         const box = document.querySelector(sel).getBoundingClientRect()
         return {
           sel,
@@ -761,26 +761,39 @@ async function assertRevision(cdp) {
     const fresh = await readMenu()
     const headings = (fresh.headings || []).join('|')
     note(label, 'sections', headings === 'Explore|Sport|Rehab|Subject|Mode|Quick filters|Per session', headings)
-    note(label, 'regions', (fresh.regions || []).join('|') === 'Ankle & foot|Thigh', (fresh.regions || []).join('|'))
+    note(label, 'regions', (fresh.regions || []).join('|') === 'Prevention|Ankle & foot|Thigh', (fresh.regions || []).join('|'))
     note(label, 'sport has no group label', fresh.sportRegions === 0 && fresh.sportRows === 1, `labels ${fresh.sportRegions} rows ${fresh.sportRows}`)
     note(label, 'no rehab search', fresh.searchInRehab === false, String(fresh.searchInRehab))
     const byTitle = Object.fromEntries((fresh.rows || []).map((row) => [row.title, row]))
     const ankle = byTitle['Lateral ankle sprain']
     const ham = byTitle['Grade II hamstring strain']
     const sport = byTitle['Muscle actions']
-    note(label, 'three module rows', Boolean(ankle && ham && sport), (fresh.rows || []).map((row) => row.title).join(', '))
+    const prevention = byTitle['Injury prevention']
+    const high = byTitle['High ankle sprain']
+    const lisfranc = byTitle['Lisfranc injury']
+    const achilles = byTitle['Achilles tendinopathy']
+    const modules = [sport, prevention, ankle, high, lisfranc, achilles, ham]
+    note(label, 'module rows', modules.every(Boolean), (fresh.rows || []).map((row) => row.title).join(', '))
+    note(label, 'prevention subtitle', prevention?.sub === 'Lesson 2 · Toolkit #3', prevention?.sub || '')
     note(label, 'ankle subtitle', ankle?.sub === 'soccer cut · inversion and plantarflexion', ankle?.sub || '')
     note(label, 'hamstring subtitle', ham?.sub === 'sprint · eccentric overload', ham?.sub || '')
-    note(label, 'fresh Learn and Quiz', [sport, ankle, ham].every((row) => row.learn === 'Learn' && row.quiz === 'Quiz' && !row.learnDone && !row.quizDone), JSON.stringify({ sport, ankle, ham }))
-    note(label, 'cases stay shown', [sport, ankle, ham].every((row) => row.visible && row.height > 8), JSON.stringify(fresh.rows))
+    note(label, 'fresh Learn and Quiz', modules.every((row) => row.learn === 'Learn' && row.quiz === 'Quiz' && !row.learnDone && !row.quizDone), JSON.stringify({ sport, prevention, ankle, ham }))
+    note(label, 'cases stay shown', modules.every((row) => row.visible && row.height > 8), JSON.stringify(fresh.rows))
     await scrollTo('#sport-section')
     await saveShot(cdp, `${label}-menu-sport`)
     const rehabPlace = await scrollTo('#rehab-section')
     note(
       label,
-      'both rehab cases on screen',
-      rehabPlace.rows.filter((row) => row.sel !== '#btn-muscle-actions').every((row) => row.inPanel),
+      'prevention opens Rehab',
+      rehabPlace.rows.some((row) => row.sel === '#btn-prevention-case' && row.inPanel),
       JSON.stringify(rehabPlace),
+    )
+    const hamPlace = await scrollTo('#btn-hamstring-case')
+    note(
+      label,
+      'hamstring row still reachable',
+      hamPlace.rows.some((row) => row.sel === '#btn-hamstring-case' && row.inPanel),
+      JSON.stringify(hamPlace),
     )
     await saveShot(cdp, `${label}-menu-rehab`)
 
@@ -1435,6 +1448,216 @@ async function assertLisfrancScene(cdp) {
   for (const row of table) console.log(`${row.surface} | ${row.check} | ${row.ok ? 'pass' : 'fail'} | ${row.detail}`)
 }
 
+async function assertPreventionScene(cdp) {
+  const table = []
+  const note = (surface, check, ok, detail) => {
+    table.push({ surface, check, ok, detail: String(detail) })
+    console.log(`${ok ? 'ok' : 'FAIL'}  ${surface}  ${check}  ${detail}`)
+    if (!ok) throw new Error(`${surface}: ${check}: ${detail}`)
+  }
+  let touchPage = null
+  const show = async (mode, width, height, mobile) => {
+    await setViewport(cdp, width, height, mobile)
+    await delay(250)
+    if (touchPage !== mobile) {
+      await openApp(cdp, mobile)
+      touchPage = mobile
+    }
+    return cdp.evaluate(`window.__anatomyQA.showPrevention(${JSON.stringify(mode)}, 0)`, true)
+  }
+  const shot = async (name) => {
+    const png = await cdp.send('Page.captureScreenshot', { format: 'png' })
+    await writeFile(`${OUT}/prevention-${name}.png`, Buffer.from(png.data, 'base64'))
+  }
+  const gluteNames = ['glut_med_l', 'glut_med_r', 'glut_max_l', 'glut_max_r']
+  const layouts = [
+    ['phone', 390, 844, true],
+    ['desktop', 1440, 900, false],
+  ]
+  for (const [label, width, height, mobile] of layouts) {
+    const menu = await show('menu', width, height, mobile)
+    note(label, 'menu title', menu.title === 'Injury prevention', menu.title)
+    note(label, 'menu subtitle', menu.sub === 'Lesson 2 · Toolkit #3', menu.sub)
+    note(label, 'menu region', menu.region === 'prevention' && menu.regionLabel === 'Prevention', `${menu.region} ${menu.regionLabel}`)
+    note(label, 'group order', menu.groups === 'prevention|ankle-foot|thigh', menu.groups)
+    note(
+      label,
+      'row order',
+      menu.order === 'Injury prevention|Lateral ankle sprain|High ankle sprain|Lisfranc injury|Achilles tendinopathy|Grade II hamstring strain',
+      menu.order,
+    )
+    note(label, 'menu row visible', menu.visible === true && menu.hudHidden === true && menu.panelHidden === true, JSON.stringify({ visible: menu.visible, hud: menu.hudHidden }))
+    await shot(`${label}-menu`)
+
+    const learn = await show('learn', width, height, mobile)
+    note(label, 'learn title', learn.title === 'Stopping injury before it happens', learn.title)
+    note(label, 'learn kicker', learn.kicker === 'Rehab · Prevention', learn.kicker)
+    note(label, 'study quiet', learn.studyQuiet === true && learn.ankleClass === false, `quiet ${learn.studyQuiet} ankle-class ${learn.ankleClass}`)
+    note(label, 'no type-it in study', learn.hudHidden === true && learn.panelHidden === false && learn.replayHidden === true, `hud ${learn.hudHidden} panel ${learn.panelHidden} replay ${learn.replayHidden}`)
+    note(label, 'resting and still', learn.spinning === false && learn.cue === 'none' && learn.playing === false, `${learn.cue} spinning ${learn.spinning}`)
+    note(label, 'no highlight on the toolkit card', (learn.highlighted || []).length === 0, (learn.highlighted || []).join(','))
+    await shot(`${label}-learn`)
+
+    const conditioning = await show('conditioning', width, height, mobile)
+    note(label, 'conditioning title', conditioning.title === 'Strength and conditioning', conditioning.title)
+    note(label, 'still', conditioning.spinning === false && conditioning.cue === 'none' && conditioning.playing === false, conditioning.cue)
+    const lit = conditioning.highlighted || []
+    note(
+      label,
+      'glutes lit',
+      gluteNames.every((name) => lit.includes(name)),
+      lit.join(','),
+    )
+    note(
+      label,
+      'glutes on screen',
+      gluteNames.every((name) => conditioning.screen?.[name]?.inFrame === true),
+      JSON.stringify(gluteNames.map((name) => conditioning.screen?.[name])),
+    )
+    const quiet = conditioning.quiet || []
+    note(label, 'shoulders quieter', quiet.some((name) => name.startsWith('delt_')) && quiet.some((name) => name.startsWith('supra_')), quiet.slice(0, 6).join(','))
+    await shot(`${label}-conditioning`)
+
+    const sources = await show('sources', width, height, mobile)
+    note(label, 'sources title', sources.title === 'Training load and recovery', sources.title)
+    note(label, 'sources names', (sources.sourcesText || '').includes('Clinical Sports Medicine by Brukner & Khan') && (sources.sourcesText || '').includes('Sports Medicine Australia') && (sources.sourcesText || '').includes('The BMJ'), sources.sourcesText)
+    note(label, 'sources have no link', !(sources.sourcesText || '').includes('http'), sources.sourcesText)
+    await shot(`${label}-sources`)
+  }
+
+  const typeIds = [
+    ['type-toolkit', 'Type the Lesson 2 toolkit this module is about.', 'injury prevention'],
+    ['type-warmup', 'Type the first Toolkit #3 habit, the one that prepares for activity and finishes it.', 'warm-up and cool-down'],
+    ['type-conditioning', 'Type the Toolkit #3 training that especially targets the glutes and the shoulders.', 'strength and conditioning'],
+    ['type-neuromuscular', 'Type the Toolkit #3 training that teaches landing and pivoting.', 'neuromuscular training'],
+  ]
+  const choiceIds = [
+    ['type-emphasis', 'What should strength and conditioning especially train, according to the lecture?', 'glutes for knees, shoulders for stability'],
+    ['type-landing', 'What does neuromuscular training teach the athlete?', 'learning to land and pivot properly'],
+    ['type-rest', 'What does the lecture say about rest?', 'rest is training'],
+    ['type-equipment', 'What does the lecture name as proper equipment?', 'good shoes, protective gear'],
+    ['type-load', 'What does training load analysis focus on, in gradual-onset overuse cases?', 'volume, intensity, and frequency'],
+    ['type-overuse', 'What is the overuse pattern the lecture describes?', 'repetitive loading without sufficient recovery'],
+  ]
+  for (const [label, width, height, mobile] of layouts) {
+    await setViewport(cdp, width, height, mobile)
+    await delay(200)
+    if (touchPage !== mobile) {
+      await openApp(cdp, mobile)
+      touchPage = mobile
+    }
+    for (const [id, prompt, official] of typeIds) {
+      const report = await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', ${JSON.stringify(id)}, 0)`, true)
+      note(`${label} ${id}`, 'prompt', report.prompt === prompt, report.prompt)
+      note(`${label} ${id}`, 'type-it blanks', report.choiceQuestion === false && report.choiceCount === 0 && report.wordText === rehabBlanks(official), report.wordText)
+      note(`${label} ${id}`, 'label', report.label === 'TYPE IT · NAME IT', report.label)
+      if (label === 'phone') {
+        note(`${label} ${id}`, 'keyboard requested', report.focused === true && report.tapVisible === false, `focused ${report.focused}`)
+      }
+      note(`${label} ${id}`, 'Skip stays full', report.skipText === 'Skip · show answer', report.skipText)
+    }
+    for (const [id, prompt, official] of choiceIds) {
+      const report = await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', ${JSON.stringify(id)}, 0)`, true)
+      const texts = (report.choices || []).map((choice) => choice.text)
+      note(`${label} ${id}`, 'prompt', report.prompt === prompt, report.prompt)
+      note(
+        `${label} ${id}`,
+        'choice, no dashes, no keyboard',
+        report.choiceQuestion === true &&
+          report.typeFieldHidden === true &&
+          report.focused === false &&
+          !String(report.wordText || '').includes('_') &&
+          texts.includes(official) &&
+          texts.length === 3 &&
+          texts[0] !== official,
+        texts.join(' | ') || report.wordText,
+      )
+      note(`${label} ${id}`, 'Skip stays full', report.skipText === 'Skip · show answer', report.skipText)
+    }
+  }
+
+  await setViewport(cdp, 390, 844, true)
+  await openApp(cdp, true)
+  touchPage = true
+  const typed = await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', 'type-toolkit', 0)`, true)
+  note('phone toolkit', 'keyboard auto-open', typed.focused === true && typed.choiceCount === 0 && typed.wordText === rehabBlanks('injury prevention'), typed.wordText)
+  await shot('phone-type-toolkit')
+  const typedKb = await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', 'type-toolkit', 300)`, true)
+  const typedLimit = typedKb.innerHeight - 300 + 8
+  note(
+    'phone toolkit keyboard',
+    'short name sits above the keyboard',
+    typedKb.focused === true && typedKb.choiceCount === 0 && typedKb.wordBottom <= typedLimit && typedKb.skipBottom <= typedLimit,
+    `word ${typedKb.wordBottom} limit ${typedLimit}`,
+  )
+  await shot('phone-type-keyboard')
+
+  const choice = await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', 'type-emphasis', 0)`, true)
+  note(
+    'phone emphasis',
+    'choice question, no keyboard',
+    choice.choiceQuestion === true &&
+      choice.focused === false &&
+      choice.typeFieldHidden === true &&
+      (choice.choices || []).length === 3 &&
+      choice.choices.every((item) => item.bottom <= choice.innerHeight - 4 && item.height >= 32),
+    JSON.stringify(choice.choices),
+  )
+  await shot('phone-choice')
+
+  await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', 'type-neuromuscular', 0)`, true)
+  await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
+  await cdp.evaluate(`window.__anatomyQA.answer('neuromuscular training')`, true)
+  const typeReveal = await cdp.evaluate(`window.__anatomyQA.typeBar()`, true)
+  note(
+    'type-it to choice',
+    'keyboard drops for the choice that follows',
+    typeReveal.revealing === true && typeReveal.focused === false,
+    `focused ${typeReveal.focused}`,
+  )
+  const nextChoice = await cdp.evaluate(`window.__anatomyQA.advance()`, true)
+  note(
+    'type-it to choice',
+    'choices are up and the keyboard stays down',
+    nextChoice.id === 'type-emphasis' && nextChoice.focused === false && nextChoice.choiceCount === 3 && nextChoice.typeFieldHidden === true && !String(nextChoice.wordText || '').includes('_'),
+    `${nextChoice.id} focused ${nextChoice.focused} word ${nextChoice.wordText}`,
+  )
+  await shot('phone-type-to-choice')
+
+  await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', 'type-emphasis', 0)`, true)
+  await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
+  const jumped = await cdp.evaluate(
+    `window.__anatomyQA.choose('glutes for knees, shoulders for stability')`,
+    true,
+  )
+  note('choice answer', 'official tap fills the phrase', jumped.revealing === true && jumped.word === 'glutes for knees, shoulders for stability', jumped.word)
+  await cdp.evaluate(`window.__anatomyQA.releaseRevealHold()`)
+  const afterChoice = await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', 'type-toolkit', 0)`, true)
+  note(
+    'choice to type-it',
+    'keyboard returns with blanks and no choices',
+    afterChoice.id === 'type-toolkit' &&
+      afterChoice.focused === true &&
+      afterChoice.choiceCount === 0 &&
+      afterChoice.typeFieldHidden === false &&
+      afterChoice.wordText === rehabBlanks('injury prevention'),
+    `${afterChoice.id} focused ${afterChoice.focused} word ${afterChoice.wordText}`,
+  )
+  await shot('phone-choice-to-type')
+
+  const wrong = await cdp.evaluate(
+    `window.__anatomyQA.showRehabType('prevention', 'type-emphasis', 0).then(() => window.__anatomyQA.choose('good shoes, protective gear'))`,
+    true,
+  )
+  note('phone emphasis', 'distractor stays wrong', wrong.revealing === false && /not the answer/i.test(wrong.prompt), wrong.prompt)
+
+  const licence = await cdp.evaluate(`(document.querySelector('.footer-attr')?.textContent || '').replace(/\\s+/g, ' ').trim()`)
+  note('attribution', 'BodyParts3D stays', /BodyParts3D/i.test(licence), licence)
+  console.log('PREVENTION QA')
+  console.log('surface | check | ok | detail')
+  for (const row of table) console.log(`${row.surface} | ${row.check} | ${row.ok ? 'pass' : 'fail'} | ${row.detail}`)
+}
+
 async function main() {
   await mkdir(OUT, { recursive: true })
   const chrome = launchChrome()
@@ -1492,6 +1715,11 @@ async function main() {
 
     if (process.env.QA_ASSERT_LISFRANC === '1') {
       await assertLisfrancScene(cdp)
+      return
+    }
+
+    if (process.env.QA_ASSERT_PREVENTION === '1') {
+      await assertPreventionScene(cdp)
       return
     }
 

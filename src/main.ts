@@ -100,6 +100,16 @@ import {
   type LisfrancQuizStep,
   type LisfrancTypeStep,
 } from './data/lisfrancInjury'
+import {
+  PREVENTION_LEARN,
+  PREVENTION_QUIZ,
+  PREVENTION_SOURCES,
+  preventionTypeMatch,
+  preventionTypeReject,
+  type PreventionLearnCard,
+  type PreventionQuizStep,
+  type PreventionTypeStep,
+} from './data/injuryPrevention'
 import { insetsChanged, type FramingInsets } from './scene/framing'
 import { playCorrectChime, playKeyTap, playWrongTick, unlockAudio } from './audio/chime'
 import { getBoneView, getCartilageView, getMuscleView, getTissueView, type ViewAttachmentSite, type ViewSide } from './data/viewInfo'
@@ -289,6 +299,19 @@ app.innerHTML = `
       <section class="menu-section" id="rehab-section">
         <h2>Rehab</h2>
         <div class="region-groups">
+          <div class="region-group" data-region="prevention">
+            <h3 class="region-label">Prevention</h3>
+            <div class="module-row" id="btn-prevention-case">
+              <div class="module-copy">
+                <span class="mode-title">Injury prevention</span>
+                <span class="mode-sub">Lesson 2 · Toolkit #3</span>
+              </div>
+              <div class="module-actions">
+                <button type="button" class="module-btn" id="btn-prevention-case-learn" data-revision="prevention-learn"><span class="module-btn-label">Learn</span><span class="module-done" hidden>✓</span></button>
+                <button type="button" class="module-btn module-btn--quiet" id="btn-prevention-case-quiz" data-revision="prevention-quiz"><span class="module-btn-label">Quiz</span><span class="module-done" hidden>✓</span></button>
+              </div>
+            </div>
+          </div>
           <div class="region-group" data-region="ankle-foot">
             <h3 class="region-label">Ankle &amp; foot</h3>
             <div class="module-row" id="btn-ankle-case">
@@ -565,6 +588,9 @@ const btnAchillesQuiz = document.querySelector<HTMLButtonElement>('#btn-achilles
 const btnLisfrancCase = document.querySelector<HTMLElement>('#btn-lisfranc-case')!
 const btnLisfrancLearn = document.querySelector<HTMLButtonElement>('#btn-lisfranc-case-learn')!
 const btnLisfrancQuiz = document.querySelector<HTMLButtonElement>('#btn-lisfranc-case-quiz')!
+const btnPreventionCase = document.querySelector<HTMLElement>('#btn-prevention-case')!
+const btnPreventionLearn = document.querySelector<HTMLButtonElement>('#btn-prevention-case-learn')!
+const btnPreventionQuiz = document.querySelector<HTMLButtonElement>('#btn-prevention-case-quiz')!
 const btnMuscleLearn = document.querySelector<HTMLButtonElement>('#btn-muscle-actions-learn')!
 const btnMuscleQuiz = document.querySelector<HTMLButtonElement>('#btn-muscle-actions-quiz')!
 const btnHamstringLearn = document.querySelector<HTMLButtonElement>('#btn-hamstring-case-learn')!
@@ -652,7 +678,7 @@ const scene = new ThoraxScene({
 })
 ;(window as unknown as { __anatomyScene: typeof scene }).__anatomyScene = scene
 
-type CaseKind = 'ankle' | 'actions' | 'hamstring' | 'high-ankle' | 'achilles' | 'lisfranc'
+type CaseKind = 'ankle' | 'actions' | 'hamstring' | 'high-ankle' | 'achilles' | 'lisfranc' | 'prevention'
 
 type QuizState = {
   playing: boolean
@@ -910,12 +936,13 @@ function quizSubject(): QuizSubject {
 }
 
 function isStudyCase(): boolean {
-  return state.caseKind === 'actions' || state.caseKind === 'hamstring'
+  return state.caseKind === 'actions' || state.caseKind === 'hamstring' || state.caseKind === 'prevention'
 }
 
 function caseLearnTotal(): number {
   if (state.caseKind === 'actions') return ACTION_LEARN.length
   if (state.caseKind === 'hamstring') return HAMSTRING_LEARN.length
+  if (state.caseKind === 'prevention') return PREVENTION_LEARN.length
   if (state.caseKind === 'high-ankle') return HIGH_ANKLE_LEARN.length
   if (state.caseKind === 'achilles') return ACHILLES_LEARN.length
   if (state.caseKind === 'lisfranc') return LISFRANC_LEARN.length
@@ -925,6 +952,7 @@ function caseLearnTotal(): number {
 function caseQuizTotal(): number {
   if (state.caseKind === 'actions') return ACTION_QUIZ.length
   if (state.caseKind === 'hamstring') return HAMSTRING_QUIZ.length
+  if (state.caseKind === 'prevention') return PREVENTION_QUIZ.length
   if (state.caseKind === 'high-ankle') return HIGH_ANKLE_QUIZ.length
   if (state.caseKind === 'achilles') return ACHILLES_QUIZ.length
   if (state.caseKind === 'lisfranc') return LISFRANC_QUIZ.length
@@ -1074,6 +1102,7 @@ function blurQuizInput(): void {
 function caseStepAt(index: number): { kind: string; choices?: readonly string[] } | null {
   if (state.caseKind === 'actions') return ACTION_QUIZ[index] ?? null
   if (state.caseKind === 'hamstring') return HAMSTRING_QUIZ[index] ?? null
+  if (state.caseKind === 'prevention') return PREVENTION_QUIZ[index] ?? null
   if (state.caseKind === 'high-ankle') return HIGH_ANKLE_QUIZ[index] ?? null
   if (state.caseKind === 'achilles') return ACHILLES_QUIZ[index] ?? null
   if (state.caseKind === 'lisfranc') return LISFRANC_QUIZ[index] ?? null
@@ -2453,6 +2482,15 @@ btnLisfrancQuiz.addEventListener('pointerdown', (e) => {
   openCase('lisfranc', 'quiz')
 })
 
+btnPreventionLearn.addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  openCase('prevention', 'learn')
+})
+btnPreventionQuiz.addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  openCase('prevention', 'quiz')
+})
+
 btnView.addEventListener('pointerdown', (e) => {
   e.preventDefault()
   void startView()
@@ -3142,16 +3180,17 @@ mainCanvas.addEventListener('pointercancel', () => {
   pointerIsPick = false
 })
 
-function currentCaseStep(): AnkleQuizStep | ActionQuizStep | HamQuizStep | HighAnkleQuizStep | AchillesQuizStep | LisfrancQuizStep | null {
+function currentCaseStep(): AnkleQuizStep | ActionQuizStep | HamQuizStep | HighAnkleQuizStep | AchillesQuizStep | LisfrancQuizStep | PreventionQuizStep | null {
   if (state.caseKind === 'actions') return ACTION_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'hamstring') return HAMSTRING_QUIZ[state.caseQuizIndex] ?? null
+  if (state.caseKind === 'prevention') return PREVENTION_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'high-ankle') return HIGH_ANKLE_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'achilles') return ACHILLES_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'lisfranc') return LISFRANC_QUIZ[state.caseQuizIndex] ?? null
   return ANKLE_QUIZ[state.caseQuizIndex] ?? null
 }
 
-function caseTypeStep(): AnkleTypeStep | ActionTypeStep | HamTypeStep | HighAnkleTypeStep | AchillesTypeStep | LisfrancTypeStep | null {
+function caseTypeStep(): AnkleTypeStep | ActionTypeStep | HamTypeStep | HighAnkleTypeStep | AchillesTypeStep | LisfrancTypeStep | PreventionTypeStep | null {
   const step = currentCaseStep()
   return step && step.kind === 'type' ? step : null
 }
@@ -3164,6 +3203,10 @@ function caseTypeMatches(typed: string, mode: AnswerMatchMode = 'live'): boolean
   if (state.caseKind === 'hamstring') {
     const step = HAMSTRING_QUIZ[state.caseQuizIndex]
     return !!step && step.kind === 'type' && hamstringTypeMatch(step, typed, mode)
+  }
+  if (state.caseKind === 'prevention') {
+    const step = PREVENTION_QUIZ[state.caseQuizIndex]
+    return !!step && step.kind === 'type' && preventionTypeMatch(step, typed, mode)
   }
   if (state.caseKind === 'high-ankle') {
     const step = HIGH_ANKLE_QUIZ[state.caseQuizIndex]
@@ -3197,18 +3240,25 @@ function caseTypeContrast(typed: string, mode: AnswerMatchMode = 'live'): string
     if (!step || step.kind !== 'type') return null
     return lisfrancTypeReject(step, typed, mode)
   }
+  if (state.caseKind === 'prevention') {
+    const step = PREVENTION_QUIZ[state.caseQuizIndex]
+    if (!step || step.kind !== 'type') return null
+    return preventionTypeReject(step, typed, mode)
+  }
   return null
 }
 
-function studyQuizStep(): ActionQuizStep | HamQuizStep | null {
+function studyQuizStep(): ActionQuizStep | HamQuizStep | PreventionQuizStep | null {
   if (state.caseKind === 'actions') return ACTION_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'hamstring') return HAMSTRING_QUIZ[state.caseQuizIndex] ?? null
+  if (state.caseKind === 'prevention') return PREVENTION_QUIZ[state.caseQuizIndex] ?? null
   return null
 }
 
-function studyLearnCard(): ActionLearnCard | HamLearnCard | null {
+function studyLearnCard(): ActionLearnCard | HamLearnCard | PreventionLearnCard | null {
   if (state.caseKind === 'actions') return ACTION_LEARN[state.caseLearnIndex] ?? null
   if (state.caseKind === 'hamstring') return HAMSTRING_LEARN[state.caseLearnIndex] ?? null
+  if (state.caseKind === 'prevention') return PREVENTION_LEARN[state.caseLearnIndex] ?? null
   return null
 }
 
@@ -3331,6 +3381,13 @@ function renderLearnCard(): void {
     const card = studyLearnCard()
     if (!card) return
     fillCaseCopy(card.kicker, card.title, [...card.paragraphs])
+    if (state.caseKind === 'prevention' && card.id === 'load') {
+      const sources = document.createElement('p')
+      sources.className = 'case-sources'
+      sources.id = 'case-sources'
+      sources.textContent = PREVENTION_SOURCES
+      caseBody.append(sources)
+    }
     caseReplay.hidden = !card.motion
     caseBack.hidden = state.caseLearnIndex === 0
     const last = state.caseLearnIndex === caseLearnTotal() - 1
@@ -3617,7 +3674,7 @@ function jumpFromLearnToQuiz(): void {
 }
 
 async function startStudyCase(
-  kind: 'actions' | 'hamstring',
+  kind: 'actions' | 'hamstring' | 'prevention',
   phase: 'learn' | 'quiz' = 'learn',
   atIndex = 0,
 ): Promise<void> {
@@ -3806,7 +3863,9 @@ function renderStudyHud(): void {
     glossLine.textContent =
       state.caseKind === 'hamstring'
         ? 'Grade II hamstring strain: eccentric tensile overload in a sprint. Phase 2 uses Nordic hamstring curls.'
-        : 'Muscles pull on bones. You matched each movement to the muscle on the model.'
+        : state.caseKind === 'prevention'
+          ? 'Toolkit #3 is injury prevention. The most important job is prevention and safety.'
+          : 'Muscles pull on bones. You matched each movement to the muscle on the model.'
     glossLine.classList.add('show')
     glossLine.classList.remove('is-wrong')
     syncSkipButton()
@@ -4035,7 +4094,7 @@ function renderCaseHudNow(): void {
 }
 
 function paintCasePrompt(
-  step: AnkleQuizStep | ActionQuizStep | HamQuizStep | HighAnkleQuizStep | AchillesQuizStep | LisfrancQuizStep,
+  step: AnkleQuizStep | ActionQuizStep | HamQuizStep | HighAnkleQuizStep | AchillesQuizStep | LisfrancQuizStep | PreventionQuizStep,
 ): void {
   const mode = quizAnswerMode(step)
   state.caseTyping = acceptsTypedInput(mode) && !state.revealing
@@ -4056,7 +4115,7 @@ function paintCasePrompt(
   renderCaseTypeWord(step)
 }
 
-function renderCaseTypeWord(step: AnkleTypeStep | ActionTypeStep | HamTypeStep | HighAnkleTypeStep | AchillesTypeStep | LisfrancTypeStep): void {
+function renderCaseTypeWord(step: AnkleTypeStep | ActionTypeStep | HamTypeStep | HighAnkleTypeStep | AchillesTypeStep | LisfrancTypeStep | PreventionTypeStep): void {
   if (!state.revealing && quizAnswerMode(step) === 'choice') {
     targetWord.classList.remove('reveal')
     targetWord.replaceChildren()
@@ -4231,6 +4290,7 @@ function onCaseTap(clientX: number, clientY: number): void {
 function onStudyTap(clientX: number, clientY: number): void {
   const picked = scene.pickStudy(clientX, clientY)
   const hit = picked?.hit ?? null
+  if (state.caseKind === 'prevention') return
   if (state.caseKind === 'hamstring') {
     const step = HAMSTRING_QUIZ[state.caseQuizIndex]
     if (!step || step.kind !== 'tap') return
@@ -5166,7 +5226,7 @@ async function qaShowHighAnkle(
 }
 
 async function qaShowRehabType(
-  kind: 'ankle' | 'high-ankle' | 'hamstring' | 'achilles' | 'lisfranc',
+  kind: 'ankle' | 'high-ankle' | 'hamstring' | 'achilles' | 'lisfranc' | 'prevention',
   id: string,
   keyboardPx = 0,
 ): Promise<Record<string, unknown>> {
@@ -5180,7 +5240,9 @@ async function qaShowRehabType(
           ? ACHILLES_QUIZ
           : kind === 'lisfranc'
             ? LISFRANC_QUIZ
-            : HAMSTRING_QUIZ
+            : kind === 'prevention'
+              ? PREVENTION_QUIZ
+              : HAMSTRING_QUIZ
   const index = quiz.findIndex((step) => step.id === id)
   if (index < 0) throw new Error(`unknown rehab step ${kind}/${id}`)
   if (kind === 'ankle') {
@@ -5195,6 +5257,9 @@ async function qaShowRehabType(
   } else if (kind === 'lisfranc') {
     if (!state.caseActive || state.caseKind !== 'lisfranc') await startLisfrancCase('quiz', index)
     else startLisfrancQuiz(index)
+  } else if (kind === 'prevention') {
+    if (!state.caseActive || state.caseKind !== 'prevention') await startStudyCase('prevention', 'quiz', index)
+    else startStudyQuiz(index)
   } else if (!state.caseActive || state.caseKind !== 'hamstring') {
     await startStudyCase('hamstring', 'quiz', index)
   } else {
@@ -5389,6 +5454,89 @@ async function qaShowLisfranc(
   }
 }
 
+async function qaShowPrevention(
+  mode: 'menu' | 'learn' | 'conditioning' | 'sources' | 'type' | 'choice',
+  keyboardPx = 0,
+): Promise<Record<string, unknown>> {
+  pinForcedKeyboard(keyboardPx)
+  if (mode === 'menu') {
+    showMenu()
+    btnPreventionCase.scrollIntoView({ block: 'center' })
+    const rect = btnPreventionCase.getBoundingClientRect()
+    const region = btnPreventionCase.closest('.region-group')
+    const groups = [...document.querySelectorAll('#rehab-section .region-group')].map((el) => el.getAttribute('data-region') ?? '')
+    const rows = [...document.querySelectorAll('#rehab-section .mode-title')].map((el) => (el.textContent ?? '').trim())
+    return {
+      title: btnPreventionCase.querySelector('.mode-title')?.textContent ?? '',
+      sub: btnPreventionCase.querySelector('.mode-sub')?.textContent ?? '',
+      visible: rect.width > 8 && rect.height > 8 && rect.bottom > 0 && rect.top < window.innerHeight,
+      region: region?.getAttribute('data-region') ?? '',
+      regionLabel: (region?.querySelector('.region-label')?.textContent ?? '').trim(),
+      groups: groups.join('|'),
+      order: rows.join('|'),
+      studyQuiet: document.documentElement.classList.contains('study-quiet'),
+      hudHidden: playHud.hidden,
+      panelHidden: casePanel.hidden,
+    }
+  }
+  const learnMode = mode === 'learn' || mode === 'conditioning' || mode === 'sources'
+  if (!state.caseActive || state.caseKind !== 'prevention') {
+    await startStudyCase('prevention', learnMode ? 'learn' : 'quiz')
+  }
+  if (learnMode) {
+    const cardId = mode === 'conditioning' ? 'conditioning' : mode === 'sources' ? 'load' : 'scenario'
+    state.casePhase = 'learn'
+    state.caseLearnIndex = Math.max(0, PREVENTION_LEARN.findIndex((card) => card.id === cardId))
+    state.finished = false
+    appliedFocusId = ''
+    casePanel.hidden = false
+    playHud.hidden = true
+    renderLearnCard()
+  } else {
+    const id = mode === 'choice' ? 'type-emphasis' : 'type-toolkit'
+    const index = PREVENTION_QUIZ.findIndex((step) => step.id === id)
+    state.casePhase = 'quiz'
+    state.caseQuizIndex = index < 0 ? 0 : index
+    state.finished = false
+    state.revealing = false
+    state.typed = ''
+    state.caseTyping = mode === 'type'
+    appliedFocusId = ''
+    casePanel.hidden = true
+    playHud.hidden = false
+    hiddenInput.value = ''
+    renderCaseHud()
+    if (keyboardPx > 0 && state.caseTyping) focusInputNow()
+  }
+  syncChromeContext()
+  syncFramingInsetsNow()
+  await scene.whenPoseSettled()
+  syncFramingInsetsNow()
+  await scene.whenPoseSettled()
+  if (mode === 'sources') document.querySelector('#case-sources')?.scrollIntoView({ block: 'nearest' })
+  const step = PREVENTION_QUIZ[state.caseQuizIndex]
+  const sources = document.querySelector<HTMLElement>('#case-sources')
+  return {
+    ...scene.getStudyReport(),
+    ...qaTypeBar(),
+    mode,
+    official: step && step.kind === 'type' ? step.official : '',
+    studyQuiet: document.documentElement.classList.contains('study-quiet'),
+    ankleClass: document.documentElement.classList.contains('ankle-case'),
+    hudHidden: playHud.hidden,
+    panelHidden: casePanel.hidden,
+    replayHidden: caseReplay.hidden,
+    title: caseTitle.textContent ?? '',
+    kicker: caseKicker.textContent ?? '',
+    prompt: (glossLine.textContent ?? '').trim(),
+    label: (typeLabel.textContent ?? '').trim(),
+    context: (quizContext.textContent ?? '').trim(),
+    sourcesText: (sources?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    spinning: scene.getStudyReport().spinning,
+    innerHeight: window.innerHeight,
+  }
+}
+
 function installQaHooks(): void {
   const api = {
     showQuiz: qaShowQuiz,
@@ -5398,6 +5546,7 @@ function installQaHooks(): void {
     showRehabType: qaShowRehabType,
     showAchilles: qaShowAchilles,
     showLisfranc: qaShowLisfranc,
+    showPrevention: qaShowPrevention,
     answer: qaAnswer,
     choose: qaChoose,
     skip: qaSkip,
