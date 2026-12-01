@@ -102,7 +102,7 @@ Start is not on the Lessons segment. It is disabled at 0 with the existing reaso
 
 ## Type-it word
 
-The answer is a typographic word: 28–34px, weight 700, landscape floor 24px, on the open charcoal well. The empty state is one filled mark per letter, with the word’s spaces kept, plus a caret. Typing replaces a mark with a letter. It is not a row of letter boxes, and it is not underscore or dash glyphs (a 28px underscore is only a hairline). See-it and hint letters, and anything the learner has typed, wrap as text. A wrong answer is still the large word plus “It was \<name\>.” The prompt is not a card. On a phone the progress line sits in the top chrome with Menu and the look control, not in a second pill over the model. Phone Go / Enter checks. Desktop keeps a filled Check. Skip stays “Skip · show answer.”
+The answer is a typographic word: 28–34px, weight 700, landscape floor 24px, floating on the open charcoal well so the model shows through. Memory’s empty state is a caret only — no dash, mark, or box line. Typing paints large letters. See-it and hint letters, and anything the learner has typed, wrap as text. A wrong answer is still the large word plus “It was \<name\>.” The prompt is not a card. On a phone the progress line sits in the top chrome with Menu and the look control, not in a second pill over the model. Phone Go / Enter checks. Desktop keeps a filled Check. Skip stays “Skip · show answer.”
 
 ## Chrome follows the room
 

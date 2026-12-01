@@ -47,9 +47,9 @@ function escapeWord(text: string): string {
 }
 
 /**
- * Typographic type-it word. One filled mark per untyped letter, word spaces
- * kept, plus a caret. Not a box, and not an underscore glyph (that glyph is
- * only a hairline at this size). Typing replaces a mark with a letter.
+ * Typographic type-it word on the open well. Memory’s empty state is a caret
+ * only — no dash or mark line. Typing paints large letters. See-it and hint
+ * still show their letters as text. Not a box grid, and not underscore marks.
  */
 export function typedWordMarkup(
   answer: string,
@@ -62,13 +62,21 @@ export function typedWordMarkup(
   let letterIdx = 0
   let caretPlaced = false
   let sawWrong = false
+  let pendingSpace = false
+
+  const flushSpace = () => {
+    if (!pendingSpace) return
+    html += `<span class="tw-space">&nbsp;</span>`
+    pendingSpace = false
+  }
 
   for (const ch of chars) {
     if (/\s/.test(ch)) {
-      html += `<span class="tw-space">&nbsp;</span>`
+      if (html || caretPlaced) pendingSpace = true
       continue
     }
     if (letterIdx < compactTyped.length) {
+      flushSpace()
       const typed = compactTyped[letterIdx]!
       const wrong = wrongAt >= 0 && letterIdx >= wrongAt
       if (wrong) sawWrong = true
@@ -76,9 +84,14 @@ export function typedWordMarkup(
     } else {
       const cls = untypedClass(letterIdx)
       if (cls === 'tw-blank') {
-        html += `<span class="tw-mark${caretPlaced ? '' : ' tw-caret'}"></span>`
-        caretPlaced = true
+        if (!caretPlaced) {
+          flushSpace()
+          html += `<span class="tw-caret"></span>`
+          caretPlaced = true
+        }
+        // Remaining memory letters stay unpainted so the model stays visible.
       } else {
+        flushSpace()
         const inner = escapeWord(ch.toLowerCase())
         if (!caretPlaced) {
           html += `<span class="${cls} tw-caret">${inner}</span>`
@@ -91,6 +104,7 @@ export function typedWordMarkup(
 
   if (compactTyped.length > letterIdx) {
     sawWrong = true
+    flushSpace()
     html += [...compactTyped.slice(letterIdx)]
       .map((ch) => `<span class="tw-wrong">${escapeWord(ch)}</span>`)
       .join('')

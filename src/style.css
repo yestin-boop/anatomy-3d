@@ -4,6 +4,8 @@
 html, body {
   margin: 0;
   height: 100%;
+  height: 100dvh;
+  min-height: 100dvh;
   background: var(--surface-base);
   color: var(--text-primary);
   font-family: var(--font);
@@ -747,6 +749,11 @@ html.touch-quiz .target-word {
   position: relative;
   display: inline-block;
 }
+.tw-caret:empty {
+  width: 2px;
+  height: 0.85em;
+  vertical-align: middle;
+}
 /* A text caret. The bar is letter-height, not the mark itself. */
 .tw-caret::after {
   content: "";
@@ -1287,7 +1294,8 @@ html.touch-quiz.phone-landscape.keyboard-open .view-filters.is-quiz {
   /* View mode: 2x2 chip grid above the "Tap a structure" handle so
      Cartilage and X-ray/Solid stay on screen (a single scrolling row hid them).
      Quiz keeps only the X-ray/Solid group, still under the top chrome. */
-  .view-filters:not(.is-quiz) {
+  /* Closed filters stay out of the way. The open sheet is laid out in the dock. */
+  .view-filters:not(.is-quiz):not(.is-open) {
     top: auto;
     bottom: calc(max(8px, var(--safe-bottom)) + 118px);
     left: 0;
@@ -1295,15 +1303,18 @@ html.touch-quiz.phone-landscape.keyboard-open .view-filters.is-quiz {
     transform: none;
     width: auto;
     max-width: none;
-    display: grid;
-    grid-template-columns: auto auto;
-    justify-content: center;
-    justify-items: center;
-    align-items: center;
-    column-gap: 4px;
-    row-gap: 4px;
-    padding: 0 var(--space-2) var(--space-1);
-    overflow: visible;
+    display: none;
+  }
+  .view-filters:not(.is-quiz).is-open {
+    top: auto;
+    bottom: auto;
+    left: auto;
+    right: auto;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    min-height: 0;
   }
   .view-filters:not(.is-quiz) .view-filter-group {
     flex: 0 0 auto;
@@ -2557,26 +2568,25 @@ html.touch-quiz .prompt-block.is-missed .check-btn { display: inline-flex !impor
   left: 0;
   right: 0;
   bottom: 0;
-  height: 168px;
+  height: 88px;
   background: var(--lab-fade);
   pointer-events: none;
   z-index: 0;
 }
 html.keyboard-open .hud::after {
   bottom: var(--keyboard-inset, 0px);
-  height: 200px;
+  height: 96px;
 }
-/* The word stays on the open void. When it meets the mesh, dissolve only
-   the foot of the model. The prompt itself is not a card. */
+/* A light foot fade only. The word sits on the open well so the model shows through. */
 .prompt-block::before {
   content: "";
   position: absolute;
   z-index: -1;
   left: 50%;
-  width: 100vw;
+  width: min(28rem, 90vw);
   transform: translateX(-50%);
-  top: -72px;
-  bottom: 0;
+  top: -8px;
+  bottom: -8px;
   background: var(--lab-fade-foot);
   pointer-events: none;
 }
@@ -2627,6 +2637,13 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
     padding: 0;
     background: var(--paper);
     justify-content: stretch;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 100dvh;
+    min-height: 100dvh;
   }
   .menu-scroll {
     padding: calc(var(--safe-top) + 16px) 22px 12px;
@@ -2637,14 +2654,15 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
   .menu-panel {
     width: 100%;
     height: 100%;
+    min-height: 100dvh;
     max-height: none;
-  }
-  .menu-overlay {
-    position: fixed;
-    inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
   .menu-start {
-    padding: 12px 22px calc(12px + var(--safe-bottom));
+    flex: 0 0 auto;
+    padding: 10px 22px calc(10px + var(--safe-bottom));
     background: var(--paper);
   }
   .menu-start .start-btn { margin-top: 0; box-shadow: none; }
@@ -2692,9 +2710,23 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
     overflow: visible;
     text-overflow: clip;
   }
-  .chrome--top:not(.is-view) .quiz-meter { flex: 1 1 auto; min-width: 0; }
-  .chrome--top:not(.is-view) .quiz-progress { flex-basis: 36px; width: 36px; }
-  .chrome--top:not(.is-view) .quiz-look { justify-self: auto; }
+  .chrome--top:not(.is-view) .quiz-meter {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-left: 0;
+    gap: 6px;
+  }
+  .chrome--top:not(.is-view) .quiz-progress {
+    flex: 0 1 28px;
+    width: auto;
+    min-width: 0;
+    max-width: 36px;
+  }
+  .chrome--top:not(.is-view) .quiz-count { flex: 0 0 auto; }
+  .chrome--top:not(.is-view) .quiz-look {
+    justify-self: auto;
+    flex: 0 0 auto;
+  }
   .chrome--top.is-view {
     display: flex;
     align-items: center;
@@ -2748,7 +2780,7 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
   .view-panel.is-expanded .view-credit { text-align: left; padding-left: var(--space-4); padding-right: var(--space-4); }
   .view-panel.is-expanded .view-panel-body,
   .view-panel.has-selection.is-expanded .view-panel-body {
-    max-height: min(46vh, 400px);
+    max-height: min(38vh, 320px);
   }
   #view-panel-handle-label::first-letter { text-transform: uppercase; }
   .menu-panel[data-segment="lessons"] .menu-scroll {
@@ -2761,11 +2793,15 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
     display: flex;
     flex-direction: column;
     align-items: flex-end;
+    justify-content: flex-end;
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     z-index: 4;
+    width: 100%;
+    height: auto;
+    max-height: none;
     background: transparent;
     padding-bottom: var(--safe-bottom);
     pointer-events: none;
@@ -2786,7 +2822,7 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
     width: 44px;
     max-width: 44px;
     height: 44px;
-    margin: 0 18px 12px auto;
+    margin: 0 16px 8px auto;
     padding: 0;
     border: 0;
     border-radius: 22px;
@@ -2796,6 +2832,21 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
     pointer-events: auto;
     position: relative;
     cursor: pointer;
+  }
+  /* In the settings sheet, the button is a close control in the header. */
+  #app:has(#view-panel:not([hidden])) .screen-dock:has(.view-filters.is-open) .view-settings {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    margin: 0;
+    z-index: 2;
+  }
+  /* With a selection only, keep the button as a chip above the sheet. */
+  #app:has(#view-panel:not([hidden])) .screen-dock:has(.view-panel.has-selection):not(:has(.view-filters.is-open)) .view-settings {
+    position: relative;
+    top: auto;
+    right: auto;
+    margin: 0 16px 8px auto;
   }
   .view-settings svg { width: 22px; height: 22px; display: block; }
   .view-settings.is-dirty::after {
@@ -2818,12 +2869,20 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
     transform: none;
     width: 100%;
     max-width: none;
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 0;
     border: 0;
     border-radius: 22px 22px 0 0;
     background: transparent;
     box-shadow: none;
     pointer-events: auto;
-    padding: var(--space-2) var(--space-3) var(--space-3);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 12px 56px 10px 16px;
   }
   .view-settings-grab {
     display: block;
@@ -2853,12 +2912,13 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
   #app:has(#view-panel:not([hidden])) .view-panel:not(.has-selection) .view-pick-stack {
     display: none;
   }
-  #app:has(#view-panel:not([hidden])) .view-panel:not(.has-selection) {
+  #app:has(#view-panel:not([hidden])) .screen-dock .view-panel:not(.has-selection) {
     position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: visible;
+    width: 0;
+    height: 0;
+    overflow: hidden;
     pointer-events: none;
+    flex: 0 0 0;
   }
   /* Collapsed sheet stays the handle. A 400px body would shove the filters up the model. */
   #app:has(#view-panel:not([hidden])) .screen-dock .view-panel:not(.is-expanded) .view-panel-body {
