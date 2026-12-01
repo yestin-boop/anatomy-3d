@@ -2732,3 +2732,206 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
     z-index: 3;
   }
 }
+
+/* Book reading. One flag, so a later Sport performance topic can reuse it.
+   Muscle actions and Rehab stay on the model. No page curl, spine, or display face. */
+.book-mast { display: none; }
+html.book-read {
+  --text-primary: var(--sheet-ink);
+  --text-secondary: var(--sheet-secondary);
+  --text-tertiary: var(--sheet-tertiary);
+  --text-halo: none;
+  --glow-letter: none;
+  --glow-caret: none;
+  --glow-reveal: none;
+  --border-subtle: var(--sheet-rule);
+  --border-strong: var(--sheet-rule);
+  --surface-raised: var(--sheet-raised);
+  --surface-inset: var(--sheet-raised);
+  --accent: var(--sheet-accent);
+  --text-on-accent: var(--sheet-on-accent);
+  background: var(--sheet);
+}
+html.book-read,
+html.book-read body {
+  height: auto;
+  min-height: 100%;
+  overflow: auto;
+  background: var(--sheet);
+  color: var(--sheet-ink);
+}
+html.book-read #app {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
+  background: var(--sheet);
+  color: var(--sheet-ink);
+}
+html.book-read .stage,
+html.book-read .side-views,
+html.book-read #quiz-look,
+html.book-read .footer-cluster,
+html.book-read #status,
+html.book-read .chrome-context {
+  display: none !important;
+}
+html.book-read .chrome--top {
+  position: relative;
+  width: min(40rem, 100%);
+  max-width: 40rem;
+  box-sizing: border-box;
+  background: transparent;
+  color: var(--sheet-ink);
+  padding-left: max(var(--space-5), env(safe-area-inset-left));
+  padding-right: max(var(--space-5), env(safe-area-inset-right));
+}
+html.book-read .book-mast {
+  display: block;
+  width: min(40rem, 100%);
+  max-width: 40rem;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 max(var(--space-5), env(safe-area-inset-right)) var(--space-4) max(var(--space-5), env(safe-area-inset-left));
+}
+html.book-read .book-mast[hidden] { display: none !important; }
+html.book-read .book-lesson {
+  margin: 0;
+  font-family: var(--font);
+  font-size: var(--type-display);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--sheet-ink);
+}
+html.book-read .book-progress {
+  margin: var(--space-1) 0 0;
+  font-size: var(--type-caption);
+  line-height: 1.4;
+  color: var(--sheet-tertiary);
+}
+html.book-read.case-learn .case-panel,
+html.book-read .case-panel {
+  position: relative;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  width: min(40rem, 100%);
+  max-width: 40rem;
+  max-height: none;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  padding: 0 max(var(--space-5), env(safe-area-inset-right)) var(--space-6) max(var(--space-5), env(safe-area-inset-left));
+}
+html.book-read .case-body {
+  max-height: none;
+  overflow: visible;
+  padding-bottom: var(--space-3);
+}
+html.book-read .case-body p,
+html.book-read .case-sources {
+  font-size: var(--type-body);
+  line-height: 1.5;
+  margin: 0 0 var(--space-4);
+  text-shadow: none;
+}
+html.book-read .case-kicker {
+  text-shadow: none;
+}
+html.book-read .case-actions {
+  background: transparent;
+}
+html.book-read .case-panel h2 {
+  font-size: var(--type-title);
+  text-shadow: none;
+}
+html.book-read .case-btn {
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+}
+html.book-read .hud {
+  position: relative;
+  inset: auto;
+  width: min(40rem, 100%);
+  max-width: 40rem;
+  height: auto;
+  margin: 0;
+  justify-content: flex-start;
+  align-items: stretch;
+  box-sizing: border-box;
+  padding: 0 max(var(--space-5), env(safe-area-inset-right)) max(var(--space-6), env(safe-area-inset-bottom), calc(var(--keyboard-inset, 0px) + var(--space-4))) max(var(--space-5), env(safe-area-inset-left));
+}
+html.book-read .hud::after,
+html.book-read .prompt-block::before {
+  display: none;
+  content: none;
+  background: none;
+}
+html.book-read .prompt-block {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 40rem;
+  text-align: left;
+  background: transparent;
+  box-shadow: none;
+}
+/* Read the question, then the blanks. The model HUD keeps the word first. */
+html.book-read .gloss-line { order: 1; }
+html.book-read .type-field { order: 2; width: 100%; margin-top: var(--space-4); }
+html.book-read .type-choices { order: 3; }
+html.book-read .tap-hint { order: 4; }
+html.book-read .answer-actions { order: 5; justify-content: flex-start; }
+html.book-read .gloss-line,
+html.book-read .type-choice {
+  text-shadow: none;
+  font-size: var(--type-body);
+  line-height: 1.5;
+}
+html.book-read .type-choice {
+  text-align: left;
+  background: var(--sheet-raised);
+  color: var(--sheet-ink);
+}
+html.book-read .target-word {
+  text-shadow: none;
+  letter-spacing: 0;
+  font-size: clamp(var(--type-prompt-min), 7vw, var(--type-prompt-max));
+}
+/* Underscore per letter, and an L on the letter being typed. Not a pill. */
+html.book-read .target-word .tw-blank {
+  width: 0.72em;
+  height: 1.05em;
+  margin: 0 0.05em;
+  color: transparent;
+  background: none;
+  box-shadow: none;
+}
+html.book-read .target-word .tw-blank::before {
+  content: "";
+  inset: auto 0 0.08em 0;
+  height: 2px;
+  border: 0;
+  border-radius: 0;
+  background: var(--sheet-tertiary);
+}
+html.book-read .target-word .tw-blank.tw-caret::after {
+  left: 0;
+  right: auto;
+  top: 0.12em;
+  bottom: 0.08em;
+  width: 2px;
+  height: auto;
+  border-radius: 0;
+  background: var(--sheet-ink);
+  box-shadow: none;
+}

@@ -2287,44 +2287,86 @@ async function assertDemandsScene(cdp) {
       menu.visible === true && menu.hudHidden === true && menu.panelHidden === true,
       JSON.stringify({ visible: menu.visible, hud: menu.hudHidden }),
     )
+    note(
+      label,
+      'menu is not the book view',
+      menu.bookRead === false && menu.stageDisplay !== 'none',
+      `book ${menu.bookRead} stage ${menu.stageDisplay}`,
+    )
     await shot(`${label}-menu`)
 
     const learn = await show('learn', width, height, mobile)
     note(label, 'learn title', learn.title === 'What the game asks of the body', learn.title)
     note(label, 'learn kicker', learn.kicker === 'Sport · performance', learn.kicker)
-    note(label, 'study quiet', learn.studyQuiet === true && learn.ankleClass === false, `quiet ${learn.studyQuiet}`)
+    note(
+      label,
+      'book reading, no model class',
+      learn.bookRead === true && learn.studyQuiet === false && learn.ankleClass === false,
+      `book ${learn.bookRead} quiet ${learn.studyQuiet}`,
+    )
+    note(
+      label,
+      'stage and canvas hidden',
+      learn.stageDisplay === 'none' &&
+        learn.canvasShown === false &&
+        learn.sideDisplay === 'none' &&
+        learn.studyActive === false &&
+        learn.lookVisible === false,
+      `stage ${learn.stageDisplay} canvas ${learn.canvasShown} study ${learn.studyActive}`,
+    )
+    note(label, 'lesson title', learn.lesson === 'The demands of the sport', learn.lesson)
+    note(label, 'progress', learn.bookProgress === '1 of 7', learn.bookProgress)
+    note(
+      label,
+      'reading column',
+      label === 'phone' ? learn.columnWidth >= 320 && learn.columnWidth <= 400 : learn.columnWidth >= 560 && learn.columnWidth <= 648,
+      String(learn.columnWidth),
+    )
+    note(
+      label,
+      'chapter type',
+      learn.paraFont >= 16 && learn.paraLeading >= 1.45 && learn.paraLeading <= 1.6,
+      `${learn.paraFont} leading ${learn.paraLeading}`,
+    )
     note(
       label,
       'no type-it in study',
       learn.hudHidden === true && learn.panelHidden === false && learn.replayHidden === true,
       `hud ${learn.hudHidden} panel ${learn.panelHidden} replay ${learn.replayHidden}`,
     )
-    note(label, 'resting and still', learn.spinning === false && learn.cue === 'none' && learn.playing === false, `${learn.cue} spinning ${learn.spinning}`)
-    note(label, 'no highlight on the opening card', (learn.highlighted || []).length === 0, (learn.highlighted || []).join(','))
     await shot(`${label}-learn`)
 
-    const model = await show('model', width, height, mobile)
-    note(label, 'card 6 title', model.title === 'Muscles and joints, not a demand score', model.title)
-    note(label, 'card 6 still', model.spinning === false && model.cue === 'none' && model.playing === false, model.cue)
-    note(label, 'card 6 has no highlight', (model.highlighted || []).length === 0, (model.highlighted || []).join(',') || 'none')
-    note(label, 'card 6 names the limit', (model.body || '').includes('cannot honestly show the ATP-PC system'), model.body)
-    await shot(`${label}-model`)
+    const together = await show('together', width, height, mobile)
+    note(label, 'card 6 title', together.title === 'How to read a sport', together.title)
+    note(label, 'card 6 progress', together.bookProgress === '6 of 7', together.bookProgress)
+    note(
+      label,
+      'card 6 is the synthesis',
+      (together.body || '').includes('identify three things') && !/rest pose|cannot honestly show/i.test(together.body || ''),
+      together.body,
+    )
+    note(
+      label,
+      'card 6 still has no model',
+      together.bookRead === true && together.stageDisplay === 'none' && together.canvasShown === false && together.studyActive === false,
+      `stage ${together.stageDisplay}`,
+    )
+    await shot(`${label}-together`)
 
     const sources = await show('sources', width, height, mobile)
     note(label, 'sources title', sources.title === 'What comes next', sources.title)
+    note(label, 'sources progress', sources.bookProgress === '7 of 7', sources.bookProgress)
     note(
       label,
       'sources line',
-      (sources.sourcesText || '').includes('HPHS4059 Lectures 2 and 3') &&
-        (sources.sourcesText || '').includes('ACSM') &&
-        (sources.sourcesText || '').includes('NSCA') &&
-        (sources.sourcesText || '').includes('Title only'),
+      sources.sourcesText ===
+        'Sources: ACSM\u2019s Health-Related Physical Fitness Assessment Manual; NSCA\u2019s Essentials of Strength Training and Conditioning. Title only.',
       sources.sourcesText,
     )
     note(
       label,
-      'sources stay off the other lectures',
-      !/sports medicine australia|the bmj|http/i.test(sources.sourcesText || ''),
+      'sources stay off course codes and other bodies',
+      !/HPHS|ILO-4|LT1|sports medicine australia|the bmj|http/i.test(sources.sourcesText || ''),
       sources.sourcesText,
     )
     await shot(`${label}-sources`)
@@ -2334,7 +2376,7 @@ async function assertDemandsScene(cdp) {
     ['type-specificity', 'Type the training principle that says training must be specific to the sport concerned.', 'specificity', 'NAME IT'],
     [
       'type-skill',
-      'Type the lecture’s name for the fitness that conditions the body or specific muscles to improve a skill.',
+      'Type the name for the fitness that conditions the body or specific muscles to improve a skill.',
       'skill-related fitness',
       'NAME IT',
     ],
@@ -2344,7 +2386,7 @@ async function assertDemandsScene(cdp) {
   const choiceIds = [
     [
       'type-health',
-      'Which set does the lecture list as health-related physical fitness?',
+      'Which set is health-related physical fitness?',
       'cardiorespiratory endurance, muscular strength, muscular endurance, flexibility, and body composition',
       'HEALTH',
     ],
@@ -2373,12 +2415,28 @@ async function assertDemandsScene(cdp) {
       )
       note(`${label} ${id}`, 'label', report.label === `TYPE IT · ${region}`, report.label)
       note(`${label} ${id}`, 'context', report.context === 'Sport · type it', report.context)
+      note(
+        `${label} ${id}`,
+        'book quiz hides the model',
+        report.bookRead === true &&
+          report.stageDisplay === 'none' &&
+          report.canvasShown === false &&
+          report.studyActive === false &&
+          report.lookVisible === false &&
+          report.veilDisplay === 'none' &&
+          report.lesson === 'The demands of the sport',
+        `book ${report.bookRead} stage ${report.stageDisplay} veil ${report.veilDisplay}`,
+      )
+      note(
+        `${label} ${id}`,
+        'underscores and an L caret',
+        report.caretWidth === 2 && report.blankRule > 0 && report.blankRule <= 3 && String(report.blankRadius).startsWith('0'),
+        `rule ${report.blankRule} radius ${report.blankRadius} caret ${report.caretWidth}`,
+      )
       if (label === 'phone') {
         note(`${label} ${id}`, 'keyboard requested', report.focused === true && report.tapVisible === false, `focused ${report.focused}`)
-        note(`${label} ${id}`, 'Skip is the short Sport label', report.skipText === 'Skip', report.skipText)
-      } else {
-        note(`${label} ${id}`, 'Skip stays full', report.skipText === 'Skip · show answer', report.skipText)
       }
+      note(`${label} ${id}`, 'Skip stays Skip · show answer', report.skipText === 'Skip · show answer', report.skipText)
     }
     for (const [id, prompt, official, region] of choiceIds) {
       const report = await cdp.evaluate(`window.__anatomyQA.showRehabType('demands', ${JSON.stringify(id)}, 0)`, true)
@@ -2398,8 +2456,13 @@ async function assertDemandsScene(cdp) {
       )
       note(`${label} ${id}`, 'label', report.label === `CHOOSE · ${region}`, report.label)
       note(`${label} ${id}`, 'context', report.context === 'Sport · choose', report.context)
-      if (label === 'phone') note(`${label} ${id}`, 'Skip is the short Sport label', report.skipText === 'Skip', report.skipText)
-      else note(`${label} ${id}`, 'Skip stays full', report.skipText === 'Skip · show answer', report.skipText)
+      note(`${label} ${id}`, 'Skip stays Skip · show answer', report.skipText === 'Skip · show answer', report.skipText)
+      note(
+        `${label} ${id}`,
+        'choice quiz stays on the book page',
+        report.bookRead === true && report.stageDisplay === 'none' && report.canvasShown === false && report.lesson === 'The demands of the sport',
+        `stage ${report.stageDisplay}`,
+      )
     }
   }
 

@@ -110,27 +110,24 @@ assert(
 )
 
 assert(DEMANDS_LEARN.length === 7, `learn has seven cards, got ${DEMANDS_LEARN.length}`)
-assert(DEMANDS_LEARN.every((card) => card.motion === false), 'every card stays still')
-assert(DEMANDS_LEARN.every((card) => card.focus.cue === 'none'), 'no card plays a motion cue')
-assert(DEMANDS_LEARN.every((card) => card.focus.highlight.length === 0), 'no card lights a muscle')
 assert(DEMANDS_LEARN[0]?.id === 'scenario' && DEMANDS_LEARN[0].title === 'What the game asks of the body', 'card 1 names the demand')
 assert(DEMANDS_LEARN[0]?.kicker === 'Sport · performance', 'card 1 kicker is Sport · performance')
-assert(DEMANDS_LEARN[5]?.id === 'model' && DEMANDS_LEARN[5].focus.highlight.length === 0, 'card 6 is a quiet rest pose')
+assert(
+  DEMANDS_LEARN[5]?.id === 'together' && DEMANDS_LEARN[5].title === 'How to read a sport',
+  'card 6 is the synthesis page',
+)
 const learnIds = DEMANDS_LEARN.map((card) => card.id).join(',')
 assert(
-  learnIds === 'scenario,health,skill,energy,specificity,model,later',
+  learnIds === 'scenario,health,skill,energy,specificity,together,later',
   `learn order follows the brief, got ${learnIds}`,
 )
 
-const joined = DEMANDS_LEARN.map((card) => `${card.title} ${card.paragraphs.join(' ')}`).join('\n')
+const joined = DEMANDS_LEARN.map((card) => `${card.kicker} ${card.title} ${card.paragraphs.join(' ')}`).join('\n')
 const required = [
-  'Sport performance group',
-  'ILO-4',
-  'interdisciplinary field',
-  'optimize training protocols',
+  'Every sport asks something different of the body',
   'cardiorespiratory endurance, muscular strength, muscular endurance, flexibility, and body composition',
-  'neuromuscular relaxation',
-  'maximal oxygen uptake',
+  'Neuromuscular relaxation is sometimes listed in parentheses',
+  'Maximal oxygen uptake',
   'millilitres per kilogram per minute',
   'maximal force that a muscle or muscle group is able to generate in one trial',
   'repeated muscular contractions against resistance',
@@ -139,7 +136,7 @@ const required = [
   'skill-related fitness',
   'sports-related physical fitness',
   'speed, coordination, reaction time, agility, balance, and power',
-  'Force/Time',
+  'force divided by time',
   'ATP-PC system',
   '3 to 15 seconds',
   '400 or 800 metre run',
@@ -150,10 +147,10 @@ const required = [
   'only carbohydrates can be metabolized for energy without oxygen',
   'progression, overload, reversibility, tedium or variance, and individual differences',
   'specific to the sport concerned',
-  'specific exercise elicits specific adaptations leading to specific training effects',
+  'Specific exercise elicits specific adaptations leading to specific training effects',
   'not a periodization calendar',
-  'quiet rest pose',
-  'cannot honestly show the ATP-PC system',
+  'identify three things',
+  'not a score of how demanding the game is',
   'getting faster (speed and acceleration)',
   'changing direction (agility and movement quality)',
   'recovering well (rest, load, staying ready)',
@@ -167,13 +164,13 @@ assert(!/\bVO2max\b|\b1RM\b|\bBMI\b/.test(joined), 'Learn copy does not display 
 assert(!/\d+\s*%|percent/.test(joined), 'Learn copy does not invent a percentage')
 assert(!/work:rest|60–85|60-85/.test(joined), 'training doses stay out of this module')
 assert(!/SOAP|TOTAPS|Toolkit #3|plantarflexion|abduction/.test(joined), 'Learn copy does not reteach other modules')
+assert(!/rest pose|3d model|lighting a muscle/i.test(joined), 'card 6 does not talk about the model')
 
-assert(DEMANDS_SOURCES.includes('HPHS4059 Lectures 2 and 3'), 'sources name Lectures 2 and 3')
-assert(DEMANDS_SOURCES.includes('course outline (ILO-4)'), 'sources name the outline')
-assert(DEMANDS_SOURCES.includes('HPHS4109 introduction and LT1 revision'), 'sources name HPHS4109')
-assert(DEMANDS_SOURCES.includes('ACSM'), 'sources name the ACSM title')
-assert(DEMANDS_SOURCES.includes('NSCA'), 'sources name the NSCA title')
-assert(DEMANDS_SOURCES.includes('Title only; no book text.'), 'sources stop at the title')
+assert(
+  DEMANDS_SOURCES ===
+    'Sources: ACSM’s Health-Related Physical Fitness Assessment Manual; NSCA’s Essentials of Strength Training and Conditioning. Title only.',
+  `sources line is the locked sentence, got ${DEMANDS_SOURCES}`,
+)
 assert(!/sports medicine australia|the bmj|https?:|floorball/i.test(DEMANDS_SOURCES), 'sources stay on the locked line')
 
 assert(DEMANDS_QUIZ.length === 10, `quiz is ten steps, got ${DEMANDS_QUIZ.length}`)
@@ -186,7 +183,7 @@ assert(
   DEMANDS_QUIZ.slice(4).every((step) => quizAnswerMode(step) === 'choice' && (step.choices?.length ?? 0) === 3),
   'Q5–Q10 are tap-only choice questions',
 )
-assert(DEMANDS_QUIZ.every((step) => step.focus.highlight.length === 0 && step.focus.cue === 'none'), 'quiz steps stay on the rest pose')
+assert(DEMANDS_QUIZ.every((step) => !('focus' in step)), 'quiz steps do not carry a model focus')
 
 const OFFICIAL: Record<string, string> = {
   'type-specificity': 'specificity',
@@ -202,18 +199,18 @@ const OFFICIAL: Record<string, string> = {
 }
 const PROMPTS: Record<string, string> = {
   'type-specificity': 'Type the training principle that says training must be specific to the sport concerned.',
-  'type-skill': 'Type the lecture’s name for the fitness that conditions the body or specific muscles to improve a skill.',
+  'type-skill': 'Type the name for the fitness that conditions the body or specific muscles to improve a skill.',
   'type-agility':
     'Type the skill-related component that is the ability to perform quick starts, sudden stops, and direction changes with accuracy.',
   'type-power': 'Type the skill-related component defined as the ability to produce maximum force in the shortest time.',
-  'type-health': 'Which set does the lecture list as health-related physical fitness?',
-  'type-skill-set': 'Which set does the lecture diagram list as skill-related fitness?',
+  'type-health': 'Which set is health-related physical fitness?',
+  'type-skill-set': 'Which set is skill-related fitness?',
   'type-atp-duration':
-    'For how long can the ATP-PC system sustain the muscles’ energy needs during all-out exercise, according to the lecture?',
+    'For how long can the ATP-PC system sustain the muscles’ energy needs during all-out exercise?',
   'type-oxidative': 'Which energy system is the long-term, oxygen-dependent system?',
-  'type-identify': 'What should an athlete identify for a particular activity, according to the specificity slide?',
+  'type-identify': 'What should an athlete identify for a particular activity?',
   'type-anaerobic-example':
-    'Which effort does the lecture give as a typical example when anaerobic activity lasts longer than 30 seconds?',
+    'Which effort is a typical example when anaerobic activity lasts longer than 30 seconds?',
 }
 for (const step of DEMANDS_QUIZ) {
   assert(step.official === OFFICIAL[step.id], `${step.id} official is the mid-length lecture wording, got ${step.official}`)
@@ -234,17 +231,30 @@ assert(!demandsTypeMatch(specificity, 'specific training', 'confirm'), 'specific
 assert(!demandsTypeMatch(specificity, 'training', 'confirm'), 'training alone is not accepted')
 assert(demandsTypeReject(specificity, 'specific training')?.includes('specificity'), 'specific training reveals the principle name')
 assert(demandsTypeReject(specificity, 'training')?.includes('specificity'), 'training alone reveals the principle name')
-assert(demandsTypeReject(specificity, 'overload')?.includes('Lecture 3'), 'overload stays on the Lecture 3 list')
-assert(demandsTypeReject(specificity, 'progression')?.includes('Lecture 3'), 'progression stays on the Lecture 3 list')
-assert(demandsTypeReject(specificity, 'reversibility')?.includes('Lecture 3'), 'reversibility stays on the Lecture 3 list')
-assert(demandsTypeReject(specificity, 'needs analysis')?.toLowerCase().includes('does not use'), 'needs analysis is not a lecture name')
+assert(
+  demandsTypeReject(specificity, 'overload') ===
+    'That is another training principle on the same list. This blank is specificity.',
+  'overload stays another principle, without a course name',
+)
+assert(
+  demandsTypeReject(specificity, 'progression') ===
+    'That is another training principle on the same list. This blank is specificity.',
+  'progression stays another principle',
+)
+assert(
+  demandsTypeReject(specificity, 'reversibility') ===
+    'That is another training principle on the same list. This blank is specificity.',
+  'reversibility stays another principle',
+)
+assert(demandsTypeReject(specificity, 'needs analysis') === 'That is not the official name.', 'needs analysis is not an official name')
+assert(specificity.hint === 'It is the first training principle, and it is not only about energy systems.', 'Q1 hint drops the course list')
 assert(demandsTypeReject(specificity, 'specificity') === null, 'the official name is not a reject')
 
 const skill = typeStep('type-skill')
 assert(demandsTypeMatch(skill, 'skill-related fitness'), 'skill-related fitness live-matches')
 assert(demandsTypeMatch(skill, 'skill related fitness'), 'the spaced skill name live-matches')
 assert(demandsTypeMatch(skill, 'sport-related fitness'), 'sport-related fitness live-matches')
-assert(demandsTypeMatch(skill, 'sports-related physical fitness'), 'the lecture heading live-matches')
+assert(demandsTypeMatch(skill, 'sports-related physical fitness'), 'sports-related physical fitness live-matches')
 assert(demandsTypeMatch(skill, 'sports-related fitness'), 'sports-related fitness live-matches')
 assert(demandsTypeMatch(skill, 'sport related fitness'), 'the spaced sport-related form live-matches')
 assert(!demandsTypeMatch(skill, 'fitness', 'confirm'), 'fitness alone is not enough')
@@ -325,6 +335,47 @@ revision = noteRevision(revision, quizId, DEMANDS_QUIZ.length, DEMANDS_QUIZ.leng
 assert(activityFace(revision, quizId).done, 'finishing the quiz marks it done')
 assert(activityFace(revision, 'actions-learn').label === 'Learn', 'a Muscle actions mark is unchanged')
 assert(activityFace(revision, 'ankle-learn').label === 'Learn', 'a Rehab mark is unchanged')
+
+const learner = [
+  joined,
+  DEMANDS_SOURCES,
+  ...DEMANDS_QUIZ.flatMap((step) => [
+    step.prompt,
+    step.hint,
+    step.reveal,
+    step.official,
+    ...(step.choices ?? []),
+    ...(step.rejects ?? []).flatMap((reject) => [reject.message, ...reject.aliases]),
+  ]),
+].join('\n')
+for (const banned of ['HPHS', 'ILO-4', 'LT1', 'course outline', 'Lecture 2', 'Lecture 3', 'the lecture', 'lecture']) {
+  assert(!learner.toLowerCase().includes(banned.toLowerCase()), `learner copy does not say “${banned}”`)
+}
+assert(typeStep('type-agility').hint === 'The definition names starts, stops, and direction changes, with accuracy.', 'Q3 hint drops the lecture')
+assert(typeStep('type-power').hint === 'It is force divided by time.', 'Q4 hint says force divided by time')
+assert(typeStep('type-health').hint === 'There are five official components on this list.', 'Q5 hint drops the revision list')
+assert(typeStep('type-oxidative').hint === 'This system is also called aerobic.', 'Q8 hint drops the lecture')
+assert(
+  typeStep('type-identify').hint === 'Name the fitness components, then two anatomical things to identify.',
+  'Q9 hint names the two anatomical things',
+)
+assert(typeStep('type-anaerobic-example').hint === 'Two middle-distance track events are named together.', 'Q10 hint drops the lecture')
+assert(!/lecture|on the same slide/i.test(typeStep('type-atp-duration').reveal), 'Q7 reveal drops the lecture example')
+assert(!/lecture|on the same slide/i.test(typeStep('type-anaerobic-example').reveal), 'Q10 reveal drops the lecture')
+assert(
+  mainSrc.includes("const BOOK_READ_CASES = new Set<CaseKind>(['demands'])"),
+  'the book flag is reusable and this module is the only one on it',
+)
+assert(
+  /if \(book\) \{\s*if \(scene\.isStudyCase\(\)\) scene\.exitStudyCase\(\)/.test(mainSrc) &&
+    /await scene\.enterStudyCase\(\)/.test(mainSrc),
+  'a book case exits any study pose and does not start the model itself',
+)
+const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
+assert(css.includes('html.book-read .stage'), 'book view hides the stage')
+assert(css.includes('max-width: 40rem'), 'the reading column stays within 40rem')
+assert(css.includes('html.book-read .target-word .tw-blank.tw-caret::after'), 'book type-it keeps a leading caret')
+assert(!css.includes('page-curl') && !css.includes('drop-cap'), 'the book view is typography, not a prop')
 
 console.log(`${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)
