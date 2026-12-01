@@ -29,6 +29,8 @@ export type RevisionId =
   | 'stronger-quiz'
   | 'lasting-learn'
   | 'lasting-quiz'
+  | 'changing-learn'
+  | 'changing-quiz'
 
 export type RevisionState = {
   done: RevisionId[]
@@ -63,6 +65,8 @@ const IDS: readonly RevisionId[] = [
   'stronger-quiz',
   'lasting-learn',
   'lasting-quiz',
+  'changing-learn',
+  'changing-quiz',
 ]
 
 export function isRevisionId(value: unknown): value is RevisionId {
@@ -70,7 +74,7 @@ export function isRevisionId(value: unknown): value is RevisionId {
 }
 
 export function revisionId(
-  kind: 'actions' | 'ankle' | 'hamstring' | 'high-ankle' | 'achilles' | 'lisfranc' | 'prevention' | 'acl' | 'demands' | 'faster' | 'stronger' | 'lasting',
+  kind: 'actions' | 'ankle' | 'hamstring' | 'high-ankle' | 'achilles' | 'lisfranc' | 'prevention' | 'acl' | 'demands' | 'faster' | 'stronger' | 'lasting' | 'changing',
   phase: 'learn' | 'quiz',
 ): RevisionId {
   return `${kind}-${phase}` as RevisionId

@@ -385,7 +385,7 @@ assert(activityFace(revision, 'demands-learn').label === 'Learn', 'a demands mar
 assert(activityFace(revision, 'actions-learn').label === 'Learn', 'a Muscle actions mark is unchanged')
 
 assert(
-  mainSrc.includes("const BOOK_READ_CASES = new Set<CaseKind>(['demands', 'faster', 'stronger', 'lasting'])"),
+  mainSrc.includes("const BOOK_READ_CASES = new Set<CaseKind>(['demands', 'faster', 'stronger', 'lasting', 'changing'])"),
   'Learn and Quiz for this module use the shared book flag',
 )
 assert(mainSrc.includes("if (kind === 'stronger') return 'Getting stronger and more powerful'"), 'the book mast names this lesson')
