@@ -2279,7 +2279,7 @@ async function assertDemandsScene(cdp) {
     )
     note(label, 'group order', menu.groups === 'anatomy-of-movement|sport-performance', menu.groups)
     note(label, 'group labels', menu.labels === 'Anatomy of movement|Sport performance', menu.labels)
-    note(label, 'sport row order', menu.order === 'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful', menu.order)
+    note(label, 'sport row order', menu.order === 'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful|Lasting longer', menu.order)
     note(label, 'rehab rows unchanged', menu.rehabOrder === rehabOrder, menu.rehabOrder)
     note(
       label,
@@ -2624,11 +2624,11 @@ async function assertFasterScene(cdp) {
       `${menu.demandsTitle} ${menu.demandsSub}`,
     )
     note(label, 'group order', menu.groups === 'anatomy-of-movement|sport-performance', menu.groups)
-    note(label, 'sport row order', menu.order === 'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful', menu.order)
+    note(label, 'sport row order', menu.order === 'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful|Lasting longer', menu.order)
     note(
       label,
       'subtitles',
-      menu.subs === 'lit muscle · joint motion with the muscle on the limb|what the game asks of the body|speed and acceleration|strength and power',
+      menu.subs === 'lit muscle · joint motion with the muscle on the limb|what the game asks of the body|speed and acceleration|strength and power|endurance and energy systems',
       menu.subs,
     )
     note(label, 'rehab rows unchanged', menu.rehabOrder === rehabOrder, menu.rehabOrder)
@@ -2980,14 +2980,14 @@ async function assertStrongerScene(cdp) {
     note(
       label,
       'sport row order',
-      menu.order === 'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful',
+      menu.order === 'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful|Lasting longer',
       menu.order,
     )
     note(
       label,
       'subtitles',
       menu.subs ===
-        'lit muscle · joint motion with the muscle on the limb|what the game asks of the body|speed and acceleration|strength and power',
+        'lit muscle · joint motion with the muscle on the limb|what the game asks of the body|speed and acceleration|strength and power|endurance and energy systems',
       menu.subs,
     )
     note(label, 'rehab rows unchanged', menu.rehabOrder === rehabOrder, menu.rehabOrder)
@@ -3295,6 +3295,415 @@ async function assertStrongerScene(cdp) {
   for (const row of table) console.log(`${row.surface} | ${row.check} | ${row.ok ? 'pass' : 'fail'} | ${row.detail}`)
 }
 
+async function assertLastingScene(cdp) {
+  const table = []
+  const note = (surface, check, ok, detail) => {
+    table.push({ surface, check, ok, detail: String(detail) })
+    console.log(`${ok ? 'ok' : 'FAIL'}  ${surface}  ${check}  ${detail}`)
+    if (!ok) throw new Error(`${surface}: ${check}: ${detail}`)
+  }
+  let touchPage = null
+  const show = async (mode, width, height, mobile) => {
+    await setViewport(cdp, width, height, mobile)
+    await delay(250)
+    if (touchPage !== mobile) {
+      await openApp(cdp, mobile)
+      touchPage = mobile
+    }
+    return cdp.evaluate(`window.__anatomyQA.showLasting(${JSON.stringify(mode)}, 0)`, true)
+  }
+  const shot = async (name) => {
+    const png = await cdp.send('Page.captureScreenshot', { format: 'png' })
+    await writeFile(`${OUT}/lasting-${name}.png`, Buffer.from(png.data, 'base64'))
+  }
+  const layouts = [
+    ['phone', 390, 844, true],
+    ['desktop', 1440, 900, false],
+  ]
+  const rehabOrder =
+    'Injury prevention|Lateral ankle sprain|High ankle sprain|Lisfranc injury|Achilles tendinopathy|Grade II hamstring strain|ACL rupture'
+  const sourcesLine =
+    'Sources: ACSM\u2019s Health-Related Physical Fitness Assessment Manual; NSCA\u2019s Essentials of Strength Training and Conditioning. Title only.'
+  const order =
+    'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful|Lasting longer'
+  const subs =
+    'lit muscle · joint motion with the muscle on the limb|what the game asks of the body|speed and acceleration|strength and power|endurance and energy systems'
+  for (const [label, width, height, mobile] of layouts) {
+    const menu = await show('menu', width, height, mobile)
+    note(label, 'menu title', menu.title === 'Lasting longer', menu.title)
+    note(label, 'menu subtitle', menu.sub === 'endurance and energy systems', menu.sub)
+    note(
+      label,
+      'fourth sport performance row',
+      menu.region === 'sport-performance' && menu.regionLabel === 'Sport performance',
+      `${menu.region} ${menu.regionLabel}`,
+    )
+    note(
+      label,
+      'muscle actions stays in anatomy of movement',
+      menu.muscleTitle === 'Muscle actions' &&
+        menu.muscleSub === 'lit muscle · joint motion with the muscle on the limb' &&
+        menu.muscleRegion === 'anatomy-of-movement',
+      `${menu.muscleRegion} ${menu.muscleTitle}`,
+    )
+    note(
+      label,
+      'demands row unchanged and first',
+      menu.demandsTitle === 'The demands of the sport' && menu.demandsSub === 'what the game asks of the body',
+      `${menu.demandsTitle} ${menu.demandsSub}`,
+    )
+    note(
+      label,
+      'faster row unchanged and second',
+      menu.fasterTitle === 'Getting faster' && menu.fasterSub === 'speed and acceleration',
+      `${menu.fasterTitle} ${menu.fasterSub}`,
+    )
+    note(
+      label,
+      'stronger row unchanged and third',
+      menu.strongerTitle === 'Getting stronger and more powerful' && menu.strongerSub === 'strength and power',
+      `${menu.strongerTitle} ${menu.strongerSub}`,
+    )
+    note(label, 'group order', menu.groups === 'anatomy-of-movement|sport-performance', menu.groups)
+    note(label, 'sport row order', menu.order === order, menu.order)
+    note(label, 'subtitles', menu.subs === subs, menu.subs)
+    note(label, 'rehab rows unchanged', menu.rehabOrder === rehabOrder, menu.rehabOrder)
+    note(label, 'menu row visible', menu.visible === true && menu.hudHidden === true && menu.panelHidden === true, String(menu.visible))
+    note(label, 'menu is not the book view', menu.bookRead === false && menu.stageDisplay !== 'none', `book ${menu.bookRead}`)
+    await shot(`${label}-menu`)
+
+    const learn = await show('learn', width, height, mobile)
+    note(label, 'learn title', learn.title === 'After getting stronger', learn.title)
+    note(label, 'learn kicker', learn.kicker === 'Sport · performance', learn.kicker)
+    note(
+      label,
+      'book reading, no model class',
+      learn.bookRead === true && learn.studyQuiet === false && learn.ankleClass === false,
+      `book ${learn.bookRead} quiet ${learn.studyQuiet}`,
+    )
+    note(
+      label,
+      'stage and canvas hidden',
+      learn.stageDisplay === 'none' &&
+        learn.canvasShown === false &&
+        learn.sideDisplay === 'none' &&
+        learn.studyActive === false &&
+        learn.lookVisible === false,
+      `stage ${learn.stageDisplay} canvas ${learn.canvasShown} study ${learn.studyActive}`,
+    )
+    note(label, 'lesson title', learn.lesson === 'Lasting longer', learn.lesson)
+    note(label, 'progress', learn.bookProgress === '1 of 7', learn.bookProgress)
+    note(
+      label,
+      'reading column',
+      label === 'phone' ? learn.columnWidth >= 320 && learn.columnWidth <= 400 : learn.columnWidth >= 560 && learn.columnWidth <= 648,
+      String(learn.columnWidth),
+    )
+    note(
+      label,
+      'chapter type',
+      learn.paraFont >= 16 && learn.paraLeading >= 1.45 && learn.paraLeading <= 1.6,
+      `${learn.paraFont} leading ${learn.paraLeading}`,
+    )
+    note(
+      label,
+      'opening card stays off the model',
+      !/rest pose|3d model|lighting a muscle|named muscles produce joint motion/i.test(learn.body || ''),
+      learn.body,
+    )
+    await shot(`${label}-learn`)
+
+    const aerobic = await show('aerobic', width, height, mobile)
+    note(label, 'aerobic card title', aerobic.title === 'Target heart rate and duration', aerobic.title)
+    note(label, 'aerobic progress', aerobic.bookProgress === '4 of 7', aerobic.bookProgress)
+    note(
+      label,
+      'aerobic dose is on the page',
+      (aerobic.body || '').includes('60 to 85 percent of the maximum heart rate') &&
+        (aerobic.body || '').includes('at least 30 minutes') &&
+        !/220|25 to 75|fat burn|hardcore|unlimited/i.test(aerobic.body || ''),
+      aerobic.body,
+    )
+    note(
+      label,
+      'aerobic card has no model',
+      aerobic.bookRead === true && aerobic.stageDisplay === 'none' && aerobic.canvasShown === false && aerobic.studyActive === false,
+      `stage ${aerobic.stageDisplay}`,
+    )
+    await shot(`${label}-aerobic`)
+
+    const anaerobic = await show('anaerobic', width, height, mobile)
+    note(label, 'work-to-rest title', anaerobic.title === 'Work to rest', anaerobic.title)
+    note(label, 'work-to-rest progress', anaerobic.bookProgress === '6 of 7', anaerobic.bookProgress)
+    note(
+      label,
+      'numeric work-to-rest figures',
+      (anaerobic.body || '').includes('1:3 or above') &&
+        (anaerobic.body || '').includes('1 to 2 minutes') &&
+        (anaerobic.body || '').includes('1:2') &&
+        !/unlimited|substrates are used up/i.test(anaerobic.body || ''),
+      anaerobic.body,
+    )
+    note(
+      label,
+      'anaerobic card has no model',
+      anaerobic.bookRead === true && anaerobic.stageDisplay === 'none' && anaerobic.canvasShown === false,
+      `stage ${anaerobic.stageDisplay}`,
+    )
+    await shot(`${label}-anaerobic`)
+
+    const sources = await show('sources', width, height, mobile)
+    note(label, 'sources title', sources.title === 'What this lesson does not teach', sources.title)
+    note(label, 'sources progress', sources.bookProgress === '7 of 7', sources.bookProgress)
+    note(label, 'sources line', sources.sourcesText === sourcesLine, sources.sourcesText)
+    note(
+      label,
+      'sources stay off course codes and other bodies',
+      !/HPHS|ILO-4|LT1|sports medicine australia|the bmj|clinical sports medicine|http/i.test(sources.sourcesText || ''),
+      sources.sourcesText,
+    )
+    await shot(`${label}-sources`)
+  }
+
+  const typeIds = [
+    [
+      'type-muscular-endurance',
+      'Type the health-related component that is the ability of a muscle or a group of muscles to perform repeated muscular contractions against resistance.',
+      'muscular endurance',
+      'NAME IT',
+    ],
+    [
+      'type-oxygen-uptake',
+      'Type the mid-length name of the widely accepted standard measure for reflecting cardiorespiratory fitness, also used as the indicator for measuring oxygen intake.',
+      'maximal oxygen uptake',
+      'NAME IT',
+    ],
+  ]
+  const choiceIds = [
+    [
+      'type-cardio',
+      'Which health-related component is the cardiovascular and respiratory systems functioning together, especially during exercise or work, so that adequate oxygen is supplied to the working muscles to produce energy?',
+      'cardiorespiratory endurance',
+      'ENDURANCE',
+    ],
+    [
+      'type-aerobic-dose',
+      'To improve oxygen uptake, what should the target heart rate and duration be?',
+      '60 to 85 percent of the maximum heart rate, with a duration of at least 30 minutes',
+      'AEROBIC',
+    ],
+  ]
+  for (const [label, width, height, mobile] of layouts) {
+    await setViewport(cdp, width, height, mobile)
+    await delay(200)
+    if (touchPage !== mobile) {
+      await openApp(cdp, mobile)
+      touchPage = mobile
+    }
+    for (const [id, prompt, official, region] of typeIds) {
+      const report = await cdp.evaluate(`window.__anatomyQA.showRehabType('lasting', ${JSON.stringify(id)}, 0)`, true)
+      note(`${label} ${id}`, 'prompt', report.prompt === prompt, report.prompt)
+      note(
+        `${label} ${id}`,
+        'type-it blanks',
+        report.choiceQuestion === false && report.choiceCount === 0 && report.wordText === rehabBlanks(official),
+        report.wordText,
+      )
+      note(`${label} ${id}`, 'label', report.label === `TYPE IT · ${region}`, report.label)
+      note(`${label} ${id}`, 'context', report.context === 'Sport · type it', report.context)
+      note(
+        `${label} ${id}`,
+        'book quiz hides the model',
+        report.bookRead === true &&
+          report.stageDisplay === 'none' &&
+          report.canvasShown === false &&
+          report.studyActive === false &&
+          report.lookVisible === false &&
+          report.veilDisplay === 'none' &&
+          report.lesson === 'Lasting longer',
+        `book ${report.bookRead} stage ${report.stageDisplay} veil ${report.veilDisplay}`,
+      )
+      note(
+        `${label} ${id}`,
+        'underscores and an L caret',
+        report.caretWidth === 2 && report.blankRule > 0 && report.blankRule <= 3 && String(report.blankRadius).startsWith('0'),
+        `rule ${report.blankRule} radius ${report.blankRadius} caret ${report.caretWidth}`,
+      )
+      note(
+        `${label} ${id}`,
+        'official is the mid-length name',
+        report.official === official && !/VO2|HRmax|ml\/kg\/min/i.test(report.official || ''),
+        report.official,
+      )
+      if (label === 'phone') {
+        note(`${label} ${id}`, 'keyboard requested', report.focused === true && report.tapVisible === false, `focused ${report.focused}`)
+      } else {
+        note(`${label} ${id}`, 'type field is the blank, not choices', report.choiceCount === 0 && report.typeFieldHidden === false, report.wordText)
+      }
+      note(`${label} ${id}`, 'Skip stays Skip · show answer', report.skipText === 'Skip · show answer', report.skipText)
+    }
+    for (const [id, prompt, official, region] of choiceIds) {
+      const report = await cdp.evaluate(`window.__anatomyQA.showRehabType('lasting', ${JSON.stringify(id)}, 0)`, true)
+      const texts = (report.choices || []).map((choice) => choice.text)
+      note(`${label} ${id}`, 'prompt', report.prompt === prompt, report.prompt)
+      note(
+        `${label} ${id}`,
+        'choice, no dashes, no keyboard',
+        report.choiceQuestion === true &&
+          report.typeFieldHidden === true &&
+          report.focused === false &&
+          !String(report.wordText || '').includes('_') &&
+          texts.includes(official) &&
+          texts.length === 3 &&
+          texts[0] !== official &&
+          !texts.some((text) => /VO2max|VO₂max|HRmax|ml\/kg\/min/i.test(text)),
+        texts.join(' | ') || report.wordText,
+      )
+      note(`${label} ${id}`, 'label', report.label === `CHOOSE · ${region}`, report.label)
+      note(`${label} ${id}`, 'context', report.context === 'Sport · choose', report.context)
+      note(`${label} ${id}`, 'Skip stays Skip · show answer', report.skipText === 'Skip · show answer', report.skipText)
+      note(
+        `${label} ${id}`,
+        'choice quiz stays on the book page',
+        report.bookRead === true &&
+          report.stageDisplay === 'none' &&
+          report.canvasShown === false &&
+          report.lesson === 'Lasting longer',
+        `stage ${report.stageDisplay}`,
+      )
+    }
+  }
+
+  await setViewport(cdp, 390, 844, true)
+  await openApp(cdp, true)
+  touchPage = true
+  const typed = await cdp.evaluate(`window.__anatomyQA.showRehabType('lasting', 'type-muscular-endurance', 0)`, true)
+  note(
+    'phone muscular endurance',
+    'keyboard auto-open',
+    typed.focused === true && typed.choiceCount === 0 && typed.wordText === rehabBlanks('muscular endurance'),
+    typed.wordText,
+  )
+  await shot('phone-type')
+  const typedKb = await cdp.evaluate(`window.__anatomyQA.showRehabType('lasting', 'type-muscular-endurance', 300)`, true)
+  const typedLimit = typedKb.innerHeight - 300 + 8
+  note(
+    'phone muscular endurance keyboard',
+    'short name sits above the keyboard',
+    typedKb.focused === true && typedKb.choiceCount === 0 && typedKb.wordBottom <= typedLimit && typedKb.skipBottom <= typedLimit,
+    `word ${typedKb.wordBottom} limit ${typedLimit}`,
+  )
+  await shot('phone-type-keyboard')
+
+  const bare = await cdp.evaluate(
+    `window.__anatomyQA.showRehabType('lasting', 'type-muscular-endurance', 0).then(() => window.__anatomyQA.answer('endurance')).then(() => window.__anatomyQA.typeBar())`,
+    true,
+  )
+  note(
+    'phone bare endurance',
+    'endurance alone is not official',
+    bare.revealing === false && /cardiorespiratory endurance or muscular endurance/i.test(bare.prompt || '') && /muscular endurance/i.test(bare.prompt || ''),
+    bare.prompt,
+  )
+  await shot('phone-bare-endurance')
+
+  // A correct answer advances after 1.1s. This lesson has no model load
+  // to outlast that timer, so park the reveal until the check is done.
+  await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
+  const muscle = await cdp.evaluate(
+    `window.__anatomyQA.showRehabType('lasting', 'type-muscular-endurance', 0).then(() => window.__anatomyQA.answer('muscle endurance')).then(() => window.__anatomyQA.typeBar())`,
+    true,
+  )
+  note(
+    'phone muscle endurance',
+    'alias fills the displayed official',
+    muscle.revealing === true && String(muscle.wordText || '').replace(/^✓\s*/, '') === 'muscular endurance',
+    muscle.wordText,
+  )
+  await shot('phone-muscular-official')
+  await cdp.evaluate(`window.__anatomyQA.releaseRevealHold()`)
+
+  await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
+  const vo2 = await cdp.evaluate(
+    `window.__anatomyQA.showRehabType('lasting', 'type-oxygen-uptake', 0).then(() => window.__anatomyQA.answer('VO2max')).then(() => window.__anatomyQA.typeBar())`,
+    true,
+  )
+  note(
+    'phone VO2max alias',
+    'abbreviation fills the mid-length official',
+    vo2.revealing === true && String(vo2.wordText || '').replace(/^✓\s*/, '') === 'maximal oxygen uptake' && !/VO2/i.test(String(vo2.wordText || '')),
+    vo2.wordText,
+  )
+  await shot('phone-vo2-official')
+  await cdp.evaluate(`window.__anatomyQA.releaseRevealHold()`)
+
+  await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
+  const subscript = await cdp.evaluate(
+    `window.__anatomyQA.showRehabType('lasting', 'type-oxygen-uptake', 0).then(() => window.__anatomyQA.answer('VO₂max')).then(() => window.__anatomyQA.typeBar())`,
+    true,
+  )
+  note(
+    'phone VO₂max alias',
+    'subscript form fills the mid-length official',
+    subscript.revealing === true && String(subscript.wordText || '').replace(/^✓\s*/, '') === 'maximal oxygen uptake',
+    subscript.wordText,
+  )
+  await cdp.evaluate(`window.__anatomyQA.releaseRevealHold()`)
+
+  const choice = await cdp.evaluate(`window.__anatomyQA.showRehabType('lasting', 'type-cardio', 0)`, true)
+  note(
+    'phone cardiorespiratory endurance',
+    'tap-only, no keyboard',
+    choice.choiceQuestion === true &&
+      choice.focused === false &&
+      choice.typeFieldHidden === true &&
+      (choice.choices || []).length === 3 &&
+      (choice.choices || []).some((item) => item.text === 'cardiorespiratory endurance') &&
+      (choice.choices || []).every((item) => item.bottom <= choice.innerHeight - 4 && item.height >= 32),
+    JSON.stringify(choice.choices),
+  )
+  await shot('phone-choice')
+
+  await cdp.evaluate(`window.__anatomyQA.showRehabType('lasting', 'type-oxygen-uptake', 0)`, true)
+  await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
+  await cdp.evaluate(`window.__anatomyQA.answer('maximal oxygen uptake')`, true)
+  const typeReveal = await cdp.evaluate(`window.__anatomyQA.typeBar()`, true)
+  note(
+    'type-it to choice',
+    'keyboard drops for the choice that follows',
+    typeReveal.revealing === true && typeReveal.focused === false,
+    `focused ${typeReveal.focused}`,
+  )
+  const nextChoice = await cdp.evaluate(`window.__anatomyQA.advance()`, true)
+  note(
+    'type-it to choice',
+    'cardiorespiratory endurance is choices and the keyboard stays down',
+    nextChoice.id === 'type-cardio' &&
+      nextChoice.focused === false &&
+      nextChoice.choiceCount === 3 &&
+      nextChoice.typeFieldHidden === true &&
+      !String(nextChoice.wordText || '').includes('_'),
+    `${nextChoice.id} focused ${nextChoice.focused} word ${nextChoice.wordText}`,
+  )
+  await shot('phone-type-to-choice')
+  await cdp.evaluate(`window.__anatomyQA.releaseRevealHold()`)
+
+  const wrong = await cdp.evaluate(
+    `window.__anatomyQA.showRehabType('lasting', 'type-cardio', 0).then(() => window.__anatomyQA.choose('muscular endurance'))`,
+    true,
+  )
+  note(
+    'phone cardiorespiratory endurance',
+    'distractor stays wrong',
+    wrong.revealing === false && /cardiorespiratory endurance/i.test(wrong.prompt),
+    wrong.prompt,
+  )
+
+  console.log('LASTING QA')
+  console.log('surface | check | ok | detail')
+  for (const row of table) console.log(`${row.surface} | ${row.check} | ${row.ok ? 'pass' : 'fail'} | ${row.detail}`)
+}
+
 async function main() {
   await mkdir(OUT, { recursive: true })
   const chrome = launchChrome()
@@ -3377,6 +3786,11 @@ async function main() {
 
     if (process.env.QA_ASSERT_STRONGER === '1') {
       await assertStrongerScene(cdp)
+      return
+    }
+
+    if (process.env.QA_ASSERT_LASTING === '1') {
+      await assertLastingScene(cdp)
       return
     }
 

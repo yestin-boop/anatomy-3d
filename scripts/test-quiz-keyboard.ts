@@ -185,6 +185,7 @@ assert(sanitizeTypedInput('rib 1') === 'rib 1', 'spaces stay')
 assert(sanitizeTypedInput('deltoid!') === 'deltoid', 'punctuation is stripped')
 assert(sanitizeTypedInput('Pectoralis Major') === 'pectoralis major', 'case folds')
 assert(sanitizeTypedInput("atlas's") === 'atlass', 'apostrophes are stripped')
+assert(sanitizeTypedInput('VO₂max') === 'vo2max', 'subscript digits fold so VO₂max still matches')
 
 const IPHONE = 844
 const KEYBOARD = 336
