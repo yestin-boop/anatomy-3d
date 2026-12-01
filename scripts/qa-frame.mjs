@@ -2279,7 +2279,7 @@ async function assertDemandsScene(cdp) {
     )
     note(label, 'group order', menu.groups === 'anatomy-of-movement|sport-performance', menu.groups)
     note(label, 'group labels', menu.labels === 'Anatomy of movement|Sport performance', menu.labels)
-    note(label, 'sport row order', menu.order === 'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful|Lasting longer|Changing direction', menu.order)
+    note(label, 'sport row order', menu.order === 'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful|Lasting longer|Changing direction|Recovering well', menu.order)
     note(label, 'rehab rows unchanged', menu.rehabOrder === rehabOrder, menu.rehabOrder)
     note(
       label,
@@ -2624,11 +2624,11 @@ async function assertFasterScene(cdp) {
       `${menu.demandsTitle} ${menu.demandsSub}`,
     )
     note(label, 'group order', menu.groups === 'anatomy-of-movement|sport-performance', menu.groups)
-    note(label, 'sport row order', menu.order === 'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful|Lasting longer|Changing direction', menu.order)
+    note(label, 'sport row order', menu.order === 'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful|Lasting longer|Changing direction|Recovering well', menu.order)
     note(
       label,
       'subtitles',
-      menu.subs === 'lit muscle · joint motion with the muscle on the limb|what the game asks of the body|speed and acceleration|strength and power|endurance and energy systems|agility and movement quality',
+      menu.subs === 'lit muscle · joint motion with the muscle on the limb|what the game asks of the body|speed and acceleration|strength and power|endurance and energy systems|agility and movement quality|rest, load, staying ready',
       menu.subs,
     )
     note(label, 'rehab rows unchanged', menu.rehabOrder === rehabOrder, menu.rehabOrder)
@@ -2980,14 +2980,14 @@ async function assertStrongerScene(cdp) {
     note(
       label,
       'sport row order',
-      menu.order === 'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful|Lasting longer|Changing direction',
+      menu.order === 'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful|Lasting longer|Changing direction|Recovering well',
       menu.order,
     )
     note(
       label,
       'subtitles',
       menu.subs ===
-        'lit muscle · joint motion with the muscle on the limb|what the game asks of the body|speed and acceleration|strength and power|endurance and energy systems|agility and movement quality',
+        'lit muscle · joint motion with the muscle on the limb|what the game asks of the body|speed and acceleration|strength and power|endurance and energy systems|agility and movement quality|rest, load, staying ready',
       menu.subs,
     )
     note(label, 'rehab rows unchanged', menu.rehabOrder === rehabOrder, menu.rehabOrder)
@@ -3325,9 +3325,9 @@ async function assertLastingScene(cdp) {
   const sourcesLine =
     'Sources: ACSM\u2019s Health-Related Physical Fitness Assessment Manual; NSCA\u2019s Essentials of Strength Training and Conditioning. Title only.'
   const order =
-    'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful|Lasting longer|Changing direction'
+    'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful|Lasting longer|Changing direction|Recovering well'
   const subs =
-    'lit muscle · joint motion with the muscle on the limb|what the game asks of the body|speed and acceleration|strength and power|endurance and energy systems|agility and movement quality'
+    'lit muscle · joint motion with the muscle on the limb|what the game asks of the body|speed and acceleration|strength and power|endurance and energy systems|agility and movement quality|rest, load, staying ready'
   for (const [label, width, height, mobile] of layouts) {
     const menu = await show('menu', width, height, mobile)
     note(label, 'menu title', menu.title === 'Lasting longer', menu.title)
@@ -3734,9 +3734,9 @@ async function assertChangingScene(cdp) {
   const sourcesLine =
     'Sources: ACSM\u2019s Health-Related Physical Fitness Assessment Manual; NSCA\u2019s Essentials of Strength Training and Conditioning; Sheppard and Young, Journal of Sports Sciences (2006). Title only.'
   const order =
-    'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful|Lasting longer|Changing direction'
+    'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful|Lasting longer|Changing direction|Recovering well'
   const subs =
-    'lit muscle · joint motion with the muscle on the limb|what the game asks of the body|speed and acceleration|strength and power|endurance and energy systems|agility and movement quality'
+    'lit muscle · joint motion with the muscle on the limb|what the game asks of the body|speed and acceleration|strength and power|endurance and energy systems|agility and movement quality|rest, load, staying ready'
   for (const [label, width, height, mobile] of layouts) {
     const menu = await show('menu', width, height, mobile)
     note(label, 'menu title', menu.title === 'Changing direction', menu.title)
@@ -4090,6 +4090,402 @@ async function assertChangingScene(cdp) {
   for (const row of table) console.log(`${row.surface} | ${row.check} | ${row.ok ? 'pass' : 'fail'} | ${row.detail}`)
 }
 
+async function assertRecoveringScene(cdp) {
+  const table = []
+  const note = (surface, check, ok, detail) => {
+    table.push({ surface, check, ok, detail: String(detail) })
+    console.log(`${ok ? 'ok' : 'FAIL'}  ${surface}  ${check}  ${detail}`)
+    if (!ok) throw new Error(`${surface}: ${check}: ${detail}`)
+  }
+  let touchPage = null
+  const show = async (mode, width, height, mobile) => {
+    await setViewport(cdp, width, height, mobile)
+    await delay(250)
+    if (touchPage !== mobile) {
+      await openApp(cdp, mobile)
+      touchPage = mobile
+    }
+    return cdp.evaluate(`window.__anatomyQA.showRecovering(${JSON.stringify(mode)}, 0)`, true)
+  }
+  const shot = async (name) => {
+    const png = await cdp.send('Page.captureScreenshot', { format: 'png' })
+    await writeFile(`${OUT}/recovering-${name}.png`, Buffer.from(png.data, 'base64'))
+  }
+  const layouts = [
+    ['phone', 390, 844, true],
+    ['desktop', 1440, 900, false],
+  ]
+  const rehabOrder =
+    'Injury prevention|Lateral ankle sprain|High ankle sprain|Lisfranc injury|Achilles tendinopathy|Grade II hamstring strain|ACL rupture'
+  const sourcesLine =
+    'Sources: ACSM\u2019s Health-Related Physical Fitness Assessment Manual; NSCA\u2019s Essentials of Strength Training and Conditioning. Title only.'
+  const order =
+    'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful|Lasting longer|Changing direction|Recovering well'
+  const subs =
+    'lit muscle · joint motion with the muscle on the limb|what the game asks of the body|speed and acceleration|strength and power|endurance and energy systems|agility and movement quality|rest, load, staying ready'
+  for (const [label, width, height, mobile] of layouts) {
+    const menu = await show('menu', width, height, mobile)
+    note(label, 'menu title', menu.title === 'Recovering well', menu.title)
+    note(label, 'menu subtitle', menu.sub === 'rest, load, staying ready', menu.sub)
+    note(
+      label,
+      'sixth sport performance row',
+      menu.region === 'sport-performance' && menu.regionLabel === 'Sport performance',
+      `${menu.region} ${menu.regionLabel}`,
+    )
+    note(
+      label,
+      'muscle actions stays in anatomy of movement',
+      menu.muscleTitle === 'Muscle actions' &&
+        menu.muscleSub === 'lit muscle · joint motion with the muscle on the limb' &&
+        menu.muscleRegion === 'anatomy-of-movement',
+      `${menu.muscleRegion} ${menu.muscleTitle}`,
+    )
+    note(
+      label,
+      'demands row unchanged and first',
+      menu.demandsTitle === 'The demands of the sport' && menu.demandsSub === 'what the game asks of the body',
+      `${menu.demandsTitle} ${menu.demandsSub}`,
+    )
+    note(
+      label,
+      'faster row unchanged and second',
+      menu.fasterTitle === 'Getting faster' && menu.fasterSub === 'speed and acceleration',
+      `${menu.fasterTitle} ${menu.fasterSub}`,
+    )
+    note(
+      label,
+      'stronger row unchanged and third',
+      menu.strongerTitle === 'Getting stronger and more powerful' && menu.strongerSub === 'strength and power',
+      `${menu.strongerTitle} ${menu.strongerSub}`,
+    )
+    note(
+      label,
+      'lasting row unchanged and fourth',
+      menu.lastingTitle === 'Lasting longer' && menu.lastingSub === 'endurance and energy systems',
+      `${menu.lastingTitle} ${menu.lastingSub}`,
+    )
+    note(
+      label,
+      'changing row unchanged and fifth',
+      menu.changingTitle === 'Changing direction' && menu.changingSub === 'agility and movement quality',
+      `${menu.changingTitle} ${menu.changingSub}`,
+    )
+    note(label, 'group order', menu.groups === 'anatomy-of-movement|sport-performance', menu.groups)
+    note(label, 'sport row order', menu.order === order, menu.order)
+    note(label, 'no seventh sport row', String(menu.order).split('|').length === 7, menu.order)
+    note(label, 'subtitles', menu.subs === subs, menu.subs)
+    note(label, 'rehab rows unchanged', menu.rehabOrder === rehabOrder, menu.rehabOrder)
+    note(label, 'menu row visible', menu.visible === true && menu.hudHidden === true && menu.panelHidden === true, String(menu.visible))
+    note(label, 'menu is not the book view', menu.bookRead === false && menu.stageDisplay !== 'none', `book ${menu.bookRead}`)
+    await shot(`${label}-menu`)
+
+    const learn = await show('learn', width, height, mobile)
+    note(label, 'learn title', learn.title === 'The last of these lessons', learn.title)
+    note(label, 'learn kicker', learn.kicker === 'After changing direction', learn.kicker)
+    note(
+      label,
+      'book reading, no model class',
+      learn.bookRead === true && learn.studyQuiet === false && learn.ankleClass === false,
+      `book ${learn.bookRead} quiet ${learn.studyQuiet}`,
+    )
+    note(
+      label,
+      'stage and canvas hidden',
+      learn.stageDisplay === 'none' &&
+        learn.canvasShown === false &&
+        learn.sideDisplay === 'none' &&
+        learn.studyActive === false &&
+        learn.lookVisible === false,
+      `stage ${learn.stageDisplay} canvas ${learn.canvasShown} study ${learn.studyActive}`,
+    )
+    note(label, 'lesson title', learn.lesson === 'Recovering well', learn.lesson)
+    note(label, 'progress', learn.bookProgress === '1 of 7', learn.bookProgress)
+    note(
+      label,
+      'reading column',
+      label === 'phone' ? learn.columnWidth >= 320 && learn.columnWidth <= 400 : learn.columnWidth >= 560 && learn.columnWidth <= 648,
+      String(learn.columnWidth),
+    )
+    note(
+      label,
+      'chapter type',
+      learn.paraFont >= 16 && learn.paraLeading >= 1.45 && learn.paraLeading <= 1.6,
+      `${learn.paraFont} leading ${learn.paraLeading}`,
+    )
+    note(
+      label,
+      'opening card stays off the model',
+      !/rest pose|3d model|lighting a muscle|named muscles produce joint motion|quiet stance/i.test(learn.body || ''),
+      learn.body,
+    )
+    await shot(`${label}-learn`)
+
+    const detraining = await show('detraining', width, height, mobile)
+    note(label, 'detraining title', detraining.title === 'Seven weeks is not the same as ageing', detraining.title)
+    note(label, 'detraining progress', detraining.bookProgress === '3 of 7', detraining.bookProgress)
+    note(
+      label,
+      'seven-week figures stay distinct from ageing',
+      (detraining.body || '').includes('up to 30%') &&
+        (detraining.body || '').includes('decrease by 27%') &&
+        (detraining.body || '').includes('From 25 to 75 years of age') &&
+        !(detraining.body || '').includes('up to 27%'),
+      detraining.body,
+    )
+    note(
+      label,
+      'detraining card has no model',
+      detraining.bookRead === true && detraining.stageDisplay === 'none' && detraining.canvasShown === false && detraining.studyActive === false,
+      `stage ${detraining.stageDisplay}`,
+    )
+    await shot(`${label}-detraining`)
+
+    const together = await show('together', width, height, mobile)
+    note(label, 'synthesis title', together.title === 'Staying ready', together.title)
+    note(label, 'synthesis progress', together.bookProgress === '6 of 7', together.bookProgress)
+    note(
+      label,
+      'progression and overload are named here',
+      (together.body || '').includes('The names are overload and progression'),
+      together.body,
+    )
+    note(
+      label,
+      'synthesis card has no model',
+      together.bookRead === true && together.stageDisplay === 'none' && together.canvasShown === false,
+      `stage ${together.stageDisplay}`,
+    )
+    await shot(`${label}-together`)
+
+    const sources = await show('sources', width, height, mobile)
+    note(label, 'sources title', sources.title === 'This is the last of these lessons', sources.title)
+    note(label, 'sources progress', sources.bookProgress === '7 of 7', sources.bookProgress)
+    note(label, 'sources line', sources.sourcesText === sourcesLine, sources.sourcesText)
+    note(
+      label,
+      'sources stay off course codes and other bodies',
+      !/HPHS|ILO-4|LT1|bmj|bjsm|soligard|gabbett|sports medicine australia|clinical sports medicine|http/i.test(sources.sourcesText || ''),
+      sources.sourcesText,
+    )
+    note(
+      label,
+      'closing card does not preview another row',
+      (sources.body || '').includes('the last of the Sport performance lessons') &&
+        !/topic 7|seventh/i.test(sources.body || ''),
+      sources.body,
+    )
+    await shot(`${label}-sources`)
+  }
+
+  const typeIds = [
+    [
+      'type-reversibility',
+      'The principle that performance can regress if the training intensity is reduced or the training is stopped is called ____.',
+      'reversibility',
+      'NAME IT',
+    ],
+    [
+      'type-individual',
+      'The principle that an exercise of benefit to one person may not be so good for another, so a coach should not insist that everyone on the same team train the same way, is called ____.',
+      'individual differences',
+      'NAME IT',
+    ],
+  ]
+  const choiceIds = [
+    [
+      'type-seven-weeks',
+      'After detraining for seven weeks, which of these is the official change?',
+      'stroke volume and cardiac output decrease by up to 30%, and maximum oxygen consumption decreases by 27%',
+      'SEVEN WEEKS',
+    ],
+    [
+      'type-continuous',
+      'In general, how can an individual maintain a high standard of performance throughout the year?',
+      'only by continuous training can an individual maintain a high standard of performance throughout the year',
+      'CONTINUOUS',
+    ],
+  ]
+  for (const [label, width, height, mobile] of layouts) {
+    await setViewport(cdp, width, height, mobile)
+    await delay(200)
+    if (touchPage !== mobile) {
+      await openApp(cdp, mobile)
+      touchPage = mobile
+    }
+    for (const [id, prompt, official, region] of typeIds) {
+      const report = await cdp.evaluate(`window.__anatomyQA.showRehabType('recovering', ${JSON.stringify(id)}, 0)`, true)
+      note(`${label} ${id}`, 'prompt', report.prompt === prompt, report.prompt)
+      note(
+        `${label} ${id}`,
+        'type-it blanks',
+        report.choiceQuestion === false && report.choiceCount === 0 && report.wordText === rehabBlanks(official),
+        report.wordText,
+      )
+      note(`${label} ${id}`, 'label', report.label === `TYPE IT · ${region}`, report.label)
+      note(`${label} ${id}`, 'context', report.context === 'Sport · type it', report.context)
+      note(
+        `${label} ${id}`,
+        'book quiz hides the model',
+        report.bookRead === true &&
+          report.stageDisplay === 'none' &&
+          report.canvasShown === false &&
+          report.studyActive === false &&
+          report.lookVisible === false &&
+          report.veilDisplay === 'none' &&
+          report.lesson === 'Recovering well',
+        `book ${report.bookRead} stage ${report.stageDisplay} veil ${report.veilDisplay}`,
+      )
+      note(
+        `${label} ${id}`,
+        'underscores and an L caret',
+        report.caretWidth === 2 && report.blankRule > 0 && report.blankRule <= 3 && String(report.blankRadius).startsWith('0'),
+        `rule ${report.blankRule} radius ${report.blankRadius} caret ${report.caretWidth}`,
+      )
+      note(`${label} ${id}`, 'displayed official', report.official === official, report.official)
+      if (label === 'phone') {
+        note(`${label} ${id}`, 'keyboard requested', report.focused === true && report.tapVisible === false, `focused ${report.focused}`)
+      } else {
+        note(`${label} ${id}`, 'type field is the blank, not choices', report.choiceCount === 0 && report.typeFieldHidden === false, report.wordText)
+      }
+      note(`${label} ${id}`, 'Skip stays Skip · show answer', report.skipText === 'Skip · show answer', report.skipText)
+    }
+    for (const [id, prompt, official, region] of choiceIds) {
+      const report = await cdp.evaluate(`window.__anatomyQA.showRehabType('recovering', ${JSON.stringify(id)}, 0)`, true)
+      const texts = (report.choices || []).map((choice) => choice.text)
+      note(`${label} ${id}`, 'prompt', report.prompt === prompt, report.prompt)
+      note(
+        `${label} ${id}`,
+        'choice, no dashes, no keyboard',
+        report.choiceQuestion === true &&
+          report.typeFieldHidden === true &&
+          report.focused === false &&
+          !String(report.wordText || '').includes('_') &&
+          texts.includes(official) &&
+          texts.length === 3 &&
+          texts[0] !== official,
+        texts.join(' | ') || report.wordText,
+      )
+      note(`${label} ${id}`, 'label', report.label === `CHOOSE · ${region}`, report.label)
+      note(`${label} ${id}`, 'context', report.context === 'Sport · choose', report.context)
+      note(`${label} ${id}`, 'Skip stays Skip · show answer', report.skipText === 'Skip · show answer', report.skipText)
+      note(
+        `${label} ${id}`,
+        'choice quiz stays on the book page',
+        report.bookRead === true &&
+          report.stageDisplay === 'none' &&
+          report.canvasShown === false &&
+          report.lesson === 'Recovering well',
+        `stage ${report.stageDisplay}`,
+      )
+    }
+  }
+
+  await setViewport(cdp, 390, 844, true)
+  await openApp(cdp, true)
+  touchPage = true
+  const typed = await cdp.evaluate(`window.__anatomyQA.showRehabType('recovering', 'type-reversibility', 0)`, true)
+  note(
+    'phone reversibility',
+    'keyboard auto-open',
+    typed.focused === true && typed.choiceCount === 0 && typed.wordText === rehabBlanks('reversibility'),
+    typed.wordText,
+  )
+  await shot('phone-type')
+  const typedKb = await cdp.evaluate(`window.__anatomyQA.showRehabType('recovering', 'type-reversibility', 300)`, true)
+  const typedLimit = typedKb.innerHeight - 300 + 8
+  note(
+    'phone reversibility keyboard',
+    'short name sits above the keyboard',
+    typedKb.focused === true && typedKb.choiceCount === 0 && typedKb.wordBottom <= typedLimit && typedKb.skipBottom <= typedLimit,
+    `word ${typedKb.wordBottom} limit ${typedLimit}`,
+  )
+  await shot('phone-type-keyboard')
+
+  const detrainingReject = await cdp.evaluate(
+    `window.__anatomyQA.showRehabType('recovering', 'type-reversibility', 0).then(() => window.__anatomyQA.answer('detraining')).then(() => window.__anatomyQA.typeBar())`,
+    true,
+  )
+  note(
+    'phone detraining on reversibility',
+    'detraining is not the principle name',
+    detrainingReject.revealing === false && /principle name/i.test(detrainingReject.prompt || ''),
+    detrainingReject.prompt,
+  )
+  await shot('phone-detraining-reject')
+
+  await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
+  const named = await cdp.evaluate(
+    `window.__anatomyQA.showRehabType('recovering', 'type-reversibility', 0).then(() => window.__anatomyQA.answer('reversibility')).then(() => window.__anatomyQA.typeBar())`,
+    true,
+  )
+  note(
+    'phone reversibility official',
+    'typed reversibility fills the displayed official',
+    named.revealing === true && String(named.wordText || '').replace(/^✓\s*/, '') === 'reversibility',
+    named.wordText,
+  )
+  await shot('phone-reversibility-official')
+  await cdp.evaluate(`window.__anatomyQA.releaseRevealHold()`)
+
+  const choice = await cdp.evaluate(`window.__anatomyQA.showRehabType('recovering', 'type-seven-weeks', 0)`, true)
+  note(
+    'phone seven weeks',
+    'tap-only, no keyboard, three choices',
+    choice.choiceQuestion === true &&
+      choice.focused === false &&
+      choice.typeFieldHidden === true &&
+      (choice.choices || []).length === 3 &&
+      (choice.choices || []).some((item) => item.text.includes('up to 30%')) &&
+      (choice.choices || []).some((item) => item.text.includes('25 to 75')) &&
+      (choice.choices || []).every((item) => item.bottom <= choice.innerHeight - 4 && item.height >= 32),
+    JSON.stringify(choice.choices),
+  )
+  await shot('phone-choice')
+
+  await openApp(cdp, true)
+  await cdp.evaluate(`window.__anatomyQA.armRevealHold()`)
+  const typeReveal = await cdp.evaluate(
+    `window.__anatomyQA.showRehabType('recovering', 'type-reversibility', 0).then(() => window.__anatomyQA.answer('principle of reversibility')).then(() => window.__anatomyQA.typeBar())`,
+    true,
+  )
+  note(
+    'type-it reveal',
+    'keyboard drops because the next item is a choice',
+    typeReveal.revealing === true && typeReveal.focused === false,
+    `focused ${typeReveal.focused}`,
+  )
+  const nextChoice = await cdp.evaluate(`window.__anatomyQA.advance()`, true)
+  note(
+    'type-it to choice',
+    'seven-week figures are choices and the keyboard stays down',
+    nextChoice.id === 'type-seven-weeks' &&
+      nextChoice.focused === false &&
+      nextChoice.choiceCount === 3 &&
+      nextChoice.typeFieldHidden === true &&
+      !String(nextChoice.wordText || '').includes('_'),
+    `${nextChoice.id} focused ${nextChoice.focused} word ${nextChoice.wordText}`,
+  )
+  await shot('phone-type-to-choice')
+  await cdp.evaluate(`window.__anatomyQA.releaseRevealHold()`)
+  await openApp(cdp, true)
+
+  const wrong = await cdp.evaluate(
+    `window.__anatomyQA.showRehabType('recovering', 'type-continuous', 0).then(() => window.__anatomyQA.choose('by stopping training for seven weeks'))`,
+    true,
+  )
+  note(
+    'phone continuous training',
+    'stopping for seven weeks stays wrong',
+    wrong.revealing === false && /only by continuous training/i.test(wrong.prompt),
+    wrong.prompt,
+  )
+
+  console.log('RECOVERING QA')
+  console.log('surface | check | ok | detail')
+  for (const row of table) console.log(`${row.surface} | ${row.check} | ${row.ok ? 'pass' : 'fail'} | ${row.detail}`)
+}
+
 async function main() {
   await mkdir(OUT, { recursive: true })
   const chrome = launchChrome()
@@ -4182,6 +4578,11 @@ async function main() {
 
     if (process.env.QA_ASSERT_CHANGING === '1') {
       await assertChangingScene(cdp)
+      return
+    }
+
+    if (process.env.QA_ASSERT_RECOVERING === '1') {
+      await assertRecoveringScene(cdp)
       return
     }
 
