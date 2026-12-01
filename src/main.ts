@@ -135,7 +135,7 @@ import {
   type KeyboardSession,
   type KeyboardViewport,
 } from './input/quizKeyboard'
-import { tapCueFor, untypedLetterClass, wrongMarkHtml } from './ui/wordMarks'
+import { ensureItWas, tapCueFor, untypedLetterClass, wrongMarkHtml } from './ui/wordMarks'
 import {
   isModeDimmed,
   isModeSelected,
@@ -226,7 +226,7 @@ app.innerHTML = `
 
   <div class="chrome chrome--top" id="chrome-top" hidden>
     <div class="chrome-left">
-      <button type="button" class="pill pill--btn" id="btn-menu-top" title="Menu" aria-label="Menu" aria-expanded="false" aria-controls="menu-sheet">≡ <span class="menu-word">menu</span></button>
+      <button type="button" class="pill pill--btn" id="btn-menu-top" title="Menu" aria-label="Menu" aria-expanded="false" aria-controls="menu-sheet">≡ <span class="menu-word">Menu</span></button>
       <div class="menu-sheet panel" id="menu-sheet" hidden>
         <button type="button" class="menu-sheet-btn" id="menu-restart">Restart</button>
         <button type="button" class="menu-sheet-btn" id="menu-change">Change set</button>
@@ -274,20 +274,25 @@ app.innerHTML = `
 
   <!-- Start menu (bonetype-style glass panel) -->
   <div class="menu-overlay" id="menu-overlay">
-    <div class="menu-panel" id="menu-panel">
+    <div class="menu-panel" id="menu-panel" data-segment="lessons">
       <div class="menu-scroll" id="menu-scroll">
       <header class="menu-header">
-        <h1>anatomy 3d</h1>
+        <h1>Anatomy 3D</h1>
         <p class="menu-tag">Learn anatomy by seeing it, then typing it.</p>
       </header>
+      <div class="segment" role="tablist" aria-label="Catalog">
+        <button type="button" class="segment-btn" id="tab-lessons" role="tab" aria-selected="true" aria-controls="lessons-pane">Lessons</button>
+        <button type="button" class="segment-btn" id="tab-drill" role="tab" aria-selected="false" aria-controls="drill-pane">Drill</button>
+      </div>
 
+      <div id="lessons-pane" role="tabpanel" aria-labelledby="tab-lessons">
       <section class="menu-section">
         <h2>Explore</h2>
         <button type="button" class="mode-card mode-card--wide" id="btn-view">
           <span class="mode-key">V</span>
           <div>
             <span class="mode-title">View</span>
-            <span class="mode-sub">solid model · search or tap a bone, muscle, cartilage, or tissue for a short description</span>
+            <span class="mode-sub">solid model · tap a structure for a short description</span>
           </div>
         </button>
       </section>
@@ -395,7 +400,9 @@ app.innerHTML = `
           </div>
         </div>
       </section>
+      </div>
 
+      <div id="drill-pane" role="tabpanel" aria-labelledby="tab-drill">
       <section class="menu-section">
         <h2>Subject</h2>
         <div class="mode-grid mode-grid--subjects">
@@ -414,27 +421,30 @@ app.innerHTML = `
 
       <section class="menu-section">
         <h2>Mode</h2>
-        <button type="button" class="mode-card mode-card--wide mode-card--dim" data-mode="combined" id="mode-combined" aria-pressed="false">
-          <span class="mode-key">L</span>
-          <div>
-            <span class="mode-title">Combined / Learn</span>
-            <span class="mode-sub">all three levels back to back: see it → hint → memory</span>
-          </div>
-        </button>
         <div class="mode-grid mode-grid--levels">
-          <button type="button" class="mode-card" data-mode="see">
-            <span class="mode-title">Level 1: See it</span>
-            <span class="mode-sub">full name shown</span>
+          <button type="button" class="mode-card mode-card--wide" data-mode="see">
+            <div>
+              <span class="mode-title">See it</span>
+              <span class="mode-sub">Full name shown</span>
+            </div>
           </button>
-          <button type="button" class="mode-card" data-mode="hint">
-            <span class="mode-title">Level 2: Hint</span>
-            <span class="mode-sub">first letter + meaning</span>
+          <button type="button" class="mode-card mode-card--wide" data-mode="hint">
+            <div>
+              <span class="mode-title">Hint</span>
+              <span class="mode-sub">First letter + meaning</span>
+            </div>
           </button>
-          <button type="button" class="mode-card mode-card--on" data-mode="memory" id="mode-memory" aria-pressed="true">
-            <span class="mode-title">Level 3: Memory</span>
-            <span class="mode-sub">no hints</span>
+          <button type="button" class="mode-card mode-card--wide mode-card--on" data-mode="memory" id="mode-memory" aria-pressed="true">
+            <div>
+              <span class="mode-title">Memory</span>
+              <span class="mode-sub">No hints</span>
+            </div>
           </button>
         </div>
+        <button type="button" class="mode-card mode-card--wide mode-switch mode-card--dim" data-mode="combined" id="mode-combined" role="switch" aria-pressed="false">
+          <span class="mode-title">Run all three levels</span>
+          <span class="switch-ui" aria-hidden="true"></span>
+        </button>
       </section>
 
       <section class="menu-section">
@@ -455,6 +465,7 @@ app.innerHTML = `
         <h2>Per session</h2>
         <div class="session-row" id="session-counts"></div>
       </section>
+      </div>
       </div>
       <div class="menu-start">
         <p class="start-reason" id="start-reason" hidden></p>
@@ -480,7 +491,7 @@ app.innerHTML = `
           id="view-search"
           class="view-search"
           type="search"
-          placeholder="Search bones, muscles, cartilage, tissue"
+          placeholder="Search bones, muscles, tissue"
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
@@ -504,6 +515,7 @@ app.innerHTML = `
         </p>
       </div>
     </div>
+    <p class="view-credit">BodyParts3D, © DBCLS / CC BY 4.0 · Z-Anatomy / Écorché and Open3D, CC BY-SA 4.0</p>
   </aside>
 
   <aside class="case-panel" id="case-panel" hidden>
@@ -514,7 +526,7 @@ app.innerHTML = `
       <button type="button" class="case-btn case-btn--ghost" id="case-back">Back</button>
       <button type="button" class="case-btn case-btn--ghost" id="case-replay" hidden>Replay the roll</button>
       <button type="button" class="case-btn" id="case-next">Next</button>
-      <button type="button" class="case-btn case-btn--ghost" id="case-quiz-jump" hidden>Quiz</button>
+      <button type="button" class="case-btn" id="case-quiz-jump" hidden>Start quiz</button>
     </div>
   </aside>
 
@@ -540,8 +552,9 @@ app.innerHTML = `
       </div>
       <div class="gloss-line" id="gloss-line"></div>
       <div class="type-choices" id="type-choices" role="group" aria-label="Choices" hidden></div>
-      <p class="tap-hint" id="tap-hint">Tap to type</p>
+      <p class="tap-hint" id="tap-hint">Tap the word to type</p>
       <div class="answer-actions">
+        <button type="button" class="check-btn" id="check-btn" hidden>Check</button>
         <button type="button" class="skip-btn" id="skip-btn">Skip · show answer</button>
       </div>
     </div>
@@ -566,6 +579,7 @@ const sideRight = document.querySelector<HTMLCanvasElement>('#side-right')!
 const sideViews = document.querySelector<HTMLDivElement>('#side-views')!
 const statusEl = document.querySelector<HTMLDivElement>('#status')!
 const menuOverlay = document.querySelector<HTMLDivElement>('#menu-overlay')!
+const menuPanel = document.querySelector<HTMLDivElement>('#menu-panel')!
 const playHud = document.querySelector<HTMLDivElement>('#play-hud')!
 const chromeTop = document.querySelector<HTMLDivElement>('#chrome-top')!
 const typeLabel = document.querySelector<HTMLDivElement>('#type-label')!
@@ -574,6 +588,7 @@ const glossLine = document.querySelector<HTMLDivElement>('#gloss-line')!
 const typeChoices = document.querySelector<HTMLDivElement>('#type-choices')!
 const promptBlock = document.querySelector<HTMLDivElement>('#prompt-block')!
 const skipBtn = document.querySelector<HTMLButtonElement>('#skip-btn')!
+const checkBtn = document.querySelector<HTMLButtonElement>('#check-btn')!
 const tapHint = document.querySelector<HTMLParagraphElement>('#tap-hint')!
 const hiddenInput = document.querySelector<HTMLInputElement>('#answer')!
 const statAcc = document.querySelector<HTMLElement>('#stat-acc')!
@@ -724,6 +739,8 @@ type QuizState = {
   index: number
   typed: string
   revealing: boolean
+  /** A wrong answer is on screen. Next / Enter advances; correct does not set this. */
+  missed: boolean
   correct: number
   attempts: number
   finished: boolean
@@ -760,6 +777,7 @@ const state: QuizState = {
   index: 0,
   typed: '',
   revealing: false,
+  missed: false,
   correct: 0,
   attempts: 0,
   finished: false,
@@ -868,6 +886,28 @@ function acceptedNames(bone: QuizEntry): string[] {
   return [bone.displayName, ...bone.aliases]
 }
 
+function revealWordHtml(name: string): string {
+  if (state.missed) return `${wrongMarkHtml()}<span class="tw-wrong">${escapeHtml(name)}</span>`
+  return `<span class="tw-ok-icon" role="img" aria-label="Correct">✓</span><span class="tw-ok">${escapeHtml(name)}</span>`
+}
+
+function answerNameOf(step: { kind?: string; official?: string; revealName?: string; accept?: readonly string[]; id?: string }): string {
+  if (step.official) return step.official
+  if (step.revealName) return step.revealName
+  const hit = step.accept?.[0]
+  if (hit === 'cfl') return 'CFL'
+  if (step.id === 'palpate') return 'ATFL region'
+  if (hit === 'atfl') return 'ATFL'
+  return ''
+}
+
+function showCommittedWrong(message: string, name: string): void {
+  state.missed = true
+  glossLine.textContent = ensureItWas(message, name)
+  glossLine.classList.add('show', 'is-wrong')
+  syncCheckButton()
+}
+
 /** Progressive fill: typed prefix bright, wrong letters flagged, caret on the current letter. */
 function renderTargetWord(bone: QuizEntry | null): void {
   if (!bone) {
@@ -877,7 +917,7 @@ function renderTargetWord(bone: QuizEntry | null): void {
   }
   if (state.revealing) {
     targetWord.classList.add('reveal')
-    targetWord.innerHTML = `<span class="tw-done">${escapeHtml(bone.displayName)}</span>`
+    targetWord.innerHTML = revealWordHtml(bone.displayName)
     return
   }
   targetWord.classList.remove('reveal')
@@ -929,10 +969,16 @@ function updateGloss(bone: QuizEntry | null): void {
   const level = currentLevel()
   if (!bone || state.finished) {
     glossLine.textContent = ''
-    glossLine.classList.remove('show', 'is-wrong')
+    glossLine.classList.remove('show', 'is-wrong', 'is-correct')
     return
   }
-  glossLine.classList.remove('is-wrong')
+  if (state.revealing && state.missed) {
+    glossLine.textContent = `It was ${bone.displayName}`
+    glossLine.classList.add('show', 'is-wrong')
+    glossLine.classList.remove('is-correct')
+    return
+  }
+  glossLine.classList.remove('is-wrong', 'is-correct')
   if (state.revealing || level === 'see' || level === 'hint') {
     glossLine.textContent = bone.hint
     glossLine.classList.add('show')
@@ -1207,6 +1253,7 @@ function showMenu(): void {
   }
   state.playing = false
   state.revealing = false
+  state.missed = false
   casePanel.hidden = true
   menuOverlay.hidden = false
   playHud.hidden = true
@@ -1267,6 +1314,11 @@ function paintRevision(): void {
     const base = id.endsWith('quiz') ? 'Quiz' : 'Learn'
     const name = face.label === 'Continue' ? 'Continue' : face.done ? `${base}, finished` : base
     btn.setAttribute('aria-label', name)
+    if (!id.endsWith('quiz')) {
+      const row = btn.closest<HTMLElement>('.module-row')
+      row?.classList.toggle('is-learned', face.done)
+      row?.classList.toggle('is-continue', face.label === 'Continue')
+    }
   })
 }
 
@@ -1820,6 +1872,7 @@ async function startView(): Promise<void> {
   statusEl.textContent = 'Loading study model…'
   state.playing = false
   state.revealing = false
+  state.missed = false
   state.viewing = true
   hiddenInput.value = ''
   blurQuizInput()
@@ -1882,6 +1935,7 @@ async function startSession(): Promise<void> {
   state.index = 0
   state.typed = ''
   state.revealing = false
+  state.missed = false
   state.correct = 0
   state.attempts = 0
   state.finished = false
@@ -1920,6 +1974,7 @@ async function startSession(): Promise<void> {
 async function onCorrect(): Promise<void> {
   const bone = current()
   if (!bone || state.revealing) return
+  state.missed = false
   state.revealing = true
   state.correct += 1
   state.attempts += 1
@@ -1928,6 +1983,7 @@ async function onCorrect(): Promise<void> {
   updateHud()
   await wait(900)
   state.revealing = false
+  state.missed = false
   state.typed = ''
   hiddenInput.value = ''
   state.index += 1
@@ -1972,8 +2028,38 @@ function onChar(ch: string): void {
   if (bone.match(state.typed)) void onCorrect()
 }
 
+function advanceBone(): void {
+  state.revealing = false
+  state.missed = false
+  state.typed = ''
+  hiddenInput.value = ''
+  state.index += 1
+  if (state.index >= state.queue.length) {
+    if (state.levelIndex < state.levels.length - 1) {
+      state.levelIndex += 1
+      state.index = 0
+      applyTarget()
+      updateHud()
+      focusInput()
+      return
+    }
+    state.finished = true
+    blurQuizInput()
+    updateHud()
+    return
+  }
+  applyTarget()
+  updateHud()
+  focusInput()
+}
+
 function onConfirmAnswer(): void {
   void unlockAudio()
+  if (state.revealing && state.missed) {
+    if (state.caseActive) advanceCaseQuiz()
+    else advanceBone()
+    return
+  }
   if (state.caseActive) {
     onCaseConfirm()
     return
@@ -1986,7 +2072,19 @@ function onConfirmAnswer(): void {
   if (state.revealing) return
   const bone = current()
   if (!bone) return
-  if (bone.match(state.typed, 'confirm')) void onCorrect()
+  if (bone.match(state.typed, 'confirm')) {
+    void onCorrect()
+    return
+  }
+  if (compactLetters(state.typed) && firstWrongIndex(state.typed, acceptedNames(bone)) >= 0) {
+    state.attempts += 1
+    state.revealing = true
+    state.missed = true
+    state.typed = ''
+    hiddenInput.value = ''
+    updateHud()
+    focusInputNow()
+  }
 }
 
 function onBackspace(): void {
@@ -2024,7 +2122,27 @@ function syncSkipButton(): void {
     height: window.innerHeight,
     sportTypeIt: sportTypeItActive(),
   })
+  syncCheckButton()
   syncTypeChoices()
+}
+
+let shookForMiss = false
+
+function syncCheckButton(): void {
+  const waiting = state.missed && state.playing && !state.finished
+  const step = state.caseActive && state.casePhase === 'quiz' ? currentCaseStep() : null
+  const mode = step ? quizAnswerMode(step) : 'type'
+  const desktopType = !touchQuiz && mode === 'type' && state.playing && !state.finished && !(state.caseActive && state.casePhase === 'learn')
+  checkBtn.hidden = !(waiting || desktopType)
+  checkBtn.textContent = waiting ? 'Next' : 'Check'
+  promptBlock.classList.toggle('is-missed', waiting)
+  if (waiting && !shookForMiss) {
+    shookForMiss = true
+    promptBlock.classList.remove('is-shaking')
+    void promptBlock.offsetWidth
+    promptBlock.classList.add('is-shaking')
+  }
+  if (!waiting) shookForMiss = false
 }
 
 let shownChoices: string[] = []
@@ -2089,9 +2207,11 @@ function onTypeChoice(choice: string): void {
   }
   wrongChoice = choice
   playWrongTick()
+  state.missed = true
   updateHud()
-  glossLine.textContent = graded.message
+  glossLine.textContent = ensureItWas(graded.message, step.official)
   glossLine.classList.add('show', 'is-wrong')
+  syncCheckButton()
 }
 
 typeChoices.addEventListener('click', (e) => {
@@ -2112,34 +2232,13 @@ function revealAnswer(): void {
   if (!bone) return
   state.attempts += 1
   state.revealing = true
+  state.missed = true
   state.typed = ''
   hiddenInput.value = ''
   updateHud()
   // Skip is a user gesture: re-assert focus now so the keyboard stays up
-  // through the reveal and onto the next item.
+  // and Enter can move on once the name is showing.
   focusInputNow()
-  void (async () => {
-    await wait(1400)
-    state.revealing = false
-    state.index += 1
-    if (state.index >= state.queue.length) {
-      if (state.levelIndex < state.levels.length - 1) {
-        state.levelIndex += 1
-        state.index = 0
-        applyTarget()
-        updateHud()
-        focusInput()
-        return
-      }
-      state.finished = true
-      blurQuizInput()
-      updateHud()
-      return
-    }
-    applyTarget()
-    updateHud()
-    focusInput()
-  })()
 }
 
 function updatePoolCount(): void {
@@ -2166,7 +2265,7 @@ function updatePoolCount(): void {
     : `MODELS: BODY PARTS 3D · ${names.length} MESHES · ${ribN} RIBS · ${MUSCLES.length} MUSCLES`
   void musN
   const deal = playableCount(filteredPool().length, state.sessionCount)
-  startBtn.textContent = startButtonLabel(deal)
+  startBtn.textContent = startButtonLabel(deal, state.subject)
   startBtn.disabled = deal <= 0
   const reason = startDisabledReason(deal)
   startReason.hidden = reason.length === 0
@@ -2417,6 +2516,36 @@ function togglePart(id: BonePart): void {
   renderMenuFilters()
   updatePoolCount()
 }
+
+const tabLessons = document.querySelector<HTMLButtonElement>('#tab-lessons')!
+const tabDrill = document.querySelector<HTMLButtonElement>('#tab-drill')!
+
+function setMenuSegment(segment: 'lessons' | 'drill'): void {
+  menuPanel.dataset.segment = segment
+  const lessons = segment === 'lessons'
+  tabLessons.setAttribute('aria-selected', lessons ? 'true' : 'false')
+  tabDrill.setAttribute('aria-selected', lessons ? 'false' : 'true')
+}
+
+tabLessons.addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  setMenuSegment('lessons')
+})
+tabDrill.addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  setMenuSegment('drill')
+})
+
+checkBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  e.stopPropagation()
+  if (state.missed) {
+    if (state.caseActive) advanceCaseQuiz()
+    else advanceBone()
+    return
+  }
+  onConfirmAnswer()
+})
 
 // Mode selection
 document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
@@ -2680,6 +2809,7 @@ function restartCurrent(): void {
   state.index = 0
   state.typed = ''
   state.revealing = false
+  state.missed = false
   state.correct = 0
   state.attempts = 0
   state.finished = false
@@ -2892,7 +3022,7 @@ hiddenInput.addEventListener('keydown', (e) => {
 })
 
 promptBlock.addEventListener('pointerdown', (e) => {
-  if ((e.target as HTMLElement | null)?.closest('#skip-btn, .type-choice')) return
+  if ((e.target as HTMLElement | null)?.closest('#skip-btn, #check-btn, .type-choice')) return
   if (
     state.caseActive &&
     state.casePhase === 'quiz' &&
@@ -3575,6 +3705,7 @@ async function startAnkleCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0): P
   state.playing = true
   state.finished = false
   state.revealing = false
+  state.missed = false
   state.typed = ''
   state.correct = 0
   state.attempts = 0
@@ -3635,6 +3766,7 @@ async function startHighAnkleCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0
   state.playing = true
   state.finished = false
   state.revealing = false
+  state.missed = false
   state.typed = ''
   state.correct = 0
   state.attempts = 0
@@ -3694,6 +3826,7 @@ async function startAchillesCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0)
   state.playing = true
   state.finished = false
   state.revealing = false
+  state.missed = false
   state.typed = ''
   state.correct = 0
   state.attempts = 0
@@ -3753,6 +3886,7 @@ async function startLisfrancCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0)
   state.playing = true
   state.finished = false
   state.revealing = false
+  state.missed = false
   state.typed = ''
   state.correct = 0
   state.attempts = 0
@@ -3832,6 +3966,7 @@ async function startAclCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0): Pro
   state.playing = true
   state.finished = false
   state.revealing = false
+  state.missed = false
   state.typed = ''
   state.correct = 0
   state.attempts = 0
@@ -3872,6 +4007,7 @@ function startAclQuiz(atIndex = 0): void {
   state.caseQuizIndex = clampIndex(atIndex, caseQuizTotal())
   state.finished = false
   state.revealing = false
+  state.missed = false
   state.typed = ''
   state.correct = 0
   state.attempts = 0
@@ -3910,6 +4046,7 @@ async function startStudyCase(
   state.playing = true
   state.finished = false
   state.revealing = false
+  state.missed = false
   state.typed = ''
   state.correct = 0
   state.attempts = 0
@@ -3954,6 +4091,7 @@ function startStudyQuiz(atIndex = 0): void {
   state.caseQuizIndex = clampIndex(atIndex, caseQuizTotal())
   state.finished = false
   state.revealing = false
+  state.missed = false
   state.typed = ''
   state.correct = 0
   state.attempts = 0
@@ -3973,6 +4111,7 @@ function startAchillesQuiz(atIndex = 0): void {
   state.caseQuizIndex = clampIndex(atIndex, caseQuizTotal())
   state.finished = false
   state.revealing = false
+  state.missed = false
   state.typed = ''
   state.correct = 0
   state.attempts = 0
@@ -3995,6 +4134,7 @@ function startLisfrancQuiz(atIndex = 0): void {
   state.caseQuizIndex = clampIndex(atIndex, caseQuizTotal())
   state.finished = false
   state.revealing = false
+  state.missed = false
   state.typed = ''
   state.correct = 0
   state.attempts = 0
@@ -4017,6 +4157,7 @@ function startHighAnkleQuiz(atIndex = 0): void {
   state.caseQuizIndex = clampIndex(atIndex, caseQuizTotal())
   state.finished = false
   state.revealing = false
+  state.missed = false
   state.typed = ''
   state.correct = 0
   state.attempts = 0
@@ -4039,6 +4180,7 @@ function startAnkleQuiz(atIndex = 0): void {
   state.caseQuizIndex = clampIndex(atIndex, caseQuizTotal())
   state.finished = false
   state.revealing = false
+  state.missed = false
   state.typed = ''
   state.correct = 0
   state.attempts = 0
@@ -4095,7 +4237,7 @@ function renderStudyHud(): void {
   if (step.kind !== 'type') {
     targetWord.classList.toggle('reveal', state.revealing)
     targetWord.innerHTML = state.revealing
-      ? `<span class="tw-done">${escapeHtml(step.revealName)}</span>`
+      ? revealWordHtml(step.revealName)
       : `<span class="tw-on">tap</span>`
   }
   if ('focus' in step) applyStudyStepFocus(step.id, step.focus, step.focus.cue !== 'none')
@@ -4141,7 +4283,7 @@ function renderHighAnkleHud(): void {
     targetWord.classList.remove('is-long')
     targetWord.classList.toggle('reveal', state.revealing)
     targetWord.innerHTML = state.revealing
-      ? `<span class="tw-done">${escapeHtml(step.revealName)}</span>`
+      ? revealWordHtml(step.revealName)
       : `<span class="tw-on">tap</span>`
   }
   applyHighAnkleFocus(step.id, step.light, step.span)
@@ -4187,7 +4329,7 @@ function renderAchillesHud(): void {
     targetWord.classList.remove('is-long')
     targetWord.classList.toggle('reveal', state.revealing)
     targetWord.innerHTML = state.revealing
-      ? `<span class="tw-done">${escapeHtml(step.revealName)}</span>`
+      ? revealWordHtml(step.revealName)
       : `<span class="tw-on">tap</span>`
   }
   applyAchillesFocus(step.id, step.light, step.span)
@@ -4233,7 +4375,7 @@ function renderAclHud(): void {
     targetWord.classList.remove('is-long')
     targetWord.classList.toggle('reveal', state.revealing)
     targetWord.innerHTML = state.revealing
-      ? `<span class="tw-done">${escapeHtml(step.revealName)}</span>`
+      ? revealWordHtml(step.revealName)
       : `<span class="tw-on">tap</span>`
   }
   applyAclFocus(step.id, step.light)
@@ -4279,7 +4421,7 @@ function renderLisfrancHud(): void {
     targetWord.classList.remove('is-long')
     targetWord.classList.toggle('reveal', state.revealing)
     targetWord.innerHTML = state.revealing
-      ? `<span class="tw-done">${escapeHtml(step.revealName)}</span>`
+      ? revealWordHtml(step.revealName)
       : `<span class="tw-on">tap</span>`
   }
   applyLisfrancFocus(step.id, step.light, step.span)
@@ -4348,7 +4490,7 @@ function renderCaseHudNow(): void {
   if (step.kind !== 'type') {
     targetWord.classList.toggle('reveal', state.revealing)
     targetWord.innerHTML = state.revealing
-      ? `<span class="tw-done">${escapeHtml(step.accept[0] === 'atfl' && step.id === 'palpate' ? 'ATFL region' : step.accept[0] === 'cfl' ? 'CFL' : 'ATFL')}</span>`
+      ? revealWordHtml(answerNameOf(step))
       : `<span class="tw-on">tap</span>`
   }
   syncSkipButton()
@@ -4368,14 +4510,20 @@ function paintCasePrompt(
   promptBlock.classList.toggle('is-revealing', state.revealing)
   const verb = mode === 'tap' ? 'TAP IT' : mode === 'choice' ? 'CHOOSE' : 'TYPE IT'
   typeLabel.textContent = `${verb} · ${step.region}`
-  glossLine.textContent =
-    state.revealing && step.kind === 'type'
-      ? step.reveal
-      : state.revealing && step.kind === 'tap'
-        ? step.correct
-        : step.prompt
-  glossLine.classList.add('show')
-  glossLine.classList.remove('is-wrong')
+  if (state.revealing && state.missed) {
+    const name = answerNameOf(step)
+    glossLine.textContent = name ? `It was ${name}` : step.prompt
+    glossLine.classList.add('show', 'is-wrong')
+  } else {
+    glossLine.textContent =
+      state.revealing && step.kind === 'type'
+        ? step.reveal
+        : state.revealing && step.kind === 'tap'
+          ? step.correct
+          : step.prompt
+    glossLine.classList.add('show')
+    glossLine.classList.remove('is-wrong')
+  }
   if (step.kind !== 'type') return
   targetWord.classList.toggle('is-long', step.official.length > 28 && (state.revealing || mode === 'type'))
   renderCaseTypeWord(step)
@@ -4389,7 +4537,7 @@ function renderCaseTypeWord(step: AnkleTypeStep | ActionTypeStep | HamTypeStep |
   }
   if (state.revealing) {
     targetWord.classList.add('reveal')
-    targetWord.innerHTML = `<span class="tw-done">${escapeHtml(step.official)}</span>`
+    targetWord.innerHTML = revealWordHtml(step.official)
     return
   }
   targetWord.classList.remove('reveal')
@@ -4449,7 +4597,7 @@ function onCaseFieldInput(): void {
   updateHud()
   if (contrast) {
     if (cleaned !== prev) playWrongTick()
-    glossLine.textContent = contrast
+    glossLine.textContent = ensureItWas(contrast, step?.official ?? '')
     glossLine.classList.add('show', 'is-wrong')
     return
   }
@@ -4467,7 +4615,7 @@ function onCaseChar(ch: string): void {
   updateHud()
   if (contrast) {
     playWrongTick()
-    glossLine.textContent = contrast
+    glossLine.textContent = ensureItWas(contrast, step.official)
     glossLine.classList.add('show', 'is-wrong')
     return
   }
@@ -4485,8 +4633,14 @@ function onCaseConfirm(): void {
   const contrast = caseTypeContrast(state.typed, 'confirm')
   if (contrast) {
     playWrongTick()
-    glossLine.textContent = contrast
+    state.attempts += 1
+    state.revealing = true
+    state.missed = true
+    updateHud()
+    glossLine.textContent = ensureItWas(contrast, step.official)
     glossLine.classList.add('show', 'is-wrong')
+    syncCheckButton()
+    focusInputNow()
     return
   }
   if (caseTypeMatches(state.typed, 'confirm')) void onCaseCorrect()
@@ -4505,8 +4659,7 @@ function onCaseTap(clientX: number, clientY: number): void {
     const graded = gradeAclTap(step, picked?.hit ?? null)
     if (!graded.ok) {
       playWrongTick()
-      glossLine.textContent = graded.message
-      glossLine.classList.add('show', 'is-wrong')
+      showCommittedWrong(graded.message, answerNameOf(step))
       return
     }
     void onCaseCorrect(graded.message)
@@ -4519,8 +4672,7 @@ function onCaseTap(clientX: number, clientY: number): void {
     const graded = gradeLisfrancTap(step, picked?.hit ?? null)
     if (!graded.ok) {
       playWrongTick()
-      glossLine.textContent = graded.message
-      glossLine.classList.add('show', 'is-wrong')
+      showCommittedWrong(graded.message, answerNameOf(step))
       return
     }
     void onCaseCorrect(graded.message)
@@ -4533,8 +4685,7 @@ function onCaseTap(clientX: number, clientY: number): void {
     const graded = gradeAchillesTap(step, picked?.hit ?? null)
     if (!graded.ok) {
       playWrongTick()
-      glossLine.textContent = graded.message
-      glossLine.classList.add('show', 'is-wrong')
+      showCommittedWrong(graded.message, answerNameOf(step))
       return
     }
     void onCaseCorrect(graded.message)
@@ -4547,8 +4698,7 @@ function onCaseTap(clientX: number, clientY: number): void {
     const graded = gradeHighAnkleTap(step, picked?.hit ?? null)
     if (!graded.ok) {
       playWrongTick()
-      glossLine.textContent = graded.message
-      glossLine.classList.add('show', 'is-wrong')
+      showCommittedWrong(graded.message, answerNameOf(step))
       return
     }
     void onCaseCorrect(graded.message)
@@ -4560,8 +4710,7 @@ function onCaseTap(clientX: number, clientY: number): void {
   const graded = gradeAnkleTap(step, picked?.hit ?? null)
   if (!graded.ok) {
     playWrongTick()
-    glossLine.textContent = graded.message
-    glossLine.classList.add('show', 'is-wrong')
+    showCommittedWrong(graded.message, answerNameOf(step))
     return
   }
   void onCaseCorrect(graded.message)
@@ -4577,8 +4726,7 @@ function onStudyTap(clientX: number, clientY: number): void {
     const graded = gradeHamstringTap(step, hit)
     if (!graded.ok) {
       playWrongTick()
-      glossLine.textContent = graded.message
-      glossLine.classList.add('show', 'is-wrong')
+      showCommittedWrong(graded.message, answerNameOf(step))
       return
     }
     void onCaseCorrect(graded.message)
@@ -4589,8 +4737,7 @@ function onStudyTap(clientX: number, clientY: number): void {
   const graded = gradeActionTap(step, hit)
   if (!graded.ok) {
     playWrongTick()
-    glossLine.textContent = graded.message
-    glossLine.classList.add('show', 'is-wrong')
+    showCommittedWrong(graded.message, answerNameOf(step))
     return
   }
   void onCaseCorrect(graded.message)
@@ -4599,6 +4746,7 @@ function onStudyTap(clientX: number, clientY: number): void {
 async function onCaseCorrect(message?: string): Promise<void> {
   const step = currentCaseStep()
   if (!step || state.revealing) return
+  state.missed = false
   state.revealing = true
   state.correct += 1
   state.attempts += 1
@@ -4648,6 +4796,7 @@ function revealCaseAnswer(): void {
   if (!step) return
   state.attempts += 1
   state.revealing = true
+  state.missed = true
   state.caseTyping = false
   state.typed = ''
   hiddenInput.value = ''
@@ -4656,21 +4805,14 @@ function revealCaseAnswer(): void {
     if (ankle && ankle.kind === 'tap') scene.setAnkleEmphasis(ankle.accept[0] === 'cfl' ? 'cfl' : 'atfl')
   }
   updateHud()
-  void (async () => {
-    if (revealHold) await revealHold
-    if (skipRevealAdvance) {
-      skipRevealAdvance = false
-      return
-    }
-    await wait(1400)
-    if (state.caseKind === 'ankle') scene.setAnkleEmphasis('none')
-    advanceCaseQuiz()
-  })()
+  focusInputNow()
 }
 
 function advanceCaseQuiz(): void {
   if (!state.caseActive) return
+  if (state.caseKind === 'ankle') scene.setAnkleEmphasis('none')
   state.revealing = false
+  state.missed = false
   state.typed = ''
   hiddenInput.value = ''
   state.caseQuizIndex += 1
@@ -4780,6 +4922,17 @@ async function qaShowQuiz(
   level: Level = 'memory',
 ): Promise<FramingReport> {
   pinForcedKeyboard(keyboardPx)
+  if (state.caseActive || scene.isAnkleCase() || scene.isStudyCase() || scene.isKneeCase()) {
+    scene.exitAnkleCase()
+    scene.exitStudyCase()
+    scene.exitKneeCase()
+    state.caseActive = false
+    state.caseTyping = false
+    state.caseKind = 'ankle'
+    appliedFocusId = ''
+    document.documentElement.classList.remove('ankle-case', 'study-quiet', 'case-learn')
+    casePanel.hidden = true
+  }
   if (state.viewing) {
     scene.exitView()
     state.viewing = false
@@ -4788,6 +4941,7 @@ async function qaShowQuiz(
   state.playing = true
   state.finished = false
   state.revealing = false
+  state.missed = false
   state.viewing = false
   state.mode = level
   state.levels = [level]
@@ -4912,6 +5066,7 @@ async function qaShowAnkle(
     state.caseQuizIndex = index
     state.finished = false
     state.revealing = false
+  state.missed = false
     state.typed = mode === 'type' ? 'at' : ''
     casePanel.hidden = true
     playHud.hidden = false
@@ -5140,6 +5295,7 @@ async function qaShowStudyCase(
     state.caseQuizIndex = index < 0 ? 0 : index
     state.finished = false
     state.revealing = false
+  state.missed = false
     state.typed = ''
     appliedFocusId = ''
     casePanel.hidden = true
@@ -5177,6 +5333,7 @@ async function qaPlayStudy(
     state.caseQuizIndex = index < 0 ? 0 : index
     state.finished = false
     state.revealing = false
+  state.missed = false
     state.typed = ''
     hiddenInput.value = ''
     casePanel.hidden = true
@@ -5347,6 +5504,7 @@ async function qaShowActionStep(id: string, keyboardPx = 0): Promise<Record<stri
   state.caseQuizIndex = index < 0 ? 0 : index
   state.finished = false
   state.revealing = false
+  state.missed = false
   state.typed = ''
   state.caseTyping = true
   hiddenInput.value = ''
@@ -5474,6 +5632,7 @@ async function qaShowHighAnkle(
     state.caseQuizIndex = index < 0 ? 0 : index
     state.finished = false
     state.revealing = false
+  state.missed = false
     state.typed = ''
     state.caseTyping = mode === 'type'
     appliedFocusId = ''
@@ -5552,6 +5711,7 @@ async function qaShowRehabType(
   }
   state.typed = ''
   state.revealing = false
+  state.missed = false
   hiddenInput.value = ''
   casePanel.hidden = true
   playHud.hidden = false
@@ -5613,6 +5773,7 @@ async function qaShowAchilles(
     state.caseQuizIndex = index < 0 ? 0 : index
     state.finished = false
     state.revealing = false
+  state.missed = false
     state.typed = ''
     state.caseTyping = mode === 'type'
     appliedFocusId = ''
@@ -5697,6 +5858,7 @@ async function qaShowLisfranc(
     state.caseQuizIndex = index < 0 ? 0 : index
     state.finished = false
     state.revealing = false
+  state.missed = false
     state.typed = ''
     state.caseTyping = mode === 'type'
     appliedFocusId = ''
@@ -5784,6 +5946,7 @@ async function qaShowPrevention(
     state.caseQuizIndex = index < 0 ? 0 : index
     state.finished = false
     state.revealing = false
+  state.missed = false
     state.typed = ''
     state.caseTyping = mode === 'type'
     appliedFocusId = ''
@@ -5868,6 +6031,7 @@ async function qaShowAcl(
     state.caseQuizIndex = index < 0 ? 0 : index
     state.finished = false
     state.revealing = false
+  state.missed = false
     state.typed = ''
     state.caseTyping = mode === 'type'
     appliedFocusId = ''

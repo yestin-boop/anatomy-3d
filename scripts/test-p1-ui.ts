@@ -41,20 +41,31 @@ function block(selector: string): string {
 }
 
 const REQUIRED: Record<string, string> = {
-  '--surface-base': '#0B0D12',
-  '--surface-raised': 'rgba(21, 25, 34, 0.78)',
-  '--surface-overlay': '#151922',
-  '--border-subtle': 'rgba(255, 255, 255, 0.10)',
-  '--text-primary': '#F2F4F8',
-  '--text-secondary': '#B4BAC6',
-  '--text-tertiary': '#8B93A1',
-  '--accent': '#7CC4FF',
-  '--text-on-accent': '#0B0D12',
-  '--correct': '#4ADE9B',
+  '--paper': '#F3EFE6',
+  '--paper-raised': '#FFFCF6',
+  '--ink': '#1C1A16',
+  '--ink-secondary': '#5C574E',
+  '--ink-tertiary': '#4F4B44',
+  '--accent-paper': '#163A5F',
+  '--text-on-accent-paper': '#F8F6F0',
+  '--lab': '#12141A',
+  '--lab-panel': '#1C1F28',
+  '--lab-ink': '#EDE9E0',
+  '--accent-lab': '#8FB7E0',
+  '--text-on-accent-lab': '#0E1A28',
+  '--surface-base': '#12141A',
+  '--surface-raised': '#1C1F28',
+  '--surface-overlay': '#1C1F28',
+  '--text-primary': '#EDE9E0',
+  '--text-secondary': '#C4BFB5',
+  '--text-tertiary': '#9B968C',
+  '--accent': '#8FB7E0',
+  '--text-on-accent': '#0E1A28',
+  '--correct': '#3DDC97',
   '--wrong': '#FF8A7A',
-  '--highlight': '#FFD166',
-  '--radius-sm': '10px',
-  '--radius-md': '14px',
+  '--highlight': '#E8C15A',
+  '--radius-sm': '12px',
+  '--radius-md': '16px',
   '--radius-pill': '999px',
   '--space-1': '4px',
   '--space-2': '8px',
@@ -63,8 +74,7 @@ const REQUIRED: Record<string, string> = {
   '--space-5': '24px',
   '--space-6': '32px',
   '--type-caption': '13px',
-  '--type-quiet': '11px',
-  '--type-label': '14px',
+  '--type-label': '15px',
   '--type-body': '17px',
   '--type-title': '22px',
   '--type-prompt-min': '28px',
@@ -81,6 +91,8 @@ for (const [name, value] of Object.entries(REQUIRED)) {
   assert(decl(name)?.toLowerCase() === value.toLowerCase(), `${name} is ${value}`)
 }
 
+assert(!tokens.includes('--type-quiet'), '11px quiet type is gone')
+assert(tokens.includes('#1B1A17'), 'dark catalog twin is warm near-black')
 assert(decl('--pin-origin') !== null, 'origin pin token exists')
 assert(decl('--pin-insertion') !== null, 'insertion pin token exists')
 assert(decl('--bg') === 'var(--surface-base)', 'old --bg is only an alias')
@@ -196,13 +208,14 @@ assert(cssBare.includes('var(--motion-base)'), 'motion uses --motion-base')
 assert(css.includes('prefers-reduced-motion'), 'motion respects prefers-reduced-motion')
 assert(css.includes('prefers-reduced-transparency'), 'glass falls back to an opaque surface')
 
-assert(tapCueFor('type') === 'Tap to type', 'type-it cue stays Tap to type')
+assert(tapCueFor('type') === 'Tap the word to type', 'type-it cue is Tap the word to type')
 assert(tapCueFor('tap') === 'Tap the model', 'tap-it cue is Tap the model')
 assert(tapCueFor('tap') !== tapCueFor('type'), 'tap and type cues differ')
+assert(!tapCueFor('tap').toLowerCase().includes('type'), 'tap-it never says type')
 assert(main.includes("tapCueFor(mode === 'tap' ? 'tap' : 'type')"), 'the HUD switches the cue per step')
-assert(main.includes("mode !== 'choice'"), 'a choice question does not show Tap to type')
-assert(main.includes('>Tap to type<'), 'the type-it markup still starts as Tap to type')
-assert(block('.tap-hint').includes('text-transform: uppercase'), 'the cue renders as TAP TO TYPE / TAP THE MODEL')
+assert(main.includes("mode !== 'choice'"), 'a choice question does not show the type cue')
+assert(main.includes('>Tap the word to type<'), 'the type-it markup starts as Tap the word to type')
+assert(!main.includes('>Tap to type<'), 'the old Tap to type cue is gone')
 
 assert(untypedLetterClass('hint', 0) === 'tw-hint', 'first hint letter is the highlight class')
 assert(untypedLetterClass('hint', 1) === 'tw-blank', 'later hint letters stay blanks')

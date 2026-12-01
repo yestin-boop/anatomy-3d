@@ -598,7 +598,7 @@ const sceneSrc = readFileSync(new URL('../src/scene/ThoraxScene.ts', import.meta
 assert(mainSrc.includes('id="btn-muscle-actions-learn"') && mainSrc.includes('id="btn-muscle-actions-quiz"'), 'Sport has separate Learn and Quiz entry points')
 assert(mainSrc.includes('id="btn-ankle-case-learn"') && mainSrc.includes('id="btn-ankle-case-quiz"'), 'ankle has separate Learn and Quiz entry points')
 assert(mainSrc.includes('id="btn-hamstring-case-learn"') && mainSrc.includes('id="btn-hamstring-case-quiz"'), 'hamstring has separate Learn and Quiz entry points')
-assert(!mainSrc.includes('Start quiz'), 'the last learn card does not say Start quiz')
+assert(mainSrc.includes('>Start quiz<'), 'the last learn card offers Start quiz')
 assert(mainSrc.includes('function jumpFromLearnToQuiz'), 'an optional jump from Learn to Quiz exists')
 const advance = mainSrc.slice(mainSrc.indexOf('function advanceCaseLearn'), mainSrc.indexOf('function jumpFromLearnToQuiz'))
 assert(!advance.includes('startStudyQuiz') && !advance.includes('startAnkleQuiz'), 'finishing Learn does not auto-start the quiz')
@@ -620,9 +620,8 @@ assert(
   `start menu keeps its sections, got ${menuHeadings.join('|')}`,
 )
 const sportSkip = cssSrc.slice(cssSrc.indexOf('html.touch-quiz.sport-quiz:not(.phone-landscape) .skip-btn'))
-assert(sportSkip.slice(0, 360).includes('min-height: var(--target-compact)'), 'phone Sport Skip uses the 32px compact target')
-assert(sportSkip.slice(0, 360).includes('padding: 2px 8px'), 'phone Sport Skip padding is tighter')
-assert(sportSkip.slice(0, 360).includes('font-size: var(--type-quiet)'), 'phone Sport Skip type is quieter')
+assert(sportSkip.slice(0, 400).includes('min-height: var(--target-min)'), 'phone Sport Skip stays a 44px target')
+assert(sportSkip.slice(0, 400).includes('font-size: var(--type-caption)'), 'phone Sport Skip uses the caption floor')
 assert(cssSrc.includes('min-height: var(--target-min)'), 'the base Skip target stays 44px')
 assert(
   cssSrc.includes('html.touch-quiz:not(.phone-landscape) .chrome--top:not(.is-view) .pill'),
