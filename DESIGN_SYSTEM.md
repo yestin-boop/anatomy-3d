@@ -85,7 +85,7 @@ Motion is 150ms and 250ms, ease `cubic-bezier(0.2, 0.8, 0.2, 1)`. `prefers-reduc
 
 ## Surfaces
 
-Text sits on opaque paper or opaque `--lab-panel`. There is no glass on the catalog, the reading sheet, or the lab panels. A short fade at the foot of the model is allowed when the keyboard lifts the word into the mesh. The type-it word stays on the open charcoal well, not on a card.
+Text sits on opaque paper or opaque `--lab-panel`. There is no glass on the catalog, the reading sheet, or the lab panels. Quiz and type-it have no fade or veil over the model. The type-it word stays on the open charcoal well, not on a card.
 
 ## One primary
 
@@ -102,7 +102,7 @@ Start is not on the Lessons segment. It is disabled at 0 with the existing reaso
 
 ## Type-it word
 
-The answer is a typographic word: 28–34px, weight 700, landscape floor 24px, floating on the open charcoal well so the model shows through. Memory’s empty state is a caret only — no dash, mark, or box line. Typing paints large letters. See-it and hint letters, and anything the learner has typed, wrap as text. A wrong answer is still the large word plus “It was \<name\>.” The prompt is not a card. On a phone the progress line sits in the top chrome with Menu and the look control, not in a second pill over the model. Phone Go / Enter checks. Desktop keeps a filled Check. Skip stays “Skip · show answer.”
+The answer is a typographic word: 28–34px, weight 700, landscape floor 24px, floating on the open charcoal well so the model shows through, with no fade layer. Memory’s empty and remaining letters are typographic underscore marks, one per letter, with a caret at the first untyped letter — not a filled pill, a box grid, or a connected hangman line. Typing paints large letters. See-it and hint letters, and anything the learner has typed, wrap as text. A wrong answer is still the large word plus “It was \<name\>.” The prompt is not a card. On a phone the progress line sits in the top chrome with Menu and the look control, not in a second pill over the model. Phone Go / Enter checks. Desktop keeps a filled Check. Skip stays “Skip · show answer.”
 
 ## Chrome follows the room
 

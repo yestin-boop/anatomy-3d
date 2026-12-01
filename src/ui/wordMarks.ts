@@ -47,9 +47,11 @@ function escapeWord(text: string): string {
 }
 
 /**
- * Typographic type-it word on the open well. Memory’s empty state is a caret
- * only — no dash or mark line. Typing paints large letters. See-it and hint
- * still show their letters as text. Not a box grid, and not underscore marks.
+ * Typographic type-it word on the open well. Memory blanks are one
+ * underscore-shaped mark per letter, with a caret at the first untyped
+ * letter. The model shows through — no fade layer. See-it and hint still
+ * show their letters as text. Not a box grid, a filled pill, or a connected
+ * hangman line.
  */
 export function typedWordMarkup(
   answer: string,
@@ -84,12 +86,13 @@ export function typedWordMarkup(
     } else {
       const cls = untypedClass(letterIdx)
       if (cls === 'tw-blank') {
+        flushSpace()
         if (!caretPlaced) {
-          flushSpace()
-          html += `<span class="tw-caret"></span>`
+          html += `<span class="tw-mark tw-caret"></span>`
           caretPlaced = true
+        } else {
+          html += `<span class="tw-mark"></span>`
         }
-        // Remaining memory letters stay unpainted so the model stays visible.
       } else {
         flushSpace()
         const inner = escapeWord(ch.toLowerCase())
