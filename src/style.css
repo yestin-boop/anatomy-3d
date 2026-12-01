@@ -2185,9 +2185,9 @@ html.touch-quiz.phone-landscape.ankle-case .target-word {
   --border-subtle: var(--rule);
   --border-strong: var(--rule-strong);
   --border-faint: var(--rule);
-  --accent: var(--accent-paper);
+  --accent: var(--accent-link);
   --text-on-accent: var(--text-on-accent-paper);
-  --focus-ring: 0 0 0 2px var(--accent-paper);
+  --focus-ring: 0 0 0 2px var(--accent-link);
   --shadow-panel: none;
   --shadow-primary: none;
   background: transparent;
@@ -2298,7 +2298,7 @@ html.touch-quiz.phone-landscape.ankle-case .target-word {
   background: var(--paper-raised);
   transition: transform var(--motion-fast) var(--ease-out);
 }
-#mode-combined.mode-card--on .switch-ui { background: var(--accent-paper); }
+#mode-combined.mode-card--on .switch-ui { background: var(--accent-link); }
 #mode-combined.mode-card--on .switch-ui::after { transform: translateX(20px); }
 
 .module-row {
@@ -2341,12 +2341,12 @@ html.touch-quiz.phone-landscape.ankle-case .target-word {
 }
 .module-row.is-learned .mode-title::after {
   content: " ✓";
-  color: var(--accent-paper);
+  color: var(--accent-link);
   font-weight: 600;
 }
 .module-row.is-continue .module-copy .mode-title::before {
   content: "Continue · ";
-  color: var(--accent-paper);
+  color: var(--accent-link);
   font-weight: 600;
   font-size: var(--type-caption);
 }
@@ -2362,12 +2362,16 @@ html.touch-quiz.phone-landscape.ankle-case .target-word {
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--accent-paper);
+  color: var(--accent-link);
   font: 600 var(--type-label)/1 var(--font);
+}
+.menu-overlay .start-btn {
+  background: var(--accent-paper);
+  color: var(--text-on-accent-paper);
 }
 .module-btn--quiet .module-done {
   margin-left: var(--space-1);
-  color: var(--accent-paper);
+  color: var(--accent-link);
 }
 .module-actions { position: static; }
 

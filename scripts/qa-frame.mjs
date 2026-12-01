@@ -616,6 +616,7 @@ async function assertRedesign(cdp) {
       startDisplay,
       startText: start.textContent,
       quizText: quiz.textContent.replace(/\\s+/g, ' ').trim(),
+      quizColor: getComputedStyle(quiz).color,
       quizBg,
       acl: title ? title.textContent.trim() : '',
       groups,
@@ -633,7 +634,7 @@ async function assertRedesign(cdp) {
   note('phone lessons', 'opens on Lessons', lessons.segment === 'lessons', lessons.segment)
   note('phone lessons', 'paper ground', lessons.bg === paper, lessons.bg)
   note('phone lessons', 'Start is not on Lessons', lessons.startDisplay === 'none', lessons.startDisplay)
-  note('phone lessons', 'Quiz is trailing text', lessons.quizText.startsWith('Quiz') && lessons.quizBg === 'rgba(0, 0, 0, 0)', lessons.quizText + ' ' + lessons.quizBg)
+  note('phone lessons', 'Quiz is trailing text', lessons.quizText.startsWith('Quiz') && lessons.quizBg === 'rgba(0, 0, 0, 0)' && lessons.quizColor === 'rgb(22, 58, 95)', lessons.quizText + ' ' + lessons.quizColor)
   note('phone lessons', 'ACL row is present', lessons.acl.startsWith('ACL rupture'), lessons.acl)
   note('phone lessons', 'rehab groups', lessons.groups.join('|') === 'Prevention|Ankle & foot|Thigh|Knee', lessons.groups.join('|'))
   await saveShot(cdp, 'redesign-phone-lessons')
@@ -863,7 +864,25 @@ async function assertRedesign(cdp) {
   lessons = await cdp.evaluate(lessonsProbe)
   note('phone lessons dark', 'warm near-black catalog', lessons.bg === paperDark, lessons.bg)
   note('phone lessons dark', 'still Lessons, Start hidden', lessons.segment === 'lessons' && lessons.startDisplay === 'none', lessons.segment)
+  note('phone lessons dark', 'Quiz is steel', lessons.quizColor === 'rgb(143, 183, 224)', lessons.quizColor)
   await saveShot(cdp, 'redesign-phone-lessons-dark')
+  await cdp.evaluate(`document.querySelector('#menu-scroll').scrollTop = 0; document.querySelector('#tab-drill').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`)
+  const drillDark = await cdp.evaluate(`(() => {
+    const start = document.querySelector('#start-btn')
+    const memory = document.querySelector('#mode-memory')
+    const all = document.querySelector('#preset-all') || document.querySelector('.filter-chip--on')
+    return {
+      startText: start.textContent.trim(),
+      startBg: getComputedStyle(start).backgroundColor,
+      startFg: getComputedStyle(start).color,
+      memoryBorder: getComputedStyle(memory).borderTopColor,
+      filterBorder: all ? getComputedStyle(all).borderTopColor : '',
+    }
+  })()`)
+  const steel = 'rgb(143, 183, 224)'
+  note('phone drill dark', 'Start stays navy with a cream label', drillDark.startText === 'Start · 86 bones' && drillDark.startBg === 'rgb(22, 58, 95)' && drillDark.startFg === 'rgb(248, 246, 240)', `${drillDark.startText} ${drillDark.startBg} ${drillDark.startFg}`)
+  note('phone drill dark', 'Memory and filter rings are steel', drillDark.memoryBorder === steel && drillDark.filterBorder === steel, `${drillDark.memoryBorder} ${drillDark.filterBorder}`)
+  await saveShot(cdp, 'redesign-phone-drill-dark')
 
   await setScheme(cdp, 'light')
   await setViewport(cdp, 1440, 900, false)

@@ -15,6 +15,7 @@
   --rule-strong: rgba(28, 26, 22, 0.22);
   --paper-hover: rgba(28, 26, 22, 0.05);
   --accent-paper: #163A5F;
+  --accent-link: #163A5F;
   --text-on-accent-paper: #F8F6F0;
 
   /* Learn reading sheet. Always the light paper, even in the dark catalog. */
@@ -140,6 +141,8 @@
     --rule: rgba(241, 238, 230, 0.14);
     --rule-strong: rgba(241, 238, 230, 0.28);
     --paper-hover: rgba(241, 238, 230, 0.06);
+    /* Text links and selection rings. Filled buttons stay navy. */
+    --accent-link: #8FB7E0;
   }
 }
 
@@ -153,4 +156,5 @@ html.catalog-dark {
   --rule: rgba(241, 238, 230, 0.14);
   --rule-strong: rgba(241, 238, 230, 0.28);
   --paper-hover: rgba(241, 238, 230, 0.06);
+  --accent-link: #8FB7E0;
 }

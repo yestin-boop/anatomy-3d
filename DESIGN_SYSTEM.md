@@ -20,8 +20,9 @@ Locked 1 Dec 2026. Two rooms, one type scale. The catalog is a workbook. The lab
 | Body / meta | `--ink-secondary` | `#5C574E` |
 | Eyebrow | `--ink-tertiary` | `#4F4B44` |
 | Hairline | `--rule` | `rgba(28, 26, 22, 0.12)` |
-| Primary | `--accent-paper` | `#163A5F` |
-| Label on primary | `--text-on-accent-paper` | `#F8F6F0` |
+| Filled button | `--accent-paper` | `#163A5F` |
+| Label on the filled button | `--text-on-accent-paper` | `#F8F6F0` |
+| Text link and selection ring | `--accent-link` | `#163A5F` |
 
 ## Catalog — dark twin
 
@@ -34,7 +35,8 @@ Same roles. Warm near-black, not the old HUD black.
 | `--ink` | `#F1EEE6` |
 | `--ink-secondary` | `#C4BFB5` |
 | `--ink-tertiary` | `#A39E94` |
-| Primary | navy `#163A5F` with a cream label, or steel for a text link |
+| Filled button | navy `#163A5F` with a cream `#F8F6F0` label |
+| Text link and selection ring | `--accent-link` `#8FB7E0` |
 
 Applied with `prefers-color-scheme: dark`. `html.catalog-dark` forces the same twin.
 
