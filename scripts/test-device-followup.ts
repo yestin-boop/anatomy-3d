@@ -85,6 +85,16 @@ assert(design.includes('underscore marks'), 'the design system describes typogra
 assert(design.includes('12px'), 'the design system names the scroll slop')
 assert(main.includes('Skip · show answer'), 'Skip wording stays')
 
+const shortEmpty = typedWordMarkup('tibia', '', -1, () => 'tw-blank')
+assert((shortEmpty.html.match(/tw-mark/g) || []).length === 5, 'a short empty word still has one mark per letter')
+assert((shortEmpty.html.match(/tw-caret|tw-cursor/g) || []).length === 1, 'a short empty word still has a leading caret')
+assert(!shortEmpty.html.includes('_'), 'a short empty word does not paint an underscore character')
+
+assert(!main.includes("playHud.hidden = phase !== 'quiz'"), 'the typing HUD stays hidden while a case model loads')
+assert(main.includes('concealPlayHudForLoad('), 'case entry clears a stale prompt before the model loads')
+assert(!main.includes('sideViews.hidden = false'), 'drill does not turn leftover side canvases on')
+assert(/\.side-views\s*\{[^}]*display:\s*none/.test(css), 'side canvases stay hidden on desktop as well as phone')
+
 if (failed > 0) {
   console.error(`${failed} failed, ${passed} passed`)
   process.exit(1)

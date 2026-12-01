@@ -2018,7 +2018,7 @@ async function startSession(): Promise<void> {
   viewFilters.hidden = true
   viewFilters.classList.remove('is-quiz')
   syncLookButtons()
-  sideViews.hidden = false
+  sideViews.hidden = true
   updateHud()
   // Raise the native keyboard in this user gesture, before any model-load
   // await, which would drop iOS's permission to show it.
@@ -3754,6 +3754,23 @@ function renderLearnCard(): void {
   else scene.holdAnklePose(0)
 }
 
+/** Hide the typing HUD and wipe the previous prompt so a model load cannot
+ *  show the last question, or hide Check / Skip under that stale copy. */
+function concealPlayHudForLoad(): void {
+  playHud.hidden = true
+  targetWord.replaceChildren()
+  targetWord.classList.remove('reveal', 'is-long')
+  typeLabel.textContent = ''
+  glossLine.textContent = ''
+  glossLine.classList.remove('show', 'is-wrong', 'is-correct')
+  typeChoices.hidden = true
+  typeChoices.replaceChildren()
+  promptBlock.classList.remove('is-choice', 'is-revealing', 'is-missed', 'is-shaking')
+  tapHint.classList.remove('is-visible')
+  hiddenInput.value = ''
+  syncSkipButton()
+}
+
 async function startAnkleCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0): Promise<void> {
   void unlockAudio()
   if (scene.isKneeCase()) scene.exitKneeCase()
@@ -3783,7 +3800,7 @@ async function startAnkleCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0): P
   hiddenInput.value = ''
   document.documentElement.classList.add('ankle-case')
   menuOverlay.hidden = true
-  playHud.hidden = phase !== 'quiz'
+  concealPlayHudForLoad()
   viewPanel.hidden = true
   chromeTop.hidden = false
   chromeTop.classList.remove('is-view')
@@ -3843,7 +3860,7 @@ async function startHighAnkleCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0
   state.attempts = 0
   hiddenInput.value = ''
   menuOverlay.hidden = true
-  playHud.hidden = phase !== 'quiz'
+  concealPlayHudForLoad()
   viewPanel.hidden = true
   chromeTop.hidden = false
   chromeTop.classList.remove('is-view')
@@ -3903,7 +3920,7 @@ async function startAchillesCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0)
   state.attempts = 0
   hiddenInput.value = ''
   menuOverlay.hidden = true
-  playHud.hidden = phase !== 'quiz'
+  concealPlayHudForLoad()
   viewPanel.hidden = true
   chromeTop.hidden = false
   chromeTop.classList.remove('is-view')
@@ -3963,7 +3980,7 @@ async function startLisfrancCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0)
   state.attempts = 0
   hiddenInput.value = ''
   menuOverlay.hidden = true
-  playHud.hidden = phase !== 'quiz'
+  concealPlayHudForLoad()
   viewPanel.hidden = true
   chromeTop.hidden = false
   chromeTop.classList.remove('is-view')
@@ -4043,7 +4060,7 @@ async function startAclCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0): Pro
   state.attempts = 0
   hiddenInput.value = ''
   menuOverlay.hidden = true
-  playHud.hidden = phase !== 'quiz'
+  concealPlayHudForLoad()
   viewPanel.hidden = true
   chromeTop.hidden = false
   chromeTop.classList.remove('is-view')
@@ -4127,7 +4144,7 @@ async function startStudyCase(
   caseReplay.textContent = 'Replay'
   targetWord.classList.remove('is-long')
   menuOverlay.hidden = true
-  playHud.hidden = phase !== 'quiz'
+  concealPlayHudForLoad()
   viewPanel.hidden = true
   chromeTop.hidden = false
   chromeTop.classList.remove('is-view')
