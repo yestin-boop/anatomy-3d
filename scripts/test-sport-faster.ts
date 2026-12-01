@@ -75,8 +75,8 @@ assert(rehabBlock.includes('>Injury prevention<') && rehabBlock.includes('>ACL r
 
 const titles = [...sportBlock.matchAll(/<span class="mode-title">([^<]+)<\/span>/g)].map((match) => match[1])
 assert(
-  titles.join('|') === 'Muscle actions|The demands of the sport|Getting faster',
-  `sport catalog order stays Muscle actions, demands, then this row, got ${titles.join('|')}`,
+  titles.slice(0, 3).join('|') === 'Muscle actions|The demands of the sport|Getting faster',
+  `Getting faster stays the second Sport performance row, got ${titles.join('|')}`,
 )
 
 for (const file of [
@@ -326,8 +326,8 @@ assert(activityFace(revision, 'demands-learn').label === 'Learn', 'a demands mar
 assert(activityFace(revision, 'actions-learn').label === 'Learn', 'a Muscle actions mark is unchanged')
 
 assert(
-  mainSrc.includes("const BOOK_READ_CASES = new Set<CaseKind>(['demands', 'faster'])"),
-  'Learn and Quiz for this module use the shared book flag',
+  mainSrc.includes("const BOOK_READ_CASES = new Set<CaseKind>(['demands', 'faster', 'stronger'])"),
+  'Learn and Quiz for this module stay on the shared book flag',
 )
 assert(mainSrc.includes("if (kind === 'faster') return 'Getting faster'"), 'the book mast names this lesson')
 assert(css.includes('html.book-read .stage') && css.includes('max-width: 40rem'), 'the book view still hides the stage inside a 40rem column')
