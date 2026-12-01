@@ -2461,6 +2461,37 @@ html.touch-quiz.phone-landscape .target-word,
 html.touch-quiz.phone-landscape.ankle-case .target-word {
   font-size: var(--type-prompt-landscape);
 }
+/* Empty letters stay in the same 28–34px word. An underscore glyph is only
+   a hairline, so each blank is a letter-height slot and the caret is a bar. */
+.target-word .tw-blank {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  width: 0.62em;
+  height: 0.92em;
+  margin: 0 0.06em;
+  vertical-align: -0.06em;
+  color: transparent;
+  letter-spacing: 0;
+  line-height: 1;
+}
+.target-word .tw-blank::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--text-tertiary);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.target-word .tw-blank.tw-caret::after {
+  left: 0.16em;
+  right: auto;
+  top: 0.14em;
+  bottom: 0.14em;
+  width: 2px;
+  height: auto;
+  background: var(--text-primary);
+}
 .type-label { display: none; }
 .tap-hint {
   text-transform: none;
@@ -2515,6 +2546,20 @@ html.touch-quiz .prompt-block.is-missed .check-btn { display: inline-flex !impor
 html.keyboard-open .hud::after {
   bottom: var(--keyboard-inset, 0px);
   height: 200px;
+}
+/* The word stays on the open void. When it meets the mesh, dissolve only
+   the foot of the model. The prompt itself is not a card. */
+.prompt-block::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  top: -72px;
+  bottom: 0;
+  background: var(--lab-fade-foot);
+  pointer-events: none;
 }
 .hud > * { position: relative; z-index: 1; }
 .prompt-block:has(.tw-wrong-icon) .gloss-line.is-wrong::before { content: none; }

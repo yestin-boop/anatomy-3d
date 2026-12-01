@@ -117,6 +117,8 @@
   --menu-wash: none;
   --side-glow: none;
   --lab-fade: linear-gradient(to top, #12141A, rgba(18, 20, 26, 0));
+  /* Solid behind the type line, then a short dissolve above it. */
+  --lab-fade-foot: linear-gradient(to top, #12141A 0, #12141A calc(100% - 72px), rgba(18, 20, 26, 0) 100%);
 
   /* Thin compat layer for the previous names. Do not use these in new rules. */
   --bg: var(--surface-base);

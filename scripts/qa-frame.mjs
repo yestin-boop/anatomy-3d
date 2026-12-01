@@ -789,16 +789,26 @@ async function assertRedesign(cdp) {
     const word = document.querySelector('#target-word')
     const prompt = document.querySelector('.prompt-block')
     const style = getComputedStyle(word)
+    const blank = word.querySelector('.tw-blank')
+    const blankBox = blank ? blank.getBoundingClientRect() : { height: 0, width: 0 }
+    if (!document.getElementById('qa-caret')) {
+      const hold = document.createElement('style')
+      hold.id = 'qa-caret'
+      hold.textContent = '.tw-caret::after,.tw-cursor{animation:none!important;opacity:1!important}'
+      document.head.appendChild(hold)
+    }
     return {
       text: word.textContent,
       slots: word.querySelectorAll('.tw-blank, .tw-caret').length,
       size: parseFloat(style.fontSize),
+      slotH: Math.round(blankBox.height),
+      slotW: Math.round(blankBox.width),
       bg: getComputedStyle(prompt).backgroundColor,
       radius: getComputedStyle(prompt).borderRadius,
       cue: document.querySelector('#tap-hint').textContent.trim(),
     }
   })()`)
-  note('phone type-it', 'large empty word', emptyWord.size >= 28 && emptyWord.size <= 34 && (/_/.test(emptyWord.text) || emptyWord.slots > 0), `${emptyWord.size} slots ${emptyWord.slots} ${emptyWord.text}`)
+  note('phone type-it', 'large empty word', emptyWord.size >= 28 && emptyWord.size <= 34 && emptyWord.slotH >= 22 && emptyWord.slotW >= 12 && (/_/.test(emptyWord.text) || emptyWord.slots > 0), `${emptyWord.size}px slot ${emptyWord.slotW}x${emptyWord.slotH} ${emptyWord.text}`)
   note('phone type-it', 'open charcoal, no card', emptyWord.bg === 'rgba(0, 0, 0, 0)' && emptyWord.radius === '0px', `${emptyWord.bg} ${emptyWord.radius}`)
   await saveShot(cdp, 'redesign-phone-typeit-empty')
 
@@ -876,13 +886,23 @@ async function assertRedesign(cdp) {
   const deskType = await cdp.evaluate(`(() => {
     const check = document.querySelector('#check-btn')
     const word = document.querySelector('#target-word')
+    const blank = word.querySelector('.tw-blank')
+    const blankBox = blank ? blank.getBoundingClientRect() : { height: 0, width: 0 }
+    if (!document.getElementById('qa-caret')) {
+      const hold = document.createElement('style')
+      hold.id = 'qa-caret'
+      hold.textContent = '.tw-caret::after,.tw-cursor{animation:none!important;opacity:1!important}'
+      document.head.appendChild(hold)
+    }
     return {
       check: check.textContent.trim(),
       hidden: check.hidden,
       size: parseFloat(getComputedStyle(word).fontSize),
+      slotH: Math.round(blankBox.height),
+      slotW: Math.round(blankBox.width),
     }
   })()`)
-  note('desktop type-it', 'filled Check and a large word', deskType.check === 'Check' && deskType.hidden === false && deskType.size >= 28, JSON.stringify(deskType))
+  note('desktop type-it', 'filled Check and a large word', deskType.check === 'Check' && deskType.hidden === false && deskType.size >= 28 && deskType.slotH >= 22, JSON.stringify(deskType))
   await saveShot(cdp, 'redesign-desktop-typeit')
 
   await cdp.evaluate(`window.__anatomyQA.showAcl('triad')`, true)
