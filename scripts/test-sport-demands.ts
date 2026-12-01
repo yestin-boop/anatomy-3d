@@ -363,8 +363,8 @@ assert(typeStep('type-anaerobic-example').hint === 'Two middle-distance track ev
 assert(!/lecture|on the same slide/i.test(typeStep('type-atp-duration').reveal), 'Q7 reveal drops the lecture example')
 assert(!/lecture|on the same slide/i.test(typeStep('type-anaerobic-example').reveal), 'Q10 reveal drops the lecture')
 assert(
-  mainSrc.includes("const BOOK_READ_CASES = new Set<CaseKind>(['demands'])"),
-  'the book flag is reusable and this module is the only one on it',
+  mainSrc.includes("const BOOK_READ_CASES = new Set<CaseKind>(['demands', 'faster'])"),
+  'the book flag stays reusable, and Getting faster joins this lesson on it',
 )
 assert(
   /if \(book\) \{\s*if \(scene\.isStudyCase\(\)\) scene\.exitStudyCase\(\)/.test(mainSrc) &&
