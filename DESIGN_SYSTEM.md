@@ -93,7 +93,7 @@ Text sits on opaque paper or opaque `--lab-panel`. There is no glass on the cata
 |---|---|---|
 | Lessons | The row opens Learn | Quiz is trailing text |
 | Drill | Start · N bones or muscles | Filters, modes, the Run all three levels switch |
-| View | Tap the model | Search, the filter tray, Menu |
+| View | Tap the model | Search, the settings button, Menu |
 | Learn | Next, or Start quiz on the last card | Back |
 | Type-it, phone | The word and keyboard Go / Enter | Skip · show answer. Next appears after a wrong answer |
 | Type-it, desktop | Check | Skip · show answer |
@@ -102,7 +102,7 @@ Start is not on the Lessons segment. It is disabled at 0 with the existing reaso
 
 ## Type-it word
 
-The answer is a typographic word: 28–34px, weight 700, landscape floor 24px, on the open charcoal well. The empty state is a caret in that word. It is not a row of letter boxes, and it is not underscore or dash glyphs (a 28px underscore is only a hairline). Untyped blanks draw nothing. See-it and hint letters, and anything the learner has typed, wrap as text. A wrong answer is still the large word plus “It was \<name\>.” The prompt is not a card. Phone Go / Enter checks. Desktop keeps a filled Check.
+The answer is a typographic word: 28–34px, weight 700, landscape floor 24px, on the open charcoal well. The empty state is one filled mark per letter, with the word’s spaces kept, plus a caret. Typing replaces a mark with a letter. It is not a row of letter boxes, and it is not underscore or dash glyphs (a 28px underscore is only a hairline). See-it and hint letters, and anything the learner has typed, wrap as text. A wrong answer is still the large word plus “It was \<name\>.” The prompt is not a card. On a phone the progress line sits in the top chrome with Menu and the look control, not in a second pill over the model. Phone Go / Enter checks. Desktop keeps a filled Check. Skip stays “Skip · show answer.”
 
 ## Chrome follows the room
 
@@ -113,12 +113,17 @@ The answer is a typographic word: 28–34px, weight 700, landscape floor 24px, o
 | Catalog, light | `#F3EFE6` | `default` (dark icons, opaque) | paper `#F3EFE6` |
 | Catalog, dark | `#1B1A17` | light icons | `#1B1A17` |
 | Lab, including Learn’s model well | `#12141A` | light icons | `#12141A` |
+| Lab, View sheet open | `#1C1F28` | light icons | `#1C1F28` |
 
-`black-translucent` blurs the installed Web App title when the colour behind the status bar is not the page colour. The light catalog uses `default` so the title stays sharp. Dark rooms may use `black-translucent` only because the page background is the same flat colour as `theme-color`.
+`black-translucent` blurs the installed Web App title when the colour behind the status bar is not the page colour. The light catalog uses `default`. The title is ink `#1C1A16` and starts below the status-bar inset, on an opaque paper strip, so a translucent bar cannot frost it. Dark rooms may use `black-translucent` only because the page background is the same flat colour as `theme-color`.
 
 The manifest `background_color` stays `#0B0D12` for the splash. The Home Screen icon stays `#0B0D12` + `#7CC4FF`.
 
-The surface that reaches the bottom — the catalog, the View filter + selection dock, the Learn sheet — pads with `env(safe-area-inset-bottom)`. The home indicator sits on that surface. The View dock is one `#1C1F28` panel pinned to the bottom edge, not a floating island.
+The catalog column uses the same 22px inset on the left and the right. Start sits in a bottom dock whose padding includes `safe-area-inset-bottom`. Both Quick filter rows stay above that dock.
+
+View does not keep the filter dock on screen. A 44×44 settings button sits at the bottom right, on the lab ground, just above the home indicator. It opens a full-width `#1C1F28` sheet of the grouped filters. Dismiss it with the button, a downward swipe, or a tap on the model. A selected structure still raises its own sheet, and the button moves up above that sheet. Filters are not placed inside the selection sheet.
+
+iOS paints the home-indicator band from `theme-color`, outside the layout box. An idle lab keeps `#12141A`. An open View sheet sets `theme-color` and the page background to `#1C1F28`, and the sheet itself is `position: fixed` with padding through `safe-area-inset-bottom`. The home indicator sits on that surface. Emulated stills that draw the home pill inside the layout box are not installed-Web-App proof.
 
 ## Scroll and tap
 

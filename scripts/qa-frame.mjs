@@ -683,6 +683,20 @@ async function assertRedesign(cdp) {
       searchW: Math.round(box.width),
       filtersHidden: filters.hidden,
       filterCount: filters.querySelectorAll('.view-filter-btn').length,
+      settings: (() => {
+        const btn = document.querySelector('#view-settings')
+        const box = btn.getBoundingClientRect()
+        const style = getComputedStyle(btn)
+        return {
+          hidden: btn.hidden,
+          w: Math.round(box.width),
+          h: Math.round(box.height),
+          right: Math.round(window.innerWidth - box.right),
+          bg: style.backgroundColor,
+          shadow: style.boxShadow,
+        }
+      })(),
+      handleDisplay: getComputedStyle(document.querySelector('.view-panel-handle')).display,
       attrDisplay: attrStyle.display,
       credit: (() => {
         const credit = document.querySelector('.view-credit')
@@ -695,9 +709,9 @@ async function assertRedesign(cdp) {
     }
   })()`)
   note('phone view', 'search is on screen', viewIdle.searchH >= 44 && viewIdle.searchTop < 80 && viewIdle.searchW > 120, JSON.stringify(viewIdle))
-  note('phone view', 'filters are in one tray', viewIdle.filtersHidden === false && viewIdle.filterCount >= 8, String(viewIdle.filterCount))
+  note('phone view', 'settings button, filters collapsed', viewIdle.filtersHidden === true && viewIdle.settings.hidden === false && viewIdle.settings.w >= 44 && viewIdle.settings.h >= 44 && viewIdle.settings.right >= 12 && viewIdle.settings.right <= 28 && viewIdle.settings.bg === rgb('1C1F28') && (viewIdle.settings.shadow === 'none' || viewIdle.settings.shadow === ''), JSON.stringify(viewIdle.settings))
+  note('phone view', 'no idle tap bar', viewIdle.handleDisplay === 'none', viewIdle.handleDisplay)
   note('phone view', 'attribution is not the floating footer', viewIdle.attrDisplay === 'none', viewIdle.attrDisplay)
-  note('phone view', 'credit sits under the sheet handle', viewIdle.credit && viewIdle.credit.top >= viewIdle.credit.handleBottom - 2, JSON.stringify(viewIdle.credit))
   await saveShot(cdp, 'redesign-phone-view')
   await cdp.evaluate(`window.__anatomyQA.showView('muscles', 'deltoid')`, true)
   await delay(500)
@@ -715,6 +729,8 @@ async function assertRedesign(cdp) {
       bg: getComputedStyle(body).backgroundColor,
       creditTop: Math.round(creditBox.top),
       nameTop: Math.round(nameBox.top),
+      buttonBottom: Math.round(document.querySelector('#view-settings').getBoundingClientRect().bottom),
+      filtersHidden: document.querySelector('#view-filters').hidden,
       inner: window.innerHeight,
     }
   })()`)
@@ -722,6 +738,7 @@ async function assertRedesign(cdp) {
   note('phone view selected', 'title 22 and body 17', viewSel.titleSize === 22 && viewSel.descSize === 17, `${viewSel.titleSize}/${viewSel.descSize}`)
   note('phone view selected', 'opaque lab panel', viewSel.bg === rgb('1C1F28'), viewSel.bg)
   note('phone view selected', 'credit sits in the lower sheet', viewSel.creditTop > viewSel.nameTop, `${viewSel.creditTop} vs ${viewSel.nameTop}`)
+  note('phone view selected', 'settings button sits above the sheet', viewSel.filtersHidden === true && viewSel.buttonBottom <= viewSel.nameTop + 8, `${viewSel.buttonBottom} vs ${viewSel.nameTop}`)
   await saveShot(cdp, 'redesign-phone-view-deltoid')
 
   await cdp.evaluate(`window.__anatomyQA.showAcl('triad')`, true)
@@ -801,18 +818,19 @@ async function assertRedesign(cdp) {
     }
     return {
       text: word.textContent,
-      blanks: word.querySelectorAll('.tw-blank').length,
+      marks: word.querySelectorAll('.tw-mark').length,
       size: parseFloat(style.fontSize),
       weight: style.fontWeight,
-      caretH: Math.round(caretBox.height),
-      caretW: Math.round(caretBox.width),
+      caretH: caretBar ? parseFloat(caretBar.height) : 0,
+      markH: caret ? parseFloat(getComputedStyle(caret).height) : 0,
+      markW: caret ? parseFloat(getComputedStyle(caret).width) : 0,
       barW: caretBar ? parseFloat(caretBar.width) : 0,
       bg: getComputedStyle(prompt).backgroundColor,
       radius: getComputedStyle(prompt).borderRadius,
       cue: document.querySelector('#tap-hint').textContent.trim(),
     }
   })()`)
-  note('phone type-it', 'caret in a large word, no slots', emptyWord.size >= 28 && emptyWord.size <= 34 && emptyWord.weight === '700' && emptyWord.caretH >= 22 && emptyWord.caretW <= 8 && emptyWord.barW <= 4 && emptyWord.blanks === 1 && !/_/.test(emptyWord.text), `${emptyWord.size}px caret ${emptyWord.caretW}x${emptyWord.caretH} bar ${emptyWord.barW} ${JSON.stringify(emptyWord.text)}`)
+  note('phone type-it', 'marks and a caret, no slots', emptyWord.size >= 28 && emptyWord.size <= 34 && emptyWord.weight === '700' && emptyWord.marks === 5 && emptyWord.caretH >= 18 && emptyWord.markH >= 4 && emptyWord.markW >= 8 && emptyWord.barW <= 4 && !/_/.test(emptyWord.text), `${emptyWord.size}px marks ${emptyWord.marks} bar ${emptyWord.barW}x${emptyWord.caretH} ${JSON.stringify(emptyWord.text)}`)
   note('phone type-it', 'open charcoal, no card', emptyWord.bg === 'rgba(0, 0, 0, 0)' && emptyWord.radius === '0px', `${emptyWord.bg} ${emptyWord.radius}`)
   await saveShot(cdp, 'redesign-phone-typeit-empty')
 
@@ -921,12 +939,12 @@ async function assertRedesign(cdp) {
       hidden: check.hidden,
       size: parseFloat(getComputedStyle(word).fontSize),
       weight: getComputedStyle(word).fontWeight,
-      caretH: Math.round(caretBox.height),
-      blanks: word.querySelectorAll('.tw-blank').length,
+      caretH: caret ? parseFloat(getComputedStyle(caret, '::after').height) : 0,
+      marks: word.querySelectorAll('.tw-mark').length,
       underscore: /_/.test(word.textContent),
     }
   })()`)
-  note('desktop type-it', 'filled Check and a large caret word', deskType.check === 'Check' && deskType.hidden === false && deskType.size >= 28 && deskType.weight === '700' && deskType.caretH >= 22 && deskType.blanks === 1 && deskType.underscore === false, JSON.stringify(deskType))
+  note('desktop type-it', 'filled Check and letter marks', deskType.check === 'Check' && deskType.hidden === false && deskType.size >= 28 && deskType.weight === '700' && deskType.caretH >= 18 && deskType.marks === 7 && deskType.underscore === false, JSON.stringify(deskType))
   await saveShot(cdp, 'redesign-desktop-typeit')
 
   await cdp.evaluate(`window.__anatomyQA.showAcl('triad')`, true)
@@ -966,7 +984,7 @@ async function assertSportTypeIt(cdp) {
   note('phone sport choice', 'rectus prompt', phone.prompt === 'What does this muscle do at the knee and the hip?', phone.prompt)
   note('phone sport choice', 'context', phone.context === 'Sport · choose', phone.context)
   note('phone sport choice', 'Skip is compact', phone.skipHeight >= 30 && phone.skipHeight <= 36, `height ${phone.skipHeight}`)
-  note('phone sport choice', 'Skip label is Skip', phone.skipText === 'Skip', phone.skipText)
+  note('phone sport choice', 'Skip label stays full', phone.skipText === 'Skip · show answer', phone.skipText)
   const choiceTops = (phone.choices || []).map((choice) => choice.top)
   note(
     'phone sport choice',
@@ -988,15 +1006,14 @@ async function assertSportTypeIt(cdp) {
 
   const glut = await cdp.evaluate(`window.__anatomyQA.showActionStep('type-glut-med', 300)`, true)
   const glutLimit = glut.innerHeight - 300 + 8
-  const glutBlanks = (glut.wordText || '').replace(/\s+/g, '')
-  note('phone glute med', 'short official blanks', glutBlanks === '_________', glut.wordText)
-  note('phone glute med', 'Skip label is Skip', glut.skipText === 'Skip' && glut.skipWidth <= 72, `${glut.skipText} ${glut.skipWidth}x${glut.skipHeight}`)
+  note('phone glute med', 'letter marks', glut.wordMarks === 9 && glut.wordCaret === true, `${glut.wordMarks} ${glut.wordText}`)
+  note('phone glute med', 'Skip label stays full', glut.skipText === 'Skip · show answer', `${glut.skipText} ${glut.skipWidth}x${glut.skipHeight}`)
   note('phone glute med', 'Skip above the keyboard', glut.skipBottom <= glutLimit, `bottom ${glut.skipBottom} limit ${glutLimit}`)
   note('phone glute med', 'menu chip is compact', glut.menuHeight >= 28 && glut.menuHeight <= 36, `height ${glut.menuHeight}`)
   note('phone glute med', 'look chip is compact', glut.lookHeight >= 28 && glut.lookHeight <= 36, `height ${glut.lookHeight}`)
   await saveShot(cdp, 'phone-sport-glut-med-keyboard')
   const glutOpen = await cdp.evaluate(`window.__anatomyQA.showActionStep('type-glut-med', 0)`, true)
-  note('phone glute med open', 'Skip stays Skip', glutOpen.skipText === 'Skip', glutOpen.skipText)
+  note('phone glute med open', 'Skip stays full', glutOpen.skipText === 'Skip · show answer', glutOpen.skipText)
   note('phone glute med open', 'keyboard requested', glutOpen.focused === true && glutOpen.tapVisible === false, `focused ${glutOpen.focused} tap ${glutOpen.tapVisible}`)
   note('phone glute med open', 'no choices', glutOpen.choiceCount === 0, String(glutOpen.choiceCount))
   await saveShot(cdp, 'phone-sport-glut-med')
@@ -1083,7 +1100,7 @@ async function assertSportTypeIt(cdp) {
 
   await setViewport(cdp, 1440, 900, false)
   const deskGlut = await cdp.evaluate(`window.__anatomyQA.showActionStep('type-glut-med', 0)`, true)
-  note('desktop glute med', 'short blanks', (deskGlut.wordText || '').replace(/\s+/g, '') === '_________', deskGlut.wordText)
+  note('desktop glute med', 'letter marks', deskGlut.wordMarks === 9 && deskGlut.wordCaret === true, deskGlut.wordText)
   note('desktop glute med', 'Skip label stays full', deskGlut.skipText === 'Skip · show answer', deskGlut.skipText)
   note('desktop glute med', 'Skip stays 44px', deskGlut.skipHeight >= 44, `height ${deskGlut.skipHeight}`)
   await saveShot(cdp, 'desktop-sport-glut-med')
@@ -1204,6 +1221,19 @@ function rehabBlanks(official) {
   return String(official || '').replace(/[^\s]/g, '_')
 }
 
+function letterCount(official) {
+  return [...String(official || '')].filter((ch) => !/\s/.test(ch)).length
+}
+
+/** Letter-count marks plus a caret. Not the old underscore string. */
+function marksFor(report, official) {
+  return (
+    report.wordMarks === letterCount(official) &&
+    report.wordCaret === true &&
+    !String(report.wordText || '').includes('_')
+  )
+}
+
 async function assertRehabType(cdp) {
   const table = []
   const note = (surface, check, ok, detail) => {
@@ -1314,7 +1344,7 @@ async function assertRehabType(cdp) {
         note(surface, 'no keyboard', report.focused === false && report.readOnly === true, `focused ${report.focused} readOnly ${report.readOnly}`)
         note(surface, 'no TAP TO TYPE', report.tapVisible === false, `${report.tapText} visible ${report.tapVisible}`)
       } else {
-        note(surface, 'official blanks', report.wordText === rehabBlanks(official), report.wordText)
+        note(surface, 'official blanks', marksFor(report, official), report.wordText)
         note(surface, 'context', report.context === 'Rehab · type it', report.context)
         if (label === 'phone') {
           note(surface, 'keyboard requested', report.focused === true && report.tapVisible === false, `focused ${report.focused} tap ${report.tapVisible}`)
@@ -1329,7 +1359,7 @@ async function assertRehabType(cdp) {
   }
   const lifted = await show('ankle', 'type-atfl', 300, 390, 844, true)
   const limit = lifted.innerHeight - 300 + 8
-  note('phone ATFL keyboard', 'official blanks', lifted.wordText === rehabBlanks('anterior talofibular ligament'), lifted.wordText)
+  note('phone ATFL keyboard', 'official blanks', marksFor(lifted, 'anterior talofibular ligament'), lifted.wordText)
   note('phone ATFL keyboard', 'keyboard requested', lifted.focused === true && lifted.tapVisible === false, `focused ${lifted.focused}`)
   note('phone ATFL keyboard', 'word above the keyboard', lifted.wordBottom <= limit, `bottom ${lifted.wordBottom} limit ${limit}`)
   note('phone ATFL keyboard', 'prompt above the keyboard', lifted.promptBottom <= limit, `bottom ${lifted.promptBottom} limit ${limit}`)
@@ -1472,7 +1502,7 @@ async function assertRehabType(cdp) {
       palpate.focused === true &&
       palpate.choiceCount === 0 &&
       palpate.tapVisible === false &&
-      String(palpate.wordText || '').includes('_'),
+      palpate.wordMarks > 0 && palpate.wordCaret === true,
     `${palpate.id} focused ${palpate.focused} word ${palpate.wordText} tap ${palpate.tapVisible}`,
   )
   await capture('phone-choice-to-type')
@@ -1519,7 +1549,7 @@ async function assertRehabType(cdp) {
   note(
     'type-it to type-it',
     'keyboard is up on the next short name',
-    joint.id === 'type-joint' && joint.focused === true && joint.choiceCount === 0 && joint.tapVisible === false && String(joint.wordText || '').includes('_'),
+    joint.id === 'type-joint' && joint.focused === true && joint.choiceCount === 0 && joint.tapVisible === false && joint.wordMarks > 0 && joint.wordCaret === true,
     `${joint.id} focused ${joint.focused} word ${joint.wordText}`,
   )
   await capture('phone-type-to-type')
@@ -1528,7 +1558,7 @@ async function assertRehabType(cdp) {
   note(
     'phone Achilles tendon',
     'type-it only, keyboard requested',
-    tendon.choiceCount === 0 && tendon.focused === true && tendon.tapVisible === false && tendon.wordText === rehabBlanks('Achilles tendon'),
+    tendon.choiceCount === 0 && tendon.focused === true && tendon.tapVisible === false && marksFor(tendon, 'Achilles tendon'),
     `focused ${tendon.focused} word ${tendon.wordText} choices ${tendon.choiceCount}`,
   )
   await capture('phone-achilles-tendon')
@@ -1638,7 +1668,7 @@ async function assertAchillesScene(cdp) {
     note(label, 'type prompt', typed.prompt === 'Type the overuse condition this case is about.', typed.prompt)
     note(label, 'type label', typed.label === 'TYPE IT · NAME IT', typed.label)
     note(label, 'type context', typed.context === 'Rehab · type it', typed.context)
-    note(label, 'official blanks', typed.wordText === rehabBlanks('Achilles tendinopathy'), typed.wordText)
+    note(label, 'official blanks', marksFor(typed, 'Achilles tendinopathy'), typed.wordText)
     note(label, 'Skip stays full', typed.skipText === 'Skip · show answer', typed.skipText)
     await shot(`${label}-type`)
 
@@ -1754,7 +1784,7 @@ async function assertLisfrancScene(cdp) {
     note(label, 'type prompt', typed.prompt === 'Type the name of this midfoot injury.', typed.prompt)
     note(label, 'type label', typed.label === 'TYPE IT · NAME IT', typed.label)
     note(label, 'type context', typed.context === 'Rehab · type it', typed.context)
-    note(label, 'official blanks', typed.wordText === rehabBlanks('Lisfranc injury'), typed.wordText)
+    note(label, 'official blanks', marksFor(typed, 'Lisfranc injury'), typed.wordText)
     note(label, 'Skip stays full', typed.skipText === 'Skip · show answer', typed.skipText)
     await shot(`${label}-type`)
 
@@ -1798,7 +1828,7 @@ async function assertLisfrancScene(cdp) {
           report.wordText || report.label,
         )
       } else {
-        note(`${label} ${id}`, 'official blanks', report.wordText === rehabBlanks(official), report.wordText)
+        note(`${label} ${id}`, 'official blanks', marksFor(report, official), report.wordText)
         if (label === 'phone') {
           note(`${label} ${id}`, 'keyboard requested', report.focused === true && report.tapVisible === false, `focused ${report.focused}`)
         }
@@ -1909,7 +1939,7 @@ async function assertAclScene(cdp) {
     const typed = await show('type', width, height, mobile)
     note(label, 'type prompt', typed.prompt === 'Type the ligament this Lesson 5 injury is about.', typed.prompt)
     note(label, 'type label', typed.label === 'TYPE IT · NAME IT', typed.label)
-    note(label, 'official blanks', typed.wordText === rehabBlanks('anterior cruciate ligament'), typed.wordText)
+    note(label, 'official blanks', marksFor(typed, 'anterior cruciate ligament'), typed.wordText)
     note(label, 'no choices on type-it', typed.choiceCount === 0 && typed.choiceQuestion === false, String(typed.choiceCount))
     note(label, 'Skip stays full', typed.skipText === 'Skip · show answer', typed.skipText)
     if (label === 'phone') {
@@ -1955,7 +1985,7 @@ async function assertAclScene(cdp) {
   await delay(200)
   const lifted = await cdp.evaluate(`window.__anatomyQA.showRehabType('acl', 'type-ligament', 300)`, true)
   const limit = lifted.innerHeight - 300 + 8
-  note('phone type keyboard', 'official blanks', lifted.wordText === rehabBlanks('anterior cruciate ligament'), lifted.wordText)
+  note('phone type keyboard', 'official blanks', marksFor(lifted, 'anterior cruciate ligament'), lifted.wordText)
   note('phone type keyboard', 'keyboard requested', lifted.focused === true && lifted.tapVisible === false && lifted.choiceCount === 0, `focused ${lifted.focused}`)
   note('phone type keyboard', 'word above the keyboard', lifted.wordBottom <= limit, `bottom ${lifted.wordBottom} limit ${limit}`)
   note('phone type keyboard', 'prompt above the keyboard', lifted.promptBottom <= limit, `bottom ${lifted.promptBottom} limit ${limit}`)
@@ -2013,7 +2043,7 @@ async function assertAclScene(cdp) {
       prehabNext.focused === true &&
       prehabNext.choiceCount === 0 &&
       prehabNext.tapVisible === false &&
-      String(prehabNext.wordText || '').includes('_'),
+      prehabNext.wordMarks > 0 && prehabNext.wordCaret === true,
     `${prehabNext.id} focused ${prehabNext.focused} word ${prehabNext.wordText}`,
   )
   await shot('phone-choice-to-type')
@@ -2127,7 +2157,7 @@ async function assertPreventionScene(cdp) {
     for (const [id, prompt, official] of typeIds) {
       const report = await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', ${JSON.stringify(id)}, 0)`, true)
       note(`${label} ${id}`, 'prompt', report.prompt === prompt, report.prompt)
-      note(`${label} ${id}`, 'type-it blanks', report.choiceQuestion === false && report.choiceCount === 0 && report.wordText === rehabBlanks(official), report.wordText)
+      note(`${label} ${id}`, 'type-it blanks', report.choiceQuestion === false && report.choiceCount === 0 && marksFor(report, official), report.wordText)
       note(`${label} ${id}`, 'label', report.label === 'TYPE IT · NAME IT', report.label)
       if (label === 'phone') {
         note(`${label} ${id}`, 'keyboard requested', report.focused === true && report.tapVisible === false, `focused ${report.focused}`)
@@ -2158,7 +2188,7 @@ async function assertPreventionScene(cdp) {
   await openApp(cdp, true)
   touchPage = true
   const typed = await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', 'type-toolkit', 0)`, true)
-  note('phone toolkit', 'keyboard auto-open', typed.focused === true && typed.choiceCount === 0 && typed.wordText === rehabBlanks('injury prevention'), typed.wordText)
+  note('phone toolkit', 'keyboard auto-open', typed.focused === true && typed.choiceCount === 0 && marksFor(typed, 'injury prevention'), typed.wordText)
   await shot('phone-type-toolkit')
   const typedKb = await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', 'type-toolkit', 300)`, true)
   const typedLimit = typedKb.innerHeight - 300 + 8
@@ -2218,7 +2248,7 @@ async function assertPreventionScene(cdp) {
       afterChoice.focused === true &&
       afterChoice.choiceCount === 0 &&
       afterChoice.typeFieldHidden === false &&
-      afterChoice.wordText === rehabBlanks('injury prevention'),
+      marksFor(afterChoice, 'injury prevention'),
     `${afterChoice.id} focused ${afterChoice.focused} word ${afterChoice.wordText}`,
   )
   await shot('phone-choice-to-type')
@@ -2330,6 +2360,8 @@ async function assertDeviceFollowup(cdp) {
       roomLab: document.documentElement.classList.contains('room-lab'),
       h1Top: h1Box ? Math.round(h1Box.top) : -1,
       h1Text: h1 ? h1.textContent.trim() : '',
+      h1Color: h1 ? getComputedStyle(h1).color : '',
+      h1Fill: h1 ? getComputedStyle(h1).getPropertyValue('-webkit-text-fill-color') : '',
       filter: h1 ? getComputedStyle(h1).filter : '',
       backdrop: h1 ? getComputedStyle(h1).backdropFilter : '',
     }
@@ -2373,12 +2405,46 @@ async function assertDeviceFollowup(cdp) {
   note('light lessons', 'page ground is paper', light.body === paper && light.html === paper, `${light.body} ${light.html}`)
   note('light lessons', 'title sits below the status bar', light.h1Top >= SAFE_TOP - 1 && light.h1Text === 'Anatomy 3D', String(light.h1Top))
   note('light lessons', 'title is not blurred', light.filter === 'none' && (light.backdrop === 'none' || light.backdrop === ''), `${light.filter} ${light.backdrop}`)
+  note('light lessons', 'title is ink', light.h1Color === rgb('1C1A16') && light.h1Fill === rgb('1C1A16'), `${light.h1Color} ${light.h1Fill}`)
   const lessonsEdge = await cdp.evaluate(`(() => {
     const panel = document.querySelector('#menu-panel').getBoundingClientRect()
     return { bottom: Math.round(panel.bottom), height: window.innerHeight }
   })()`)
   note('light lessons', 'paper column reaches the bottom edge', lessonsEdge.bottom >= lessonsEdge.height - 1, `${lessonsEdge.bottom} / ${lessonsEdge.height}`)
   await saveShot(cdp, 'device-lessons-light')
+
+  await cdp.evaluate(`document.querySelector('#tab-drill').click()`)
+  await delay(100)
+  const drill = await cdp.evaluate(`(() => {
+    const panel = document.querySelector('#menu-panel').getBoundingClientRect()
+    const scroll = getComputedStyle(document.querySelector('#menu-scroll'))
+    const start = document.querySelector('#start-btn').getBoundingClientRect()
+    const dock = document.querySelector('.menu-start').getBoundingClientRect()
+    const chips = [...document.querySelectorAll('#menu-panel .filter-chip')].map((chip) => {
+      const box = chip.getBoundingClientRect()
+      return { top: Math.round(box.top), bottom: Math.round(box.bottom), h: Math.round(box.height), text: chip.textContent.trim() }
+    })
+    return {
+      padL: scroll.paddingLeft,
+      padR: scroll.paddingRight,
+      startBottom: Math.round(start.bottom),
+      dockBottom: Math.round(dock.bottom),
+      startTop: Math.round(start.top),
+      height: window.innerHeight,
+      chips,
+      panelLeft: Math.round(panel.left),
+      panelRight: Math.round(panel.right),
+    }
+  })()`)
+  const visibleChips = drill.chips.filter((chip) => chip.h >= 28)
+  const chipBy = (name) => visibleChips.find((chip) => chip.text.startsWith(name))
+  const lower = chipBy('Lower limb')
+  const axial = chipBy('Axial')
+  const rowsAbove = new Set(visibleChips.filter((chip) => chip.bottom <= drill.startTop - 2).map((chip) => chip.top))
+  note('light drill', 'column insets match', drill.padL === '22px' && drill.padR === '22px', `${drill.padL} / ${drill.padR}`)
+  note('light drill', 'Start dock reaches the bottom', drill.dockBottom >= drill.height - 1 && drill.startBottom >= drill.height - SAFE_BOTTOM - 24, `start ${drill.startBottom} dock ${drill.dockBottom} / ${drill.height}`)
+  note('light drill', 'both chip rows are visible above Start', Boolean(lower && axial && lower.bottom <= drill.startTop - 2 && axial.bottom <= drill.startTop - 2 && rowsAbove.size >= 2 && visibleChips.every((chip) => chip.bottom <= drill.startTop - 2)), JSON.stringify(visibleChips))
+  await saveShot(cdp, 'device-drill-light')
 
   await setScheme(cdp, 'dark')
   await paintChrome('#F1EEE6')
@@ -2391,47 +2457,96 @@ async function assertDeviceFollowup(cdp) {
 
   await setScheme(cdp, 'light')
   await paintChrome('#EDE9E0')
+  await cdp.evaluate(`window.__anatomyQA.startView()`, true)
+  await delay(400)
+  const viewIdle = await cdp.evaluate(`(() => {
+    const dock = document.querySelector('.screen-dock').getBoundingClientRect()
+    const dockStyle = getComputedStyle(document.querySelector('.screen-dock'))
+    const btn = document.querySelector('#view-settings')
+    const box = btn.getBoundingClientRect()
+    const theme = document.querySelector('meta[name="theme-color"]').getAttribute('content')
+    return {
+      filtersHidden: document.querySelector('#view-filters').hidden,
+      handle: getComputedStyle(document.querySelector('.view-panel-handle')).display,
+      hidden: btn.hidden,
+      w: Math.round(box.width),
+      h: Math.round(box.height),
+      right: Math.round(window.innerWidth - box.right),
+      bottom: Math.round(box.bottom),
+      radius: getComputedStyle(btn).borderRadius,
+      shadow: getComputedStyle(btn).boxShadow,
+      bg: getComputedStyle(btn).backgroundColor,
+      dockBg: dockStyle.backgroundColor,
+      dockBottom: Math.round(dock.bottom),
+      pad: dockStyle.paddingBottom,
+      height: window.innerHeight,
+      theme,
+      body: getComputedStyle(document.body).backgroundColor,
+      html: getComputedStyle(document.documentElement).backgroundColor,
+    }
+  })()`)
+  note('view idle', 'one settings button', viewIdle.hidden === false && viewIdle.w >= 44 && viewIdle.h >= 44 && viewIdle.right >= 14 && viewIdle.right <= 24, JSON.stringify(viewIdle))
+  note('view idle', 'filters and the tap bar are hidden', viewIdle.filtersHidden === true && viewIdle.handle === 'none', viewIdle.handle)
+  note('view idle', 'button sits above the home inset', viewIdle.bottom <= viewIdle.height - SAFE_BOTTOM && viewIdle.bottom >= viewIdle.height - SAFE_BOTTOM - 20, `${viewIdle.bottom} / ${viewIdle.height}`)
+  note('view idle', 'no gap colour under the lab', viewIdle.theme === '#12141A' && viewIdle.body === lab && viewIdle.html === lab && viewIdle.dockBottom >= viewIdle.height - 1 && (viewIdle.dockBg === 'rgba(0, 0, 0, 0)' || viewIdle.dockBg === 'transparent') && (viewIdle.shadow === 'none' || viewIdle.shadow === ''), `${viewIdle.theme} ${viewIdle.body} ${viewIdle.dockBg}`)
+  await saveShot(cdp, 'device-view-idle')
+
+  await cdp.evaluate(`document.querySelector('#view-settings').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))`)
+  await delay(200)
+  const viewSheet = await cdp.evaluate(`(() => {
+    const dock = document.querySelector('.screen-dock')
+    const box = dock.getBoundingClientRect()
+    const filters = document.querySelector('#view-filters').getBoundingClientRect()
+    const style = getComputedStyle(dock)
+    return {
+      hidden: document.querySelector('#view-filters').hidden,
+      bottom: Math.round(box.bottom),
+      left: Math.round(box.left),
+      right: Math.round(box.right),
+      top: Math.round(box.top),
+      filtersTop: Math.round(filters.top),
+      width: window.innerWidth,
+      height: window.innerHeight,
+      bg: style.backgroundColor,
+      pad: style.paddingBottom,
+      theme: document.querySelector('meta[name="theme-color"]').getAttribute('content'),
+      body: getComputedStyle(document.body).backgroundColor,
+    }
+  })()`)
+  note('view settings', 'sheet is open', viewSheet.hidden === false && viewSheet.filterCount !== 0, String(viewSheet.hidden))
+  note('view settings', 'sheet reaches the bottom edge', viewSheet.bottom >= viewSheet.height - 1 && viewSheet.left <= 1 && viewSheet.right >= viewSheet.width - 1, `${viewSheet.bottom} ${viewSheet.left}–${viewSheet.right}`)
+  note('view settings', 'sheet is a bottom sheet', viewSheet.top > viewSheet.height * 0.45, `${viewSheet.top} / ${viewSheet.height}`)
+  note('view settings', 'sheet fills the home inset', viewSheet.bg === panel && viewSheet.pad === '34px' && viewSheet.theme === '#1C1F28' && viewSheet.body === panel, `${viewSheet.bg} ${viewSheet.pad} ${viewSheet.theme} ${viewSheet.body}`)
+  await saveShot(cdp, 'device-view-settings')
+
+  await cdp.evaluate(`document.querySelector('#view-settings').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))`)
   await cdp.evaluate(`window.__anatomyQA.showView('bones', 'c1')`, true)
   await delay(400)
-  await cdp.evaluate(`(() => {
-    const panel = document.querySelector('#view-panel')
-    panel.classList.remove('is-expanded')
-    document.querySelector('#view-panel-toggle').setAttribute('aria-expanded', 'false')
-    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 400))))
-  })()`, true)
   const view = await cdp.evaluate(`(() => {
     const dock = document.querySelector('.screen-dock').getBoundingClientRect()
-    const filters = document.querySelector('#view-filters').getBoundingClientRect()
-    const handle = document.querySelector('.view-panel-handle').getBoundingClientRect()
     const dockStyle = getComputedStyle(document.querySelector('.screen-dock'))
-    const theme = document.querySelector('meta[name="theme-color"]').getAttribute('content')
-    const bar = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').getAttribute('content')
+    const name = document.querySelector('#view-name').getBoundingClientRect()
+    const btn = document.querySelector('#view-settings').getBoundingClientRect()
     return {
       name: document.querySelector('#view-name').textContent.trim(),
       dockBottom: Math.round(dock.bottom),
       dockLeft: Math.round(dock.left),
       dockRight: Math.round(dock.right),
-      dockTop: Math.round(dock.top),
-      filtersTop: Math.round(filters.top),
-      filtersBottom: Math.round(filters.bottom),
-      handleTop: Math.round(handle.top),
       height: window.innerHeight,
       width: window.innerWidth,
       bg: dockStyle.backgroundColor,
       pad: dockStyle.paddingBottom,
-      theme,
-      bar,
+      theme: document.querySelector('meta[name="theme-color"]').getAttribute('content'),
       body: getComputedStyle(document.body).backgroundColor,
+      filtersHidden: document.querySelector('#view-filters').hidden,
+      buttonBottom: Math.round(btn.bottom),
+      nameTop: Math.round(name.top),
     }
   })()`)
   note('view C1', 'C1 is selected', view.name === 'C1', view.name)
-  note('view C1', 'dock reaches the bottom edge', view.dockBottom >= view.height - 1, `${view.dockBottom} / ${view.height}`)
-  note('view C1', 'dock is full width', view.dockLeft <= 1 && view.dockRight >= view.width - 1, `${view.dockLeft}–${view.dockRight}`)
-  note('view C1', 'filters sit in the dock, not above a gap', view.filtersTop >= view.dockTop - 1 && view.filtersBottom <= view.handleTop + 2, `${view.filtersTop} ${view.filtersBottom} handle ${view.handleTop}`)
-  note('view C1', 'dock is a bottom sheet', view.dockTop > view.height * 0.55, `${view.dockTop} / ${view.height}`)
-  note('view C1', 'dock is the lab panel', view.bg === panel, view.bg)
-  note('view C1', 'safe-area padding is on the dock', view.pad === '34px', view.pad)
-  note('view C1', 'theme-color is lab while the system is light', view.theme === '#12141A' && view.bar === 'black-translucent' && view.body === lab, `${view.theme} ${view.bar} ${view.body}`)
+  note('view C1', 'selection sheet reaches the bottom', view.dockBottom >= view.height - 1 && view.dockLeft <= 1 && view.dockRight >= view.width - 1, `${view.dockBottom} ${view.dockLeft}–${view.dockRight}`)
+  note('view C1', 'sheet fills the home inset', view.bg === panel && view.pad === '34px' && view.theme === '#1C1F28' && view.body === panel, `${view.bg} ${view.pad} ${view.theme}`)
+  note('view C1', 'settings button sits above the sheet', view.filtersHidden === true && view.buttonBottom <= view.nameTop + 8, `${view.buttonBottom} vs ${view.nameTop}`)
   await saveShot(cdp, 'device-view-c1')
 
   await cdp.evaluate(`window.__anatomyQA.showQuiz('bones', 'femur', 336)`, true)
@@ -2451,10 +2566,11 @@ async function assertDeviceFollowup(cdp) {
     const wordBox = word.getBoundingClientRect()
     const search = document.querySelector('#view-search')
     return {
-      blanks: word.querySelectorAll('.tw-blank').length,
+      marks: word.querySelectorAll('.tw-mark').length,
       text: word.textContent,
-      caretH: Math.round(box.height),
-      caretW: Math.round(box.width),
+      caretH: caret ? parseFloat(getComputedStyle(caret, '::after').height) : 0,
+      markH: caret ? parseFloat(getComputedStyle(caret).height) : 0,
+      markW: caret ? parseFloat(getComputedStyle(caret).width) : 0,
       size: parseFloat(getComputedStyle(word).fontSize),
       weight: getComputedStyle(word).fontWeight,
       bottom: Math.round(wordBox.bottom),
@@ -2464,7 +2580,7 @@ async function assertDeviceFollowup(cdp) {
       skip: document.querySelector('#skip-btn').textContent.trim(),
     }
   })()`)
-  note('type-it empty', 'caret, no slots, no underscore', typedEmpty.blanks === 1 && typedEmpty.caretH >= 22 && typedEmpty.caretW <= 8 && !/_/.test(typedEmpty.text) && typedEmpty.size >= 24 && typedEmpty.weight === '700', JSON.stringify(typedEmpty))
+  note('type-it empty', 'marks and a caret, no underscore', typedEmpty.marks === 5 && typedEmpty.caretH >= 18 && typedEmpty.markH >= 4 && typedEmpty.markW >= 8 && !/_/.test(typedEmpty.text) && typedEmpty.size >= 24 && typedEmpty.weight === '700', JSON.stringify(typedEmpty))
   note('type-it empty', 'word sits above the keyboard', typedEmpty.bottom <= typedEmpty.limit + 8, `${typedEmpty.bottom} / ${typedEmpty.limit}`)
   note('type-it empty', 'search field is disabled', typedEmpty.searchDisabled === true, String(typedEmpty.searchDisabled))
   note('type-it empty', 'Skip wording stays', typedEmpty.skip === 'Skip · show answer', typedEmpty.skip)
@@ -2489,6 +2605,26 @@ async function assertDeviceFollowup(cdp) {
   })()`)
   note('type-it wrong', 'large word plus It was the name', /^It was /.test(wrong.gloss) && wrong.wrong && wrong.size >= 24 && wrong.slots === 0 && /femur/i.test(wrong.text), `${wrong.gloss} | ${wrong.text}`)
   await saveShot(cdp, 'device-typeit-wrong-keyboard')
+
+  const sport = await cdp.evaluate(`window.__anatomyQA.showActionStep('type-glut-med', 0)`, true)
+  const sportChrome = await cdp.evaluate(`(() => {
+    const menu = document.querySelector('#btn-menu-top').getBoundingClientRect()
+    const ctx = document.querySelector('#chrome-context').getBoundingClientRect()
+    const look = document.querySelector('#quiz-look').getBoundingClientRect()
+    return {
+      menuTop: Math.round(menu.top),
+      ctxTop: Math.round(ctx.top),
+      lookTop: Math.round(look.top),
+      ctxText: document.querySelector('#quiz-context').textContent.trim(),
+      ctxFit: document.querySelector('#quiz-context').scrollWidth <= document.querySelector('#quiz-context').clientWidth + 1,
+      lookRight: Math.round(look.right),
+      width: window.innerWidth,
+      count: document.querySelector('#pill-round').textContent.trim(),
+    }
+  })()`)
+  note('sport type-it', 'letter marks and Skip', sport.wordMarks === 9 && sport.wordCaret === true && sport.skipText === 'Skip · show answer', `${sport.wordMarks} ${sport.skipText}`)
+  note('sport type-it', 'progress is in the top chrome', Math.abs(sportChrome.menuTop - sportChrome.ctxTop) <= 16 && Math.abs(sportChrome.lookTop - sportChrome.ctxTop) <= 16 && sportChrome.ctxTop < 140 && sportChrome.ctxText === 'Sport · type it' && sportChrome.ctxFit === true && sportChrome.lookRight <= sportChrome.width - 4, JSON.stringify(sportChrome))
+  await saveShot(cdp, 'device-typeit-sport')
 
   await writeFile(`${OUT}/device-followup-qa.json`, JSON.stringify(rows, null, 2))
   console.log(`device follow-up ${rows.length} checks`)

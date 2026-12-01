@@ -3,7 +3,7 @@
  * Run: npm test
  */
 import { readFileSync } from 'node:fs'
-import { chromeForRoom, CHROME_THEME } from '../src/ui/chromeTheme.ts'
+import { chromeForRoom, CHROME_THEME, labGround } from '../src/ui/chromeTheme.ts'
 import { LIST_TAP_SLOP_PX, listTapExceeded } from '../src/input/listTap.ts'
 import { typedWordMarkup, untypedLetterClass } from '../src/ui/wordMarks.ts'
 
@@ -32,6 +32,8 @@ assert(chromeForRoom('catalog', true).statusBarStyle === 'black-translucent', 'd
 assert(chromeForRoom('lab', false).themeColor === CHROME_THEME.lab, 'lab stays charcoal in light appearance')
 assert(chromeForRoom('lab', true).themeColor === CHROME_THEME.lab, 'lab stays charcoal in dark appearance')
 assert(chromeForRoom('lab', false).colorScheme === 'dark', 'lab uses light icons')
+assert(labGround(false) === CHROME_THEME.lab, 'an idle lab band is the lab ground')
+assert(labGround(true) === CHROME_THEME.labPanel, 'an open sheet band matches the panel')
 
 assert(index.includes('content="#F3EFE6"'), 'the document starts on paper, not a media-query pair')
 assert(index.includes('content="default"'), 'the document does not boot black-translucent')
@@ -48,13 +50,16 @@ assert(main.includes('bindDelegatedListTap('), 'scrolling lists use the same slo
 assert(main.includes('syncChromeTheme('), 'the room updates theme-color')
 
 const empty = typedWordMarkup('anterior talofibular ligament', '', -1, () => 'tw-blank')
-assert(empty.html === '<span class="tw-blank tw-caret"></span>', 'empty type-it is one caret')
+assert((empty.html.match(/tw-mark/g) || []).length === 27, 'empty type-it has one mark per letter')
+assert((empty.html.match(/tw-space/g) || []).length === 2, 'empty type-it keeps the word spaces')
+assert((empty.html.match(/tw-caret/g) || []).length === 1, 'empty type-it has one caret')
 assert(!empty.html.includes('_'), 'empty type-it does not paint an underscore')
-assert(!empty.html.includes('tw-blank"><'), 'empty type-it does not paint a row of blanks')
+assert(!empty.html.includes('tw-blank'), 'empty type-it is not a box grid')
 
 const typed = typedWordMarkup('femur', 'fe', -1, (index) => untypedLetterClass('memory', index))
 assert(typed.html.includes('>f</span>'), 'typed letters stay in the word')
 assert(typed.html.includes('>e</span>'), 'the second typed letter stays')
+assert((typed.html.match(/tw-mark/g) || []).length === 3, 'typing replaces marks and leaves the rest')
 assert((typed.html.match(/tw-caret/g) || []).length === 1, 'one caret follows the typed letters')
 assert(!typed.html.includes('_'), 'a partial word has no underscore')
 
@@ -66,10 +71,13 @@ const wrong = typedWordMarkup('femur', 'zz', 0, () => 'tw-blank')
 assert(wrong.sawWrong && wrong.html.includes('tw-wrong'), 'wrong letters stay in the large word')
 
 assert(!css.includes('.tw-blank::before'), 'letter boxes are gone')
-assert(css.includes('width: 2px'), 'the caret is a bar, not a hairline dash')
-assert(css.includes('#app:has(#view-panel:not([hidden])) .screen-dock'), 'the View dock is pinned on phone')
-assert(css.includes('padding-bottom: var(--safe-bottom)'), 'the dock extends through the bottom safe area')
-assert(design.includes('not a row of letter boxes'), 'the design system no longer leaves the slot grid as the empty state')
+assert(css.includes('.tw-mark'), 'letter-count marks are styled')
+assert(css.includes('height: 0.28em'), 'a mark is a bar, not a hairline dash')
+assert(css.includes('width: 2px'), 'the caret is a bar')
+assert(main.includes('id="view-settings"'), 'View collapses to a settings button')
+assert(main.includes('labGround('), 'an open sheet paints the home-indicator band')
+assert(css.includes('position: fixed'), 'bottom sheets are fixed through the safe area')
+assert(design.includes('one filled mark per letter'), 'the design system describes letter marks')
 assert(design.includes('12px'), 'the design system names the scroll slop')
 assert(main.includes('Skip · show answer'), 'Skip wording stays')
 

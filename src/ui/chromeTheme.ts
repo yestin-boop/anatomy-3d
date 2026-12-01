@@ -5,6 +5,9 @@ export const CHROME_THEME = {
   catalogLight: '#F3EFE6',
   catalogDark: '#1B1A17',
   lab: '#12141A',
+  /** Bottom sheet. The home-indicator band uses this when a sheet is open,
+   *  because iOS paints that band from theme-color outside the layout box. */
+  labPanel: '#1C1F28',
 } as const
 
 export type ChromeRoom = 'catalog' | 'lab'
@@ -19,6 +22,12 @@ export interface ChromeTheme {
   themeColor: string
   statusBarStyle: StatusBarStyle
   colorScheme: 'light' | 'dark'
+}
+
+/** Colour iOS uses for the home-indicator band. A sheet must match the panel,
+ *  or the band stays lab and reads as a gap under the sheet. */
+export function labGround(sheetOpen: boolean): string {
+  return sheetOpen ? CHROME_THEME.labPanel : CHROME_THEME.lab
 }
 
 export function chromeForRoom(room: ChromeRoom, darkCatalog: boolean): ChromeTheme {

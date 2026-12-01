@@ -135,7 +135,7 @@ import {
   type KeyboardSession,
   type KeyboardViewport,
 } from './input/quizKeyboard'
-import { chromeForRoom, type ChromeRoom } from './ui/chromeTheme'
+import { chromeForRoom, labGround, type ChromeRoom } from './ui/chromeTheme'
 import { bindDelegatedListTap, bindListTap } from './input/listTap'
 import { ensureItWas, tapCueFor, typedWordMarkup, untypedLetterClass, wrongMarkHtml } from './ui/wordMarks'
 import {
@@ -455,9 +455,18 @@ app.innerHTML = `
     </div>
   </div>
 
-  <!-- Phone View docks the filters and the sheet on one panel. -->
+  <!-- Phone View: a settings button, and a sheet only while it is open. -->
   <div class="screen-dock" id="screen-dock">
+  <button type="button" class="view-settings" id="view-settings" hidden aria-expanded="false" aria-controls="view-filters" aria-label="Display settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="8" cy="7" r="1.7" fill="currentColor"/>
+      <circle cx="15" cy="12" r="1.7" fill="currentColor"/>
+      <circle cx="10" cy="17" r="1.7" fill="currentColor"/>
+    </svg>
+  </button>
   <div class="view-filters" id="view-filters" hidden>
+    <div class="view-settings-grab" aria-hidden="true"></div>
     <div class="view-filter-group" role="radiogroup" aria-label="Show bones or muscles">
       <button type="button" class="view-filter-btn view-filter-btn--on" data-view-subject="both">Both</button>
       <button type="button" class="view-filter-btn" data-view-subject="bones">Bones</button>
@@ -669,6 +678,7 @@ const viewPickStack = document.querySelector<HTMLElement>('#view-pick-stack')!
 const viewPickChips = document.querySelector<HTMLElement>('#view-pick-chips')!
 const footerTips = document.querySelector<HTMLElement>('#footer-tips')!
 const viewFilters = document.querySelector<HTMLDivElement>('#view-filters')!
+const viewSettings = document.querySelector<HTMLButtonElement>('#view-settings')!
 const viewLayerGroup = document.querySelector<HTMLDivElement>('#view-layer-group')!
 
 /**
@@ -705,6 +715,7 @@ function syncLookButtons(): void {
     if (btn.classList.contains('view-filter-btn')) btn.classList.toggle('view-filter-btn--on', on)
     if (btn.classList.contains('filter-chip')) btn.classList.toggle('filter-chip--on', on)
   })
+  viewSettings.classList.toggle('is-dirty', !viewFiltersAtDefaults())
 }
 
 function applyLook(look: MaterialLook): void {
@@ -1164,18 +1175,23 @@ function currentChromeRoom(): ChromeRoom {
 /** theme-color and the status bar follow the room. A static light/dark pair
  *  cannot, because View and type-it stay lab while the system is light. */
 function syncChromeTheme(): void {
+  syncViewChrome()
   const room = currentChromeRoom()
   const darkCatalog =
     document.documentElement.classList.contains('catalog-dark') ||
     window.matchMedia('(prefers-color-scheme: dark)').matches
   const chrome = chromeForRoom(room, darkCatalog)
+  // Light catalog stays opaque. A sheet's home-indicator band must be the
+  // panel colour: iOS paints that band from theme-color, outside the layout box.
+  const themeColor = room === 'lab' ? labGround(viewSheetOpen()) : chrome.themeColor
   const root = document.documentElement
   root.classList.toggle('room-catalog', room === 'catalog')
   root.classList.toggle('room-lab', room === 'lab')
+  root.classList.toggle('view-sheet', room === 'lab' && viewSheetOpen())
   root.style.colorScheme = chrome.colorScheme
-  root.style.backgroundColor = chrome.themeColor
-  document.body.style.backgroundColor = chrome.themeColor
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', chrome.themeColor)
+  root.style.backgroundColor = themeColor
+  document.body.style.backgroundColor = themeColor
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor)
   document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', chrome.statusBarStyle)
   syncTypingFields()
 }
@@ -1643,6 +1659,7 @@ function renderViewPanel(sel: ViewSelection | null): void {
     viewPanelHandleLabel.textContent = 'Tap a structure'
     viewPanel.classList.remove('has-selection')
     highlightViewList(null)
+    syncChromeTheme()
     return
   }
   viewEmpty.hidden = true
@@ -1666,6 +1683,7 @@ function renderViewPanel(sel: ViewSelection | null): void {
   }
   viewName.textContent = sel.displayName
   viewPanelHandleLabel.textContent = sel.displayName
+  syncChromeTheme()
 
   if (sel.kind === 'muscle') {
     const info = getMuscleView(sel.id)
@@ -1760,6 +1778,42 @@ let viewSubjectFilter: ViewSubjectFilter = 'both'
 let muscleLayerFilter: MuscleLayerFilter = 'all'
 let viewCartilageVisible = true
 let viewTissueVisible = true
+let viewSettingsOpen = false
+
+function viewFiltersAtDefaults(): boolean {
+  return (
+    viewSubjectFilter === 'both' &&
+    muscleLayerFilter === 'all' &&
+    viewCartilageVisible &&
+    viewTissueVisible &&
+    currentLook === 'solid'
+  )
+}
+
+function viewSheetOpen(): boolean {
+  return state.viewing && (viewSettingsOpen || viewPanel.classList.contains('has-selection'))
+}
+
+/** Phone hides the filter dock until the settings button opens it. */
+function syncViewChrome(): void {
+  const phone = window.matchMedia('(max-width: 900px)').matches
+  viewSettings.hidden = !(state.viewing && phone)
+  viewSettings.setAttribute('aria-expanded', viewSettingsOpen ? 'true' : 'false')
+  viewSettings.classList.toggle('is-dirty', !viewFiltersAtDefaults())
+  if (!state.viewing) {
+    viewSettingsOpen = false
+    viewFilters.classList.remove('is-open')
+    viewSettings.setAttribute('aria-expanded', 'false')
+    return
+  }
+  if (!phone) {
+    viewFilters.hidden = false
+    viewFilters.classList.remove('is-open')
+    return
+  }
+  viewFilters.hidden = !viewSettingsOpen
+  viewFilters.classList.toggle('is-open', viewSettingsOpen)
+}
 
 function syncViewFilterButtons(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-view-subject]').forEach((btn) => {
@@ -1775,6 +1829,7 @@ function syncViewFilterButtons(): void {
   btnViewCartilage.setAttribute('aria-pressed', viewCartilageVisible ? 'true' : 'false')
   btnViewTissue.classList.toggle('view-filter-btn--on', viewTissueVisible)
   btnViewTissue.setAttribute('aria-pressed', viewTissueVisible ? 'true' : 'false')
+  viewSettings.classList.toggle('is-dirty', !viewFiltersAtDefaults())
 }
 
 function applyViewDisplay(): void {
@@ -1899,7 +1954,6 @@ async function startView(): Promise<void> {
   setMenuSheet(false)
   syncChromeContext()
   syncFooterTips()
-  viewFilters.hidden = false
   viewFilters.classList.remove('is-quiz')
   syncViewFilterButtons()
   syncLookButtons()
@@ -1908,6 +1962,7 @@ async function startView(): Promise<void> {
   viewPanelToggle.setAttribute('aria-expanded', 'false')
   clearPickStack()
   applyViewSelection(null)
+  syncViewChrome()
   try {
     await scene.enterView()
     scene.setViewDisplay({
@@ -2652,6 +2707,31 @@ bindListTap(btnView, () => {
   void startView()
 })
 
+viewSettings.addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  e.stopPropagation()
+  viewSettingsOpen = !viewSettingsOpen
+  syncChromeTheme()
+})
+
+let viewSheetDragY = 0
+viewFilters.addEventListener('pointerdown', (e) => {
+  if ((e.target as HTMLElement).closest('button')) return
+  viewSheetDragY = e.clientY
+})
+viewFilters.addEventListener('pointerup', (e) => {
+  if (!viewSettingsOpen) return
+  if ((e.target as HTMLElement).closest('button')) return
+  if (e.clientY - viewSheetDragY > 28) {
+    viewSettingsOpen = false
+    syncChromeTheme()
+  }
+})
+
+window.matchMedia('(max-width: 900px)').addEventListener('change', () => {
+  syncViewChrome()
+})
+
 document.querySelectorAll<HTMLButtonElement>('[data-view-subject]').forEach((btn) => {
   btn.addEventListener('pointerdown', (e) => {
     e.preventDefault()
@@ -3223,6 +3303,16 @@ function measureOcclusionInsets(): FramingInsets {
     }
   }
 
+  if (state.viewing && !viewSettings.hidden) {
+    const dock = document.querySelector<HTMLElement>('.screen-dock')
+    if (dock) {
+      const rect = dock.getBoundingClientRect()
+      if (rect.height > 8 && rect.top > canvas.top + height * 0.2) {
+        bottom = Math.max(bottom, canvas.bottom - rect.top)
+      }
+    }
+  }
+
   if (state.viewing && !viewPanel.hidden) {
     const rect = viewPanel.getBoundingClientRect()
     const overlapW = Math.min(rect.right, canvas.right) - Math.max(rect.left, canvas.left)
@@ -3323,6 +3413,11 @@ mainCanvas.addEventListener('pointerup', (e) => {
     return
   }
   if (!state.viewing) return
+  if (viewSettingsOpen) {
+    viewSettingsOpen = false
+    syncViewChrome()
+    syncChromeTheme()
+  }
   onViewPick(e.clientX, e.clientY)
 })
 
@@ -5108,6 +5203,8 @@ function qaTypeBar(): Record<string, unknown> {
     menuLook: Boolean(menuLook),
     lookVisible: Boolean(lookStyle && lookStyle.display !== 'none' && !quizLook?.hasAttribute('hidden')),
     wordText: (targetWord.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    wordMarks: targetWord.querySelectorAll('.tw-mark').length,
+    wordCaret: Boolean(targetWord.querySelector('.tw-caret')),
     wordFont: Number.parseFloat(wordStyle.fontSize),
     choiceQuestion: promptBlock.classList.contains('is-choice'),
     revealing: state.revealing,

@@ -747,7 +747,7 @@ html.touch-quiz .target-word {
   position: relative;
   display: inline-block;
 }
-/* A text caret, not an underscore and not a letter box. */
+/* A text caret. The bar is letter-height, not the mark itself. */
 .tw-caret::after {
   content: "";
   position: absolute;
@@ -760,15 +760,22 @@ html.touch-quiz .target-word {
   box-shadow: var(--glow-caret);
   animation: blink 1s steps(1) infinite;
 }
-.tw-blank.tw-caret {
-  width: 2px;
-  height: 0.92em;
-  vertical-align: -0.06em;
-  color: transparent;
+/* Letter-count mark. A filled bar at the word's weight, one per letter.
+   Not a box, and not an underscore glyph (that ink is only 2px). */
+.tw-mark {
+  display: inline-block;
+  width: 0.58em;
+  height: 0.28em;
+  margin: 0 0.08em;
+  border: 0;
+  border-radius: 999px;
+  background: var(--text-primary);
+  vertical-align: 0.06em;
 }
-.tw-blank.tw-caret::after {
-  top: 0;
-  height: 100%;
+.tw-mark.tw-caret::after {
+  left: -1px;
+  top: -0.78em;
+  height: 0.92em;
 }
 .target-word.reveal .tw-done {
   color: var(--text-primary);
@@ -1212,6 +1219,9 @@ html.touch-quiz.phone-landscape.keyboard-open .view-filters.is-quiz {
 /* Desktop and quiz keep the filters and the sheet as separate absolute layers.
    Phone View turns this into the bottom dock. */
 .screen-dock { display: contents; }
+.view-settings { display: none; }
+.view-settings[hidden] { display: none !important; }
+.view-settings-grab { display: none; }
 
 .view-filters[hidden] { display: none !important; }
 .view-filters {
@@ -1321,8 +1331,8 @@ html.touch-quiz.phone-landscape.keyboard-open .view-filters.is-quiz {
   #app:has(#view-pick-stack:not([hidden])) .view-filters:not(.is-quiz) {
     bottom: max(140px, calc(var(--safe-bottom) + 126px));
   }
-  /* Expanded sheet covers the lower half. Don't leave chips on top of it. */
-  #app:has(#view-panel.is-expanded) .view-filters:not(.is-quiz) {
+  /* Expanded selection covers the lower half. An open settings sheet stays. */
+  #app:has(#view-panel.is-expanded) .view-filters:not(.is-quiz):not(.is-open) {
     display: none !important;
   }
   .view-filters.is-quiz {
@@ -2500,7 +2510,7 @@ html.touch-quiz.phone-landscape .target-word,
 html.touch-quiz.phone-landscape.ankle-case .target-word {
   font-size: var(--type-prompt-landscape);
 }
-/* Empty state is the caret in the typographic word. Not a slot, not a dash. */
+/* Empty state is one mark per letter plus a caret. Not a slot, not a hairline. */
 .type-label { display: none; }
 .tap-hint {
   text-transform: none;
@@ -2619,8 +2629,72 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
     justify-content: stretch;
   }
   .menu-scroll {
-    padding-top: max(var(--space-5), var(--safe-top));
+    padding: calc(var(--safe-top) + 16px) 22px 12px;
+    scrollbar-width: none;
   }
+  .menu-scroll .menu-section { margin-top: 10px; }
+  .menu-scroll::-webkit-scrollbar { width: 0; height: 0; }
+  .menu-panel {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+  }
+  .menu-overlay {
+    position: fixed;
+    inset: 0;
+  }
+  .menu-start {
+    padding: 12px 22px calc(12px + var(--safe-bottom));
+    background: var(--paper);
+  }
+  .menu-start .start-btn { margin-top: 0; box-shadow: none; }
+  .menu-overlay .menu-header h1 {
+    color: var(--ink);
+    opacity: 1;
+    -webkit-text-fill-color: var(--ink);
+    filter: none;
+  }
+  .menu-panel,
+  .menu-overlay,
+  .menu-header,
+  .menu-scroll {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  /* Opaque paper behind the status bar so a translucent bar cannot frost the title. */
+  html.room-catalog::before {
+    content: "";
+    position: fixed;
+    z-index: 8;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--safe-top);
+    background: var(--paper);
+    pointer-events: none;
+  }
+  .chrome--top:not(.is-view) {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+    padding: max(8px, var(--safe-top)) 12px 8px;
+  }
+  .chrome--top:not(.is-view) .chrome-context {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    width: auto;
+    min-width: 0;
+    padding: 0 10px;
+  }
+  .chrome--top:not(.is-view) .quiz-context {
+    flex: 0 0 auto;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .chrome--top:not(.is-view) .quiz-meter { flex: 1 1 auto; min-width: 0; }
+  .chrome--top:not(.is-view) .quiz-progress { flex-basis: 36px; width: 36px; }
+  .chrome--top:not(.is-view) .quiz-look { justify-self: auto; }
   .chrome--top.is-view {
     display: flex;
     align-items: center;
@@ -2680,20 +2754,61 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
   .menu-panel[data-segment="lessons"] .menu-scroll {
     padding-bottom: calc(var(--space-5) + var(--safe-bottom));
   }
-  /* Filter tray and selection sheet are one dock. The home indicator sits on it. */
+  /* Settings button, and a sheet only when it is open or a structure is selected.
+     position: fixed so the home-indicator band is inside this box, not a gap
+     below an absolute dock that ends at the layout viewport. */
   #app:has(#view-panel:not([hidden])) .screen-dock {
     display: flex;
     flex-direction: column;
-    position: absolute;
+    align-items: flex-end;
+    position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     z-index: 4;
-    background: var(--lab-panel);
-    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    background: transparent;
     padding-bottom: var(--safe-bottom);
-    pointer-events: auto;
+    pointer-events: none;
   }
+  #app:has(#view-panel:not([hidden])) .screen-dock:has(.view-filters.is-open),
+  #app:has(#view-panel:not([hidden])) .screen-dock:has(.view-panel.has-selection) {
+    background: var(--lab-panel);
+    align-items: stretch;
+  }
+  .view-settings {
+    display: none;
+  }
+  #app:has(#view-panel:not([hidden])) .view-settings {
+    display: grid;
+    place-items: center;
+    align-self: flex-end;
+    flex: 0 0 44px;
+    width: 44px;
+    max-width: 44px;
+    height: 44px;
+    margin: 0 18px 12px auto;
+    padding: 0;
+    border: 0;
+    border-radius: 22px;
+    background: var(--lab-panel);
+    color: var(--accent-lab);
+    box-shadow: none;
+    pointer-events: auto;
+    position: relative;
+    cursor: pointer;
+  }
+  .view-settings svg { width: 22px; height: 22px; display: block; }
+  .view-settings.is-dirty::after {
+    content: "";
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--accent-lab);
+  }
+  .view-settings[hidden] { display: none !important; }
   #app:has(#view-panel:not([hidden])) .screen-dock .view-filters:not(.is-quiz) {
     position: relative;
     top: auto;
@@ -2704,9 +2819,23 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
     width: 100%;
     max-width: none;
     border: 0;
-    border-radius: 0;
+    border-radius: 22px 22px 0 0;
     background: transparent;
     box-shadow: none;
+    pointer-events: auto;
+    padding: var(--space-2) var(--space-3) var(--space-3);
+  }
+  .view-settings-grab {
+    display: block;
+    grid-column: 1 / -1;
+    width: 36px;
+    height: 4px;
+    margin: 4px auto 8px;
+    border-radius: var(--radius-pill);
+    background: var(--handle);
+  }
+  #app:has(#view-panel:not([hidden])) .screen-dock .view-panel.has-selection {
+    pointer-events: auto;
   }
   #app:has(#view-panel:not([hidden])) .screen-dock .view-panel {
     position: relative;
@@ -2718,6 +2847,18 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
     height: auto;
     max-height: none;
     flex: 0 0 auto;
+  }
+  #app:has(#view-panel:not([hidden])) .view-panel:not(.has-selection) .view-panel-handle,
+  #app:has(#view-panel:not([hidden])) .view-panel:not(.has-selection) .view-credit,
+  #app:has(#view-panel:not([hidden])) .view-panel:not(.has-selection) .view-pick-stack {
+    display: none;
+  }
+  #app:has(#view-panel:not([hidden])) .view-panel:not(.has-selection) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: visible;
+    pointer-events: none;
   }
   /* Collapsed sheet stays the handle. A 400px body would shove the filters up the model. */
   #app:has(#view-panel:not([hidden])) .screen-dock .view-panel:not(.is-expanded) .view-panel-body {
@@ -2746,6 +2887,7 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
   html.study-quiet .case-panel,
   html.ankle-case .case-panel,
   .case-panel {
+    position: fixed;
     left: 0;
     right: 0;
     width: auto;

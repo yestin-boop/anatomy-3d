@@ -47,9 +47,9 @@ function escapeWord(text: string): string {
 }
 
 /**
- * Typographic type-it word. Typed letters and see/hint letters are text.
- * An untyped blank is not a glyph: no underscore, no letter box. The empty
- * state is one caret. A long name wraps as that text, not as a slot grid.
+ * Typographic type-it word. One filled mark per untyped letter, word spaces
+ * kept, plus a caret. Not a box, and not an underscore glyph (that glyph is
+ * only a hairline at this size). Typing replaces a mark with a letter.
  */
 export function typedWordMarkup(
   answer: string,
@@ -62,13 +62,10 @@ export function typedWordMarkup(
   let letterIdx = 0
   let caretPlaced = false
   let sawWrong = false
-  const shown = (index: number) => index < compactTyped.length || untypedClass(index) !== 'tw-blank'
 
   for (const ch of chars) {
     if (/\s/.test(ch)) {
-      const prevShown = letterIdx > 0 && shown(letterIdx - 1)
-      const nextShown = shown(letterIdx)
-      if (prevShown && (nextShown || !caretPlaced)) html += `<span class="tw-space">&nbsp;</span>`
+      html += `<span class="tw-space">&nbsp;</span>`
       continue
     }
     if (letterIdx < compactTyped.length) {
@@ -79,10 +76,8 @@ export function typedWordMarkup(
     } else {
       const cls = untypedClass(letterIdx)
       if (cls === 'tw-blank') {
-        if (!caretPlaced) {
-          html += `<span class="tw-blank tw-caret"></span>`
-          caretPlaced = true
-        }
+        html += `<span class="tw-mark${caretPlaced ? '' : ' tw-caret'}"></span>`
+        caretPlaced = true
       } else {
         const inner = escapeWord(ch.toLowerCase())
         if (!caretPlaced) {
