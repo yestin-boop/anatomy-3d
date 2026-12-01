@@ -41,3 +41,65 @@ export function untypedLetterClass(
 export function wrongMarkHtml(): string {
   return '<span class="tw-wrong-icon" role="img" aria-label="Wrong">✕</span>'
 }
+
+function escapeWord(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+/**
+ * Typographic type-it word. Typed letters and see/hint letters are text.
+ * An untyped blank is not a glyph: no underscore, no letter box. The empty
+ * state is one caret. A long name wraps as that text, not as a slot grid.
+ */
+export function typedWordMarkup(
+  answer: string,
+  compactTyped: string,
+  wrongAt: number,
+  untypedClass: (letterIndex: number) => string,
+): { html: string; sawWrong: boolean } {
+  const chars = [...answer]
+  let html = ''
+  let letterIdx = 0
+  let caretPlaced = false
+  let sawWrong = false
+  const shown = (index: number) => index < compactTyped.length || untypedClass(index) !== 'tw-blank'
+
+  for (const ch of chars) {
+    if (/\s/.test(ch)) {
+      const prevShown = letterIdx > 0 && shown(letterIdx - 1)
+      const nextShown = shown(letterIdx)
+      if (prevShown && (nextShown || !caretPlaced)) html += `<span class="tw-space">&nbsp;</span>`
+      continue
+    }
+    if (letterIdx < compactTyped.length) {
+      const typed = compactTyped[letterIdx]!
+      const wrong = wrongAt >= 0 && letterIdx >= wrongAt
+      if (wrong) sawWrong = true
+      html += `<span class="${wrong ? 'tw-wrong' : 'tw-on'}">${escapeWord(typed)}</span>`
+    } else {
+      const cls = untypedClass(letterIdx)
+      if (cls === 'tw-blank') {
+        if (!caretPlaced) {
+          html += `<span class="tw-blank tw-caret"></span>`
+          caretPlaced = true
+        }
+      } else {
+        const inner = escapeWord(ch.toLowerCase())
+        if (!caretPlaced) {
+          html += `<span class="${cls} tw-caret">${inner}</span>`
+          caretPlaced = true
+        } else html += `<span class="${cls}">${inner}</span>`
+      }
+    }
+    letterIdx++
+  }
+
+  if (compactTyped.length > letterIdx) {
+    sawWrong = true
+    html += [...compactTyped.slice(letterIdx)]
+      .map((ch) => `<span class="tw-wrong">${escapeWord(ch)}</span>`)
+      .join('')
+  }
+  if (!caretPlaced) html += `<span class="tw-cursor"></span>`
+  return { html, sawWrong }
+}

@@ -641,7 +641,7 @@ async function assertRedesign(cdp) {
   await cdp.evaluate(`document.querySelector('#btn-acl-rupture-case').scrollIntoView({ block: 'center' })`)
   await saveShot(cdp, 'redesign-phone-lessons-rehab')
 
-  await cdp.evaluate(`document.querySelector('#menu-scroll').scrollTop = 0; document.querySelector('#tab-drill').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`)
+  await cdp.evaluate(`document.querySelector('#menu-scroll').scrollTop = 0; document.querySelector('#tab-drill').click()`)
   const drill = await cdp.evaluate(`(() => {
     const panel = document.querySelector('#menu-panel')
     const start = document.querySelector('#start-btn')
@@ -790,8 +790,9 @@ async function assertRedesign(cdp) {
     const word = document.querySelector('#target-word')
     const prompt = document.querySelector('.prompt-block')
     const style = getComputedStyle(word)
-    const blank = word.querySelector('.tw-blank')
-    const blankBox = blank ? blank.getBoundingClientRect() : { height: 0, width: 0 }
+    const caret = word.querySelector('.tw-caret')
+    const caretBox = caret ? caret.getBoundingClientRect() : { height: 0, width: 0 }
+    const caretBar = caret ? getComputedStyle(caret, '::after') : null
     if (!document.getElementById('qa-caret')) {
       const hold = document.createElement('style')
       hold.id = 'qa-caret'
@@ -800,16 +801,18 @@ async function assertRedesign(cdp) {
     }
     return {
       text: word.textContent,
-      slots: word.querySelectorAll('.tw-blank, .tw-caret').length,
+      blanks: word.querySelectorAll('.tw-blank').length,
       size: parseFloat(style.fontSize),
-      slotH: Math.round(blankBox.height),
-      slotW: Math.round(blankBox.width),
+      weight: style.fontWeight,
+      caretH: Math.round(caretBox.height),
+      caretW: Math.round(caretBox.width),
+      barW: caretBar ? parseFloat(caretBar.width) : 0,
       bg: getComputedStyle(prompt).backgroundColor,
       radius: getComputedStyle(prompt).borderRadius,
       cue: document.querySelector('#tap-hint').textContent.trim(),
     }
   })()`)
-  note('phone type-it', 'large empty word', emptyWord.size >= 28 && emptyWord.size <= 34 && emptyWord.slotH >= 22 && emptyWord.slotW >= 12 && (/_/.test(emptyWord.text) || emptyWord.slots > 0), `${emptyWord.size}px slot ${emptyWord.slotW}x${emptyWord.slotH} ${emptyWord.text}`)
+  note('phone type-it', 'caret in a large word, no slots', emptyWord.size >= 28 && emptyWord.size <= 34 && emptyWord.weight === '700' && emptyWord.caretH >= 22 && emptyWord.caretW <= 8 && emptyWord.barW <= 4 && emptyWord.blanks === 1 && !/_/.test(emptyWord.text), `${emptyWord.size}px caret ${emptyWord.caretW}x${emptyWord.caretH} bar ${emptyWord.barW} ${JSON.stringify(emptyWord.text)}`)
   note('phone type-it', 'open charcoal, no card', emptyWord.bg === 'rgba(0, 0, 0, 0)' && emptyWord.radius === '0px', `${emptyWord.bg} ${emptyWord.radius}`)
   await saveShot(cdp, 'redesign-phone-typeit-empty')
 
@@ -866,7 +869,7 @@ async function assertRedesign(cdp) {
   note('phone lessons dark', 'still Lessons, Start hidden', lessons.segment === 'lessons' && lessons.startDisplay === 'none', lessons.segment)
   note('phone lessons dark', 'Quiz is steel', lessons.quizColor === 'rgb(143, 183, 224)', lessons.quizColor)
   await saveShot(cdp, 'redesign-phone-lessons-dark')
-  await cdp.evaluate(`document.querySelector('#menu-scroll').scrollTop = 0; document.querySelector('#tab-drill').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`)
+  await cdp.evaluate(`document.querySelector('#menu-scroll').scrollTop = 0; document.querySelector('#tab-drill').click()`)
   const drillDark = await cdp.evaluate(`(() => {
     const start = document.querySelector('#start-btn')
     const memory = document.querySelector('#mode-memory')
@@ -895,7 +898,7 @@ async function assertRedesign(cdp) {
   note('desktop lessons', 'column stays within 420', desk.w <= 420 && desk.w > 280, String(desk.w))
   note('desktop lessons', 'paper column', desk.bg === paper, desk.bg)
   await saveShot(cdp, 'redesign-desktop-lessons')
-  await cdp.evaluate(`document.querySelector('#tab-drill').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`)
+  await cdp.evaluate(`document.querySelector('#tab-drill').click()`)
   const deskDrill = await cdp.evaluate(`document.querySelector('#start-btn').textContent.trim()`)
   note('desktop drill', 'Start names bones', /^Start · \d+ bones$/.test(deskDrill), deskDrill)
   await saveShot(cdp, 'redesign-desktop-drill')
@@ -905,8 +908,8 @@ async function assertRedesign(cdp) {
   const deskType = await cdp.evaluate(`(() => {
     const check = document.querySelector('#check-btn')
     const word = document.querySelector('#target-word')
-    const blank = word.querySelector('.tw-blank')
-    const blankBox = blank ? blank.getBoundingClientRect() : { height: 0, width: 0 }
+    const caret = word.querySelector('.tw-caret')
+    const caretBox = caret ? caret.getBoundingClientRect() : { height: 0, width: 0 }
     if (!document.getElementById('qa-caret')) {
       const hold = document.createElement('style')
       hold.id = 'qa-caret'
@@ -917,11 +920,13 @@ async function assertRedesign(cdp) {
       check: check.textContent.trim(),
       hidden: check.hidden,
       size: parseFloat(getComputedStyle(word).fontSize),
-      slotH: Math.round(blankBox.height),
-      slotW: Math.round(blankBox.width),
+      weight: getComputedStyle(word).fontWeight,
+      caretH: Math.round(caretBox.height),
+      blanks: word.querySelectorAll('.tw-blank').length,
+      underscore: /_/.test(word.textContent),
     }
   })()`)
-  note('desktop type-it', 'filled Check and a large word', deskType.check === 'Check' && deskType.hidden === false && deskType.size >= 28 && deskType.slotH >= 22, JSON.stringify(deskType))
+  note('desktop type-it', 'filled Check and a large caret word', deskType.check === 'Check' && deskType.hidden === false && deskType.size >= 28 && deskType.weight === '700' && deskType.caretH >= 22 && deskType.blanks === 1 && deskType.underscore === false, JSON.stringify(deskType))
   await saveShot(cdp, 'redesign-desktop-typeit')
 
   await cdp.evaluate(`window.__anatomyQA.showAcl('triad')`, true)
@@ -2231,6 +2236,264 @@ async function assertPreventionScene(cdp) {
   for (const row of table) console.log(`${row.surface} | ${row.check} | ${row.ok ? 'pass' : 'fail'} | ${row.detail}`)
 }
 
+async function assertDeviceFollowup(cdp) {
+  const rows = []
+  const note = (surface, check, ok, detail) => {
+    rows.push({ surface, check, ok: !!ok, detail: detail == null ? '' : String(detail) })
+    console.log(`${ok ? 'ok' : 'FAIL'}  ${surface}  ${check}  ${detail ?? ''}`)
+    if (!ok) throw new Error(`${surface}: ${check}: ${detail}`)
+  }
+  const rgb = (hex) => {
+    const n = hex.replace('#', '')
+    return `rgb(${[0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16)).join(', ')})`
+  }
+  const paper = rgb('F3EFE6')
+  const paperDark = rgb('1B1A17')
+  const lab = rgb('12141A')
+  const panel = rgb('1C1F28')
+  const SAFE_TOP = 62
+  const SAFE_BOTTOM = 34
+  // iPhone 17 Pro Max class: 440×956 CSS px, Dynamic Island inset, home-indicator inset.
+  const WIDTH = 440
+  const HEIGHT = 956
+
+  const installOverlays = () => cdp.evaluate(`(() => {
+    const style = document.createElement('style')
+    style.id = 'qa-device-chrome'
+    style.textContent = \`
+      html.qa-ios-chrome .qa-status, html.qa-ios-chrome .qa-home, html.qa-ios-chrome .qa-keyboard {
+        position: fixed; left: 0; right: 0; z-index: 80; pointer-events: none;
+        font: 600 15px/1 "SF Pro Text", system-ui, sans-serif;
+      }
+      html.qa-ios-chrome .qa-status {
+        top: 0; height: ${SAFE_TOP}px; display: flex; align-items: flex-end;
+        justify-content: space-between; padding: 0 24px 10px; background: transparent;
+      }
+      html.qa-ios-chrome .qa-home {
+        bottom: 0; height: ${SAFE_BOTTOM}px; display: flex; align-items: center; justify-content: center;
+        background: transparent;
+      }
+      html.qa-ios-chrome .qa-home i { width: 132px; height: 5px; border-radius: 999px; display: block; }
+      html.qa-ios-chrome .qa-keyboard {
+        bottom: 0; height: var(--keyboard-inset, 0px); display: none;
+        background: #d1d3d9; flex-direction: column; justify-content: flex-end; gap: 8px;
+        padding: 10px 6px ${SAFE_BOTTOM}px; box-sizing: border-box;
+      }
+      html.qa-ios-chrome.keyboard-open .qa-keyboard { display: flex; }
+      html.qa-ios-chrome .qa-keyboard b { display: flex; gap: 6px; justify-content: center; }
+      html.qa-ios-chrome .qa-keyboard b i {
+        width: 32px; height: 42px; border-radius: 6px; background: #fff; display: block;
+      }
+      html.qa-ios-chrome.keyboard-open .qa-home { display: none; }
+    \`
+    document.head.appendChild(style)
+    const bar = document.createElement('div')
+    bar.className = 'qa-status'
+    bar.innerHTML = '<span>9:41</span><span>LTE</span>'
+    const home = document.createElement('div')
+    home.className = 'qa-home'
+    home.innerHTML = '<i></i>'
+    const keys = document.createElement('div')
+    keys.className = 'qa-keyboard'
+    keys.setAttribute('aria-hidden', 'true')
+    for (let row = 0; row < 3; row++) {
+      const line = document.createElement('b')
+      for (let key = 0; key < 10; key++) line.appendChild(document.createElement('i'))
+      keys.appendChild(line)
+    }
+    document.body.append(bar, home, keys)
+  })()`)
+
+  const paintChrome = async (icon) => {
+    await cdp.evaluate(`(() => {
+      document.documentElement.classList.add('qa-ios-chrome')
+      document.documentElement.style.setProperty('--safe-top', '${SAFE_TOP}px')
+      document.documentElement.style.setProperty('--safe-bottom', '${SAFE_BOTTOM}px')
+      const icon = ${JSON.stringify(icon)}
+      document.querySelector('.qa-status').style.color = icon
+      document.querySelector('.qa-home i').style.background = icon
+      if (window.__anatomyQA.syncTheme) window.__anatomyQA.syncTheme()
+    })()`)
+  }
+
+  const themeProbe = `(() => {
+    const theme = document.querySelector('meta[name="theme-color"]')
+    const bar = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+    const h1 = document.querySelector('.menu-header h1')
+    const h1Box = h1 ? h1.getBoundingClientRect() : null
+    return {
+      theme: theme && theme.getAttribute('content'),
+      bar: bar && bar.getAttribute('content'),
+      body: getComputedStyle(document.body).backgroundColor,
+      html: getComputedStyle(document.documentElement).backgroundColor,
+      roomCatalog: document.documentElement.classList.contains('room-catalog'),
+      roomLab: document.documentElement.classList.contains('room-lab'),
+      h1Top: h1Box ? Math.round(h1Box.top) : -1,
+      h1Text: h1 ? h1.textContent.trim() : '',
+      filter: h1 ? getComputedStyle(h1).filter : '',
+      backdrop: h1 ? getComputedStyle(h1).backdropFilter : '',
+    }
+  })()`
+
+  await setViewport(cdp, WIDTH, HEIGHT, true)
+  await openApp(cdp, true)
+  await installOverlays()
+  await paintChrome('#1C1A16')
+  await cdp.evaluate(`document.querySelector('#menu-scroll').scrollTop = 0`)
+  await delay(200)
+
+  const drag = await cdp.evaluate(`(() => {
+    const btn = document.querySelector('#btn-muscle-actions-quiz')
+    btn.scrollIntoView({ block: 'center' })
+    const box = btn.getBoundingClientRect()
+    const x = box.left + 12
+    const y = box.top + 12
+    const point = (type, dy) => btn.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, clientX: x, clientY: y + dy, pointerId: 1, pointerType: 'touch',
+    }))
+    point('pointerdown', 0)
+    point('pointermove', 28)
+    btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y + 28 }))
+    const menuHidden = document.querySelector('#menu-overlay').hidden
+    const segment = document.querySelector('#menu-panel').dataset.segment
+    point('pointerdown', 0)
+    point('pointermove', 4)
+    document.querySelector('#tab-drill').click()
+    const drilled = document.querySelector('#menu-panel').dataset.segment
+    document.querySelector('#tab-lessons').click()
+    document.querySelector('#menu-scroll').scrollTop = 0
+    return { menuHidden, segment, drilled }
+  })()`)
+  note('scroll vs tap', 'a 28px move does not open Quiz', drag.menuHidden === false && drag.segment === 'lessons', JSON.stringify(drag))
+  note('scroll vs tap', 'a real tap still activates', drag.drilled === 'drill', drag.drilled)
+
+  const light = await cdp.evaluate(themeProbe)
+  note('light lessons', 'theme-color is paper', light.theme === '#F3EFE6', light.theme)
+  note('light lessons', 'status bar is default', light.bar === 'default', light.bar)
+  note('light lessons', 'page ground is paper', light.body === paper && light.html === paper, `${light.body} ${light.html}`)
+  note('light lessons', 'title sits below the status bar', light.h1Top >= SAFE_TOP - 1 && light.h1Text === 'Anatomy 3D', String(light.h1Top))
+  note('light lessons', 'title is not blurred', light.filter === 'none' && (light.backdrop === 'none' || light.backdrop === ''), `${light.filter} ${light.backdrop}`)
+  const lessonsEdge = await cdp.evaluate(`(() => {
+    const panel = document.querySelector('#menu-panel').getBoundingClientRect()
+    return { bottom: Math.round(panel.bottom), height: window.innerHeight }
+  })()`)
+  note('light lessons', 'paper column reaches the bottom edge', lessonsEdge.bottom >= lessonsEdge.height - 1, `${lessonsEdge.bottom} / ${lessonsEdge.height}`)
+  await saveShot(cdp, 'device-lessons-light')
+
+  await setScheme(cdp, 'dark')
+  await paintChrome('#F1EEE6')
+  await delay(150)
+  const dark = await cdp.evaluate(themeProbe)
+  note('dark lessons', 'theme-color is the dark catalog', dark.theme === '#1B1A17', dark.theme)
+  note('dark lessons', 'status icons are light', dark.bar === 'black-translucent', dark.bar)
+  note('dark lessons', 'page ground is the dark catalog', dark.body === paperDark, dark.body)
+  await saveShot(cdp, 'device-lessons-dark')
+
+  await setScheme(cdp, 'light')
+  await paintChrome('#EDE9E0')
+  await cdp.evaluate(`window.__anatomyQA.showView('bones', 'c1')`, true)
+  await delay(400)
+  await cdp.evaluate(`(() => {
+    const panel = document.querySelector('#view-panel')
+    panel.classList.remove('is-expanded')
+    document.querySelector('#view-panel-toggle').setAttribute('aria-expanded', 'false')
+    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 400))))
+  })()`, true)
+  const view = await cdp.evaluate(`(() => {
+    const dock = document.querySelector('.screen-dock').getBoundingClientRect()
+    const filters = document.querySelector('#view-filters').getBoundingClientRect()
+    const handle = document.querySelector('.view-panel-handle').getBoundingClientRect()
+    const dockStyle = getComputedStyle(document.querySelector('.screen-dock'))
+    const theme = document.querySelector('meta[name="theme-color"]').getAttribute('content')
+    const bar = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').getAttribute('content')
+    return {
+      name: document.querySelector('#view-name').textContent.trim(),
+      dockBottom: Math.round(dock.bottom),
+      dockLeft: Math.round(dock.left),
+      dockRight: Math.round(dock.right),
+      dockTop: Math.round(dock.top),
+      filtersTop: Math.round(filters.top),
+      filtersBottom: Math.round(filters.bottom),
+      handleTop: Math.round(handle.top),
+      height: window.innerHeight,
+      width: window.innerWidth,
+      bg: dockStyle.backgroundColor,
+      pad: dockStyle.paddingBottom,
+      theme,
+      bar,
+      body: getComputedStyle(document.body).backgroundColor,
+    }
+  })()`)
+  note('view C1', 'C1 is selected', view.name === 'C1', view.name)
+  note('view C1', 'dock reaches the bottom edge', view.dockBottom >= view.height - 1, `${view.dockBottom} / ${view.height}`)
+  note('view C1', 'dock is full width', view.dockLeft <= 1 && view.dockRight >= view.width - 1, `${view.dockLeft}–${view.dockRight}`)
+  note('view C1', 'filters sit in the dock, not above a gap', view.filtersTop >= view.dockTop - 1 && view.filtersBottom <= view.handleTop + 2, `${view.filtersTop} ${view.filtersBottom} handle ${view.handleTop}`)
+  note('view C1', 'dock is a bottom sheet', view.dockTop > view.height * 0.55, `${view.dockTop} / ${view.height}`)
+  note('view C1', 'dock is the lab panel', view.bg === panel, view.bg)
+  note('view C1', 'safe-area padding is on the dock', view.pad === '34px', view.pad)
+  note('view C1', 'theme-color is lab while the system is light', view.theme === '#12141A' && view.bar === 'black-translucent' && view.body === lab, `${view.theme} ${view.bar} ${view.body}`)
+  await saveShot(cdp, 'device-view-c1')
+
+  await cdp.evaluate(`window.__anatomyQA.showQuiz('bones', 'femur', 336)`, true)
+  await delay(250)
+  await cdp.evaluate(`(() => {
+    if (!document.getElementById('qa-caret')) {
+      const hold = document.createElement('style')
+      hold.id = 'qa-caret'
+      hold.textContent = '.tw-caret::after,.tw-cursor{animation:none!important;opacity:1!important}'
+      document.head.appendChild(hold)
+    }
+  })()`)
+  const typedEmpty = await cdp.evaluate(`(() => {
+    const word = document.querySelector('#target-word')
+    const caret = word.querySelector('.tw-caret')
+    const box = caret ? caret.getBoundingClientRect() : { height: 0, width: 0, bottom: 0 }
+    const wordBox = word.getBoundingClientRect()
+    const search = document.querySelector('#view-search')
+    return {
+      blanks: word.querySelectorAll('.tw-blank').length,
+      text: word.textContent,
+      caretH: Math.round(box.height),
+      caretW: Math.round(box.width),
+      size: parseFloat(getComputedStyle(word).fontSize),
+      weight: getComputedStyle(word).fontWeight,
+      bottom: Math.round(wordBox.bottom),
+      limit: window.innerHeight - 336,
+      searchDisabled: search.disabled,
+      theme: document.querySelector('meta[name="theme-color"]').getAttribute('content'),
+      skip: document.querySelector('#skip-btn').textContent.trim(),
+    }
+  })()`)
+  note('type-it empty', 'caret, no slots, no underscore', typedEmpty.blanks === 1 && typedEmpty.caretH >= 22 && typedEmpty.caretW <= 8 && !/_/.test(typedEmpty.text) && typedEmpty.size >= 24 && typedEmpty.weight === '700', JSON.stringify(typedEmpty))
+  note('type-it empty', 'word sits above the keyboard', typedEmpty.bottom <= typedEmpty.limit + 8, `${typedEmpty.bottom} / ${typedEmpty.limit}`)
+  note('type-it empty', 'search field is disabled', typedEmpty.searchDisabled === true, String(typedEmpty.searchDisabled))
+  note('type-it empty', 'Skip wording stays', typedEmpty.skip === 'Skip · show answer', typedEmpty.skip)
+  note('type-it empty', 'theme-color stays lab', typedEmpty.theme === '#12141A', typedEmpty.theme)
+  await saveShot(cdp, 'device-typeit-empty-keyboard')
+
+  const wrong = await cdp.evaluate(`(() => {
+    const input = document.querySelector('#answer')
+    input.focus()
+    input.value = 'zzzz'
+    input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    const word = document.querySelector('#target-word')
+    const gloss = document.querySelector('#gloss-line')
+    return {
+      gloss: gloss.textContent.trim(),
+      wrong: gloss.classList.contains('is-wrong'),
+      size: parseFloat(getComputedStyle(word).fontSize),
+      text: word.textContent.replace(/\\s+/g, ' ').trim(),
+      slots: word.querySelectorAll('.tw-blank').length,
+    }
+  })()`)
+  note('type-it wrong', 'large word plus It was the name', /^It was /.test(wrong.gloss) && wrong.wrong && wrong.size >= 24 && wrong.slots === 0 && /femur/i.test(wrong.text), `${wrong.gloss} | ${wrong.text}`)
+  await saveShot(cdp, 'device-typeit-wrong-keyboard')
+
+  await writeFile(`${OUT}/device-followup-qa.json`, JSON.stringify(rows, null, 2))
+  console.log(`device follow-up ${rows.length} checks`)
+}
+
 async function main() {
   await mkdir(OUT, { recursive: true })
   const chrome = launchChrome()
@@ -2345,6 +2608,11 @@ async function main() {
 
     if (process.env.QA_ASSERT_REDESIGN === '1') {
       await assertRedesign(cdp)
+      return
+    }
+
+    if (process.env.QA_ASSERT_DEVICE === '1') {
+      await assertDeviceFollowup(cdp)
       return
     }
 
@@ -3014,7 +3282,7 @@ async function assertP2(cdp) {
   await save('iphone-menu')
 
   const exclusive = await cdp.evaluate(`(() => {
-    document.querySelector('#mode-combined').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))
+    document.querySelector('#mode-combined').click()
     const levels = document.querySelector('.mode-grid--levels')
     const combined = document.querySelector('#mode-combined')
     const memory = document.querySelector('#mode-memory')
@@ -3026,7 +3294,7 @@ async function assertP2(cdp) {
       levelsDimmed: levels.classList.contains('is-dimmed'),
       combinedDim: combined.classList.contains('mode-card--dim'),
     }
-    document.querySelector('#mode-memory').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))
+    document.querySelector('#mode-memory').click()
     picked.restored = document.querySelector('#mode-memory').classList.contains('mode-card--on')
       && !document.querySelector('#mode-combined').classList.contains('mode-card--on')
       && document.querySelector('#mode-combined').classList.contains('mode-card--dim')
@@ -3038,11 +3306,11 @@ async function assertP2(cdp) {
   if (!exclusive.restored) failP2('iphone level', 'choosing a level did not clear Combined', exclusive)
   console.log('ok combined vs level are exclusive')
   await cdp.evaluate(`(() => {
-    document.querySelector('#mode-combined').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))
+    document.querySelector('#mode-combined').click()
     document.querySelector('#mode-combined').scrollIntoView({ block: 'center' })
   })()`)
   await save('iphone-combined')
-  await cdp.evaluate(`document.querySelector('#mode-memory').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))`)
+  await cdp.evaluate(`document.querySelector('#mode-memory').click()`)
 
   await cdp.evaluate(`window.__anatomyQA.showAnkle('learn', 0)`, true)
   const lesson = await cdp.evaluate(`(() => {

@@ -99,3 +99,27 @@ Text sits on opaque paper or opaque `--lab-panel`. There is no glass on the cata
 | Type-it, desktop | Check | Skip · show answer |
 
 Start is not on the Lessons segment. It is disabled at 0 with the existing reason. A finished Learn is a small check beside the title.
+
+## Type-it word
+
+The answer is a typographic word: 28–34px, weight 700, landscape floor 24px, on the open charcoal well. The empty state is a caret in that word. It is not a row of letter boxes, and it is not underscore or dash glyphs (a 28px underscore is only a hairline). Untyped blanks draw nothing. See-it and hint letters, and anything the learner has typed, wrap as text. A wrong answer is still the large word plus “It was \<name\>.” The prompt is not a card. Phone Go / Enter checks. Desktop keeps a filled Check.
+
+## Chrome follows the room
+
+`theme-color` and `apple-mobile-web-app-status-bar-style` update when the room changes. A static light/dark pair is not enough: View, Quiz, type-it, and the Learn model well are `#12141A` even when the system appearance is light.
+
+| Room | theme-color | Status bar | Page and safe-area ground |
+|---|---|---|---|
+| Catalog, light | `#F3EFE6` | `default` (dark icons, opaque) | paper `#F3EFE6` |
+| Catalog, dark | `#1B1A17` | light icons | `#1B1A17` |
+| Lab, including Learn’s model well | `#12141A` | light icons | `#12141A` |
+
+`black-translucent` blurs the installed Web App title when the colour behind the status bar is not the page colour. The light catalog uses `default` so the title stays sharp. Dark rooms may use `black-translucent` only because the page background is the same flat colour as `theme-color`.
+
+The manifest `background_color` stays `#0B0D12` for the splash. The Home Screen icon stays `#0B0D12` + `#7CC4FF`.
+
+The surface that reaches the bottom — the catalog, the View filter + selection dock, the Learn sheet — pads with `env(safe-area-inset-bottom)`. The home indicator sits on that surface. The View dock is one `#1C1F28` panel pinned to the bottom edge, not a floating island.
+
+## Scroll and tap
+
+In a scrolling list, a touch that moves more than 12px does not fire the control. Quiz, Continue, the lesson row, drill filters, and the View search list use that slop. A real tap still has a 44px target.
