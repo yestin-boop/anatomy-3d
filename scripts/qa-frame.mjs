@@ -2515,7 +2515,7 @@ async function assertDeviceFollowup(cdp) {
   })()`)
   note('view settings', 'sheet is open', viewSheet.hidden === false && viewSheet.filterCount !== 0, String(viewSheet.hidden))
   note('view settings', 'sheet reaches the bottom edge', viewSheet.bottom >= viewSheet.height - 1 && viewSheet.left <= 1 && viewSheet.right >= viewSheet.width - 1, `${viewSheet.bottom} ${viewSheet.left}–${viewSheet.right}`)
-  note('view settings', 'sheet is a bottom sheet', viewSheet.top > viewSheet.height * 0.45, `${viewSheet.top} / ${viewSheet.height}`)
+  note('view settings', 'sheet hugs the chips', viewSheet.top > viewSheet.height * 0.62, `${viewSheet.top} / ${viewSheet.height}`)
   note('view settings', 'sheet fills the home inset', viewSheet.bg === panel && viewSheet.pad === '34px' && viewSheet.theme === '#1C1F28' && viewSheet.body === panel, `${viewSheet.bg} ${viewSheet.pad} ${viewSheet.theme} ${viewSheet.body}`)
   await saveShot(cdp, 'device-view-settings')
 
@@ -2580,7 +2580,7 @@ async function assertDeviceFollowup(cdp) {
       skip: document.querySelector('#skip-btn').textContent.trim(),
     }
   })()`)
-  note('type-it empty', 'marks and a caret, no underscore', typedEmpty.marks === 5 && typedEmpty.caretH >= 18 && typedEmpty.markH >= 4 && typedEmpty.markW >= 8 && !/_/.test(typedEmpty.text) && typedEmpty.size >= 24 && typedEmpty.weight === '700', JSON.stringify(typedEmpty))
+  note('type-it empty', 'caret only, no dash marks', typedEmpty.marks === 0 && typedEmpty.caretH >= 18 && !/_/.test(typedEmpty.text) && typedEmpty.size >= 24 && typedEmpty.weight === '700', JSON.stringify(typedEmpty))
   note('type-it empty', 'word sits above the keyboard', typedEmpty.bottom <= typedEmpty.limit + 8, `${typedEmpty.bottom} / ${typedEmpty.limit}`)
   note('type-it empty', 'search field is disabled', typedEmpty.searchDisabled === true, String(typedEmpty.searchDisabled))
   note('type-it empty', 'Skip wording stays', typedEmpty.skip === 'Skip · show answer', typedEmpty.skip)
@@ -2622,7 +2622,7 @@ async function assertDeviceFollowup(cdp) {
       count: document.querySelector('#pill-round').textContent.trim(),
     }
   })()`)
-  note('sport type-it', 'letter marks and Skip', sport.wordMarks === 9 && sport.wordCaret === true && sport.skipText === 'Skip · show answer', `${sport.wordMarks} ${sport.skipText}`)
+  note('sport type-it', 'typographic caret and Skip', sport.wordMarks === 0 && sport.wordCaret === true && sport.skipText === 'Skip · show answer', `${sport.wordMarks} ${sport.skipText}`)
   note('sport type-it', 'progress is in the top chrome', Math.abs(sportChrome.menuTop - sportChrome.ctxTop) <= 16 && Math.abs(sportChrome.lookTop - sportChrome.ctxTop) <= 16 && sportChrome.ctxTop < 140 && sportChrome.ctxText === 'Sport · type it' && sportChrome.ctxFit === true && sportChrome.lookRight <= sportChrome.width - 4, JSON.stringify(sportChrome))
   await saveShot(cdp, 'device-typeit-sport')
 
