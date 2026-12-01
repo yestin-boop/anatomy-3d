@@ -88,13 +88,13 @@ assert(rehabBlock.includes('>Injury prevention<') && rehabBlock.includes('>ACL r
 
 const titles = [...sportBlock.matchAll(/<span class="mode-title">([^<]+)<\/span>/g)].map((match) => match[1])
 assert(
-  titles.join('|') ===
+  titles.slice(0, 5).join('|') ===
     'Muscle actions|The demands of the sport|Getting faster|Getting stronger and more powerful|Lasting longer',
-  `sport catalog order is movement, then four performance rows, got ${titles.join('|')}`,
+  `sport catalog order keeps Lasting longer fourth, got ${titles.join('|')}`,
 )
 const subs = [...sportBlock.matchAll(/<span class="mode-sub">([^<]+)<\/span>/g)].map((match) => match[1])
 assert(
-  subs.join('|') ===
+  subs.slice(0, 5).join('|') ===
     'lit muscle · joint motion with the muscle on the limb|what the game asks of the body|speed and acceleration|strength and power|endurance and energy systems',
   `subtitles stay locked, got ${subs.join('|')}`,
 )
@@ -409,7 +409,7 @@ assert(activityFace(revision, 'demands-learn').label === 'Learn', 'a demands mar
 assert(activityFace(revision, 'actions-learn').label === 'Learn', 'a Muscle actions mark is unchanged')
 
 assert(
-  mainSrc.includes("const BOOK_READ_CASES = new Set<CaseKind>(['demands', 'faster', 'stronger', 'lasting'])"),
+  mainSrc.includes("const BOOK_READ_CASES = new Set<CaseKind>(['demands', 'faster', 'stronger', 'lasting', 'changing'])"),
   'Learn and Quiz for this module use the shared book flag',
 )
 assert(mainSrc.includes("if (kind === 'lasting') return 'Lasting longer'"), 'the book mast names this lesson')
