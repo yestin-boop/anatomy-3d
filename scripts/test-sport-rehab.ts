@@ -632,8 +632,8 @@ assert(
   'phone portrait quiz look chips can shrink',
 )
 assert(
-  skipButtonLabel({ touch: true, width: 390, height: 844, sportTypeIt: true }) === 'Skip',
-  'phone portrait Sport type-it Skip is Skip',
+  skipButtonLabel({ touch: true, width: 390, height: 844, sportTypeIt: true }) === 'Skip · show answer',
+  'phone portrait Sport type-it keeps Skip · show answer',
 )
 assert(
   skipButtonLabel({ touch: true, width: 390, height: 844, sportTypeIt: false }) === 'Skip · show answer',

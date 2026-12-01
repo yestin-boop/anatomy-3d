@@ -328,6 +328,7 @@ const OCCLUDER_OPACITY = 0.03
 const PICK_MAX_DEPTH = 0.5
 /** Floor for tight framing of small parts (hand bones, cervical vertebrae). */
 const VIEW_MIN_DISTANCE = 0.28
+const LAB_GROUND = 0x12141a
 const DEFAULT_MIN_DISTANCE = 0.8
 /**
  * View selection samples a disc around the target. A thin curved muscle's
@@ -459,6 +460,7 @@ export class ThoraxScene {
   private spinning = true
   private look: MaterialLook = 'solid'
   private disposed = false
+  private sideCanvasEls: HTMLCanvasElement[] = []
   private sideViews: Array<{
     canvas: HTMLCanvasElement
     renderer: THREE.WebGLRenderer
@@ -522,8 +524,8 @@ export class ThoraxScene {
   constructor(opts: ThoraxSceneOptions) {
     this.mainCanvas = opts.mainCanvas
     this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color(0x0b1220)
-    this.quizFog = new THREE.Fog(0x0b1220, 10, 36)
+    this.scene.background = new THREE.Color(LAB_GROUND)
+    this.quizFog = new THREE.Fog(LAB_GROUND, 10, 36)
     this.scene.fog = this.quizFog
 
     this.camera = new THREE.PerspectiveCamera(38, 1, 0.05, 200)
@@ -534,7 +536,7 @@ export class ThoraxScene {
       canvas: opts.mainCanvas,
       antialias: true,
       alpha: false,
-      powerPreference: 'high-performance',
+      powerPreference: this.isCoarsePointer() ? 'default' : 'high-performance',
       preserveDrawingBuffer: true,
     })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
@@ -598,25 +600,12 @@ export class ThoraxScene {
     this.labelRenderer.domElement.style.pointerEvents = 'none'
     this.mainCanvas.parentElement?.appendChild(this.labelRenderer.domElement)
 
-    if (opts.sideCanvases) {
-      for (const canvas of opts.sideCanvases) {
-        const r = new THREE.WebGLRenderer({
-          canvas,
-          antialias: true,
-          alpha: true,
-          powerPreference: 'low-power',
-        })
-        r.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
-        r.setClearColor(0x000000, 0)
-        r.outputColorSpace = THREE.SRGBColorSpace
-        const cam = new THREE.PerspectiveCamera(32, 1, 0.05, 200)
-        cam.up.set(0, 1, 0)
-        this.sideViews.push({ canvas, renderer: r, camera: cam })
-      }
-    }
+    this.sideCanvasEls = opts.sideCanvases ?? []
+    this.ensureSideViews()
 
     this.resize()
     window.addEventListener('resize', this.resize)
+    document.addEventListener('visibilitychange', this.onVisibility)
     this.animate()
   }
 
@@ -1193,9 +1182,43 @@ export class ThoraxScene {
     }
   }
 
+  private isCoarsePointer(): boolean {
+    return window.matchMedia('(pointer: coarse)').matches
+  }
+
+  private sideCanvasVisible(canvas: HTMLCanvasElement): boolean {
+    return canvas.offsetParent !== null && canvas.clientWidth > 1
+  }
+
+  /** Phone hides the side canvases. Don’t pay for two extra WebGL contexts until they show. */
+  private ensureSideViews(): void {
+    if (this.sideViews.length || this.disposed) return
+    for (const canvas of this.sideCanvasEls) {
+      if (!this.sideCanvasVisible(canvas)) continue
+      const r = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: true,
+        powerPreference: 'low-power',
+      })
+      r.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
+      r.setClearColor(0x000000, 0)
+      r.outputColorSpace = THREE.SRGBColorSpace
+      const cam = new THREE.PerspectiveCamera(32, 1, 0.05, 200)
+      cam.up.set(0, 1, 0)
+      this.sideViews.push({ canvas, renderer: r, camera: cam })
+    }
+  }
+
+  private onVisibility = (): void => {
+    if (this.disposed) return
+    if (document.visibilityState === 'visible') this.clock.getDelta()
+  }
+
   private animate = (): void => {
     if (this.disposed) return
     requestAnimationFrame(this.animate)
+    if (document.visibilityState === 'hidden') return
     const dt = this.clock.getDelta()
     if (this.spinning) {
       // World Y only — body upright Euler stays on `body`
@@ -1207,9 +1230,11 @@ export class ThoraxScene {
     this.tickStudyMotion(dt)
     this.controls.update()
     this.applyFramingOffset()
+    this.ensureSideViews()
     this.renderer.render(this.scene, this.camera)
     this.labelRenderer.render(this.scene, this.camera)
     for (const side of this.sideViews) {
+      if (!this.sideCanvasVisible(side.canvas)) continue
       side.renderer.render(this.scene, side.camera)
     }
   }
@@ -1392,7 +1417,7 @@ export class ThoraxScene {
 
   private applyViewLighting(on: boolean): void {
     if (on) {
-      this.scene.background = new THREE.Color(0x10141c)
+      this.scene.background = new THREE.Color(LAB_GROUND)
       this.scene.fog = null
       this.hemiLight.color.setHex(0xf2ece4)
       this.hemiLight.groundColor.setHex(0x2a241c)
@@ -1409,7 +1434,7 @@ export class ThoraxScene {
       this.bounceLight.intensity = 0.28
       this.renderer.toneMappingExposure = 1.05
     } else {
-      this.scene.background = new THREE.Color(0x0b1220)
+      this.scene.background = new THREE.Color(LAB_GROUND)
       this.scene.fog = this.quizFog
       this.hemiLight.color.setHex(0xcfe4ff)
       this.hemiLight.groundColor.setHex(0x1a2030)
@@ -4476,6 +4501,7 @@ export class ThoraxScene {
     this.disposed = true
     this.cancelViewFrame()
     window.removeEventListener('resize', this.resize)
+    document.removeEventListener('visibilitychange', this.onVisibility)
     this.clearViewMarkers()
     this.clearStudyPivots()
     this.clearAnkleLabels()
