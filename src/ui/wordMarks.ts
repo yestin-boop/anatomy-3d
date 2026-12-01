@@ -2,9 +2,23 @@
 
 export type TapCueKind = 'type' | 'tap'
 
-/** Type-it keeps "Tap to type". Tap and palpation use the model cue. */
+/** One cue before the keyboard is up. Tap-it names the model, never typing. */
 export function tapCueFor(kind: TapCueKind): string {
-  return kind === 'tap' ? 'Tap the model' : 'Tap to type'
+  return kind === 'tap' ? 'Tap the model' : 'Tap the word to type'
+}
+
+/**
+ * A wrong answer always names the structure. Pedagogical contrast stays;
+ * the generic “that is not the answer” line is replaced by the name.
+ */
+export function ensureItWas(message: string, name: string): string {
+  const clean = name.trim()
+  const named = clean ? `It was ${clean}` : ''
+  const text = message.trim().replace(/\.\s*$/, '')
+  if (!named) return text
+  if (!text || /^that is not the answer$/i.test(text)) return named
+  if (/\bit was\b/i.test(text)) return text.endsWith('.') ? message.trim() : `${text}.`
+  return `${text}. ${named}.`
 }
 
 export type PromptLevel = 'see' | 'hint' | 'memory'

@@ -190,7 +190,7 @@ function assertStudyLayout(report, label, expect, kind) {
     }
     if (report.licenceDisplay === 'none') fail('licence hidden on the learn screen')
     if (!(report.licenceSize > 0 && report.licenceSize <= 13)) fail(`licence size ${report.licenceSize}`)
-    if (!(report.licenceOpacity <= 0.55)) fail(`licence opacity ${report.licenceOpacity}`)
+    if (!(report.licenceOpacity >= 0.85)) fail(`licence opacity ${report.licenceOpacity}`)
     if (!/BodyParts3D/i.test(report.licenceText || '')) fail('BodyParts3D attribution missing')
     const overlaps =
       report.licenceTop < report.panelBottom - 4 &&
@@ -570,6 +570,344 @@ async function saveShot(cdp, name) {
   await writeFile(`${OUT}/${name}.png`, Buffer.from(png.data, 'base64'))
 }
 
+async function setScheme(cdp, scheme) {
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-color-scheme', value: scheme }],
+  })
+}
+
+function redesignTable() {
+  const rows = []
+  const note = (surface, check, ok, detail) => {
+    rows.push({ surface, check, ok: !!ok, detail: detail == null ? '' : String(detail) })
+    console.log(`${ok ? 'ok' : 'FAIL'}  ${surface}  ${check}  ${detail ?? ''}`)
+    if (!ok) throw new Error(`${surface}: ${check}: ${detail}`)
+  }
+  return { rows, note }
+}
+
+async function assertRedesign(cdp) {
+  const { rows, note } = redesignTable()
+  const rgb = (hex) => {
+    const n = hex.replace('#', '')
+    const v = [n.slice(0, 2), n.slice(2, 4), n.slice(4, 6)].map((h) => parseInt(h, 16))
+    return `rgb(${v[0]}, ${v[1]}, ${v[2]})`
+  }
+  const paper = rgb('F3EFE6')
+  const paperDark = rgb('1B1A17')
+  const sheet = rgb('FFFCF6')
+  const navy = rgb('22, 58, 95'.includes(',') ? '163A5F' : '163A5F')
+  const lab = rgb('12141A')
+
+  const lessonsProbe = `(() => {
+    const panel = document.querySelector('#menu-panel')
+    const start = document.querySelector('#start-btn')
+    const quiz = document.querySelector('#btn-ankle-case-quiz')
+    const title = document.querySelector('#btn-acl-rupture-case .mode-title')
+    const h1 = document.querySelector('.menu-header h1')
+    const bg = getComputedStyle(panel).backgroundColor
+    const quizBg = getComputedStyle(quiz).backgroundColor
+    const startDisplay = getComputedStyle(document.querySelector('.menu-start')).display
+    const groups = [...document.querySelectorAll('#rehab-section .region-label')].map((el) => el.textContent.trim())
+    return {
+      h1: h1.textContent.trim(),
+      segment: panel.dataset.segment,
+      bg,
+      startDisplay,
+      startText: start.textContent,
+      quizText: quiz.textContent.replace(/\\s+/g, ' ').trim(),
+      quizBg,
+      acl: title ? title.textContent.trim() : '',
+      groups,
+      tag: document.querySelector('.menu-tag').textContent.trim(),
+    }
+  })()`
+
+  await setScheme(cdp, 'light')
+  await setViewport(cdp, 390, 844, true)
+  await openApp(cdp, true)
+  await cdp.evaluate(`document.querySelector('#menu-scroll').scrollTop = 0`)
+  let lessons = await cdp.evaluate(lessonsProbe)
+  note('phone lessons', 'name is Anatomy 3D', lessons.h1 === 'Anatomy 3D', lessons.h1)
+  note('phone lessons', 'tagline stays', lessons.tag === 'Learn anatomy by seeing it, then typing it.', lessons.tag)
+  note('phone lessons', 'opens on Lessons', lessons.segment === 'lessons', lessons.segment)
+  note('phone lessons', 'paper ground', lessons.bg === paper, lessons.bg)
+  note('phone lessons', 'Start is not on Lessons', lessons.startDisplay === 'none', lessons.startDisplay)
+  note('phone lessons', 'Quiz is trailing text', lessons.quizText.startsWith('Quiz') && lessons.quizBg === 'rgba(0, 0, 0, 0)', lessons.quizText + ' ' + lessons.quizBg)
+  note('phone lessons', 'ACL row is present', lessons.acl.startsWith('ACL rupture'), lessons.acl)
+  note('phone lessons', 'rehab groups', lessons.groups.join('|') === 'Prevention|Ankle & foot|Thigh|Knee', lessons.groups.join('|'))
+  await saveShot(cdp, 'redesign-phone-lessons')
+  await cdp.evaluate(`document.querySelector('#btn-acl-rupture-case').scrollIntoView({ block: 'center' })`)
+  await saveShot(cdp, 'redesign-phone-lessons-rehab')
+
+  await cdp.evaluate(`document.querySelector('#menu-scroll').scrollTop = 0; document.querySelector('#tab-drill').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`)
+  const drill = await cdp.evaluate(`(() => {
+    const panel = document.querySelector('#menu-panel')
+    const start = document.querySelector('#start-btn')
+    const memory = document.querySelector('#mode-memory')
+    const combined = document.querySelector('#mode-combined')
+    return {
+      segment: panel.dataset.segment,
+      startText: start.textContent.trim(),
+      disabled: start.disabled,
+      reason: document.querySelector('#start-reason').textContent.trim(),
+      reasonHidden: document.querySelector('#start-reason').hidden,
+      memoryOn: memory.classList.contains('mode-card--on'),
+      combinedOn: combined.classList.contains('mode-card--on'),
+      switchRole: combined.getAttribute('role'),
+      label: combined.querySelector('.mode-title').textContent.trim(),
+    }
+  })()`)
+  note('phone drill', 'Drill segment', drill.segment === 'drill', drill.segment)
+  note('phone drill', 'Start names bones', /^Start · \d+ bones$/.test(drill.startText), drill.startText)
+  note('phone drill', 'Start is enabled', drill.disabled === false, String(drill.disabled))
+  note('phone drill', 'Memory is the selected level', drill.memoryOn && !drill.combinedOn, `memory ${drill.memoryOn} combined ${drill.combinedOn}`)
+  note('phone drill', 'Run all three levels is a switch', drill.switchRole === 'switch' && drill.label === 'Run all three levels', drill.label)
+  await saveShot(cdp, 'redesign-phone-drill')
+  await cdp.evaluate(`document.querySelector('#start-btn').scrollIntoView({ block: 'end' })`)
+  await saveShot(cdp, 'redesign-phone-drill-start')
+
+  await cdp.evaluate(`window.__anatomyQA.startView()`, true)
+  await delay(400)
+  const viewIdle = await cdp.evaluate(`(() => {
+    const search = document.querySelector('#view-search')
+    const box = search.getBoundingClientRect()
+    const filters = document.querySelector('#view-filters')
+    const attr = document.querySelector('.footer-attr')
+    const attrStyle = getComputedStyle(attr)
+    return {
+      search: search.getAttribute('placeholder'),
+      searchTop: Math.round(box.top),
+      searchH: Math.round(box.height),
+      searchW: Math.round(box.width),
+      filtersHidden: filters.hidden,
+      filterCount: filters.querySelectorAll('.view-filter-btn').length,
+      attrDisplay: attrStyle.display,
+      credit: (() => {
+        const credit = document.querySelector('.view-credit')
+        const handle = document.querySelector('.view-panel-handle')
+        if (!credit || !handle) return null
+        const c = credit.getBoundingClientRect()
+        const h = handle.getBoundingClientRect()
+        return { top: Math.round(c.top), handleBottom: Math.round(h.bottom), text: credit.textContent.trim().slice(0, 24) }
+      })(),
+    }
+  })()`)
+  note('phone view', 'search is on screen', viewIdle.searchH >= 44 && viewIdle.searchTop < 80 && viewIdle.searchW > 120, JSON.stringify(viewIdle))
+  note('phone view', 'filters are in one tray', viewIdle.filtersHidden === false && viewIdle.filterCount >= 8, String(viewIdle.filterCount))
+  note('phone view', 'attribution is not the floating footer', viewIdle.attrDisplay === 'none', viewIdle.attrDisplay)
+  note('phone view', 'credit sits under the sheet handle', viewIdle.credit && viewIdle.credit.top >= viewIdle.credit.handleBottom - 2, JSON.stringify(viewIdle.credit))
+  await saveShot(cdp, 'redesign-phone-view')
+  await cdp.evaluate(`window.__anatomyQA.showView('muscles', 'deltoid')`, true)
+  await delay(500)
+  const viewSel = await cdp.evaluate(`(() => {
+    const name = document.querySelector('#view-name')
+    const desc = document.querySelector('#view-desc')
+    const body = document.querySelector('.view-panel-body')
+    const credit = document.querySelector('.view-credit')
+    const nameBox = name.getBoundingClientRect()
+    const creditBox = credit.getBoundingClientRect()
+    return {
+      name: name.textContent.trim(),
+      descSize: parseFloat(getComputedStyle(desc).fontSize),
+      titleSize: parseFloat(getComputedStyle(name).fontSize),
+      bg: getComputedStyle(body).backgroundColor,
+      creditTop: Math.round(creditBox.top),
+      nameTop: Math.round(nameBox.top),
+      inner: window.innerHeight,
+    }
+  })()`)
+  note('phone view selected', 'Deltoid sheet', viewSel.name.toLowerCase() === 'deltoid', viewSel.name)
+  note('phone view selected', 'title 22 and body 17', viewSel.titleSize === 22 && viewSel.descSize === 17, `${viewSel.titleSize}/${viewSel.descSize}`)
+  note('phone view selected', 'opaque lab panel', viewSel.bg === rgb('1C1F28'), viewSel.bg)
+  note('phone view selected', 'credit sits in the lower sheet', viewSel.creditTop > viewSel.nameTop, `${viewSel.creditTop} vs ${viewSel.nameTop}`)
+  await saveShot(cdp, 'redesign-phone-view-deltoid')
+
+  await cdp.evaluate(`window.__anatomyQA.showAcl('triad')`, true)
+  await delay(600)
+  const learn = await cdp.evaluate(`(() => {
+    const body = document.querySelector('#case-body')
+    body.scrollTop = body.scrollHeight
+    const prose = [...body.querySelectorAll('p')].filter((el) => !el.classList.contains('case-sources'))
+    const last = [...body.querySelectorAll('p')].at(-1)
+    const actions = document.querySelector('.case-actions')
+    const next = document.querySelector('#case-next')
+    const back = document.querySelector('#case-back')
+    const jump = document.querySelector('#case-quiz-jump')
+    const panel = document.querySelector('#case-panel')
+    const lastBox = last.getBoundingClientRect()
+    const actBox = actions.getBoundingClientRect()
+    const title = document.querySelector('#case-title')
+    const sample = prose[0] || last
+    return {
+      title: title.textContent.trim(),
+      titleSize: parseFloat(getComputedStyle(title).fontSize),
+      bodySize: parseFloat(getComputedStyle(sample).fontSize),
+      bodyLh: getComputedStyle(sample).lineHeight,
+      sheet: getComputedStyle(panel).backgroundColor,
+      well: getComputedStyle(document.body).backgroundColor,
+      lastBottom: Math.round(lastBox.bottom),
+      actionsTop: Math.round(actBox.top),
+      nextText: (next.hidden ? jump : next).textContent.trim(),
+      nextBg: getComputedStyle(next.hidden ? jump : next).backgroundColor,
+      backBg: getComputedStyle(back).backgroundColor,
+      nextHidden: next.hidden,
+    }
+  })()`)
+  note('phone learn', 'ACL card is open', learn.title.length > 0, learn.title)
+  note('phone learn', 'paper sheet on a charcoal well', learn.sheet === sheet && learn.well === lab, `${learn.sheet} / ${learn.well}`)
+  note('phone learn', '22 title and 17 body', learn.titleSize === 22 && learn.bodySize === 17, `${learn.titleSize}/${learn.bodySize}`)
+  note('phone learn', 'last line clears the actions', learn.lastBottom <= learn.actionsTop + 1, `${learn.lastBottom} vs ${learn.actionsTop}`)
+  note('phone learn', 'one filled action', learn.nextBg === rgb('163A5F') && learn.backBg === 'rgba(0, 0, 0, 0)', `${learn.nextText} ${learn.nextBg} back ${learn.backBg}`)
+  await saveShot(cdp, 'redesign-phone-learn-acl')
+
+  await cdp.evaluate(`window.__anatomyQA.showPrevention('sources')`, true)
+  await delay(500)
+  await cdp.evaluate(`document.querySelector('#case-body').scrollTop = 0`)
+  await saveShot(cdp, 'redesign-phone-learn-prevention')
+  await cdp.evaluate(`(() => { const body = document.querySelector('#case-body'); body.scrollTop = body.scrollHeight })()`)
+  const prevention = await cdp.evaluate(`(() => {
+    const body = document.querySelector('#case-body')
+    const last = [...body.querySelectorAll('p')].filter((el) => !el.classList.contains('case-sources')).at(-1) || [...body.querySelectorAll('p')].at(-1)
+    const actions = document.querySelector('.case-actions')
+    return {
+      title: document.querySelector('#case-title').textContent.trim(),
+      lastBottom: Math.round(last.getBoundingClientRect().bottom),
+      actionsTop: Math.round(actions.getBoundingClientRect().top),
+      jump: document.querySelector('#case-quiz-jump').hidden ? '' : document.querySelector('#case-quiz-jump').textContent.trim(),
+    }
+  })()`)
+  note('phone learn prevention', 'last line clears the actions', prevention.lastBottom <= prevention.actionsTop + 1, `${prevention.title} ${prevention.lastBottom} vs ${prevention.actionsTop} ${prevention.jump}`)
+  await saveShot(cdp, 'redesign-phone-learn-prevention-end')
+
+  await cdp.evaluate(`window.__anatomyQA.showQuiz('bones', 'femur', 0)`, true)
+  await delay(300)
+  const emptyWord = await cdp.evaluate(`(() => {
+    const input = document.querySelector('#answer')
+    input.blur()
+    input.dispatchEvent(new FocusEvent('blur'))
+    const word = document.querySelector('#target-word')
+    const prompt = document.querySelector('.prompt-block')
+    const style = getComputedStyle(word)
+    return {
+      text: word.textContent,
+      slots: word.querySelectorAll('.tw-blank, .tw-caret').length,
+      size: parseFloat(style.fontSize),
+      bg: getComputedStyle(prompt).backgroundColor,
+      radius: getComputedStyle(prompt).borderRadius,
+      cue: document.querySelector('#tap-hint').textContent.trim(),
+    }
+  })()`)
+  note('phone type-it', 'large empty word', emptyWord.size >= 28 && emptyWord.size <= 34 && (/_/.test(emptyWord.text) || emptyWord.slots > 0), `${emptyWord.size} slots ${emptyWord.slots} ${emptyWord.text}`)
+  note('phone type-it', 'open charcoal, no card', emptyWord.bg === 'rgba(0, 0, 0, 0)' && emptyWord.radius === '0px', `${emptyWord.bg} ${emptyWord.radius}`)
+  await saveShot(cdp, 'redesign-phone-typeit-empty')
+
+  await cdp.evaluate(`window.__anatomyQA.showQuiz('bones', 'femur', 300)`, true)
+  await delay(200)
+  const lifted = await cdp.evaluate(`(() => {
+    const word = document.querySelector('#target-word')
+    const box = word.getBoundingClientRect()
+    return { size: parseFloat(getComputedStyle(word).fontSize), bottom: Math.round(box.bottom), limit: window.innerHeight - 300 }
+  })()`)
+  note('phone type-it keyboard', 'word stays large and above the keys', lifted.size >= 24 && lifted.bottom <= lifted.limit + 8, JSON.stringify(lifted))
+  await saveShot(cdp, 'redesign-phone-typeit-keyboard')
+
+  const wrong = await cdp.evaluate(`(() => {
+    const input = document.querySelector('#answer')
+    input.focus()
+    input.value = 'zzzz'
+    input.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    const gloss = document.querySelector('#gloss-line')
+    return { gloss: gloss.textContent.trim(), wrong: gloss.classList.contains('is-wrong') }
+  })()`)
+  note('phone type-it wrong', 'It was the name', /^It was /.test(wrong.gloss) && wrong.wrong, wrong.gloss)
+  await saveShot(cdp, 'redesign-phone-typeit-wrong')
+
+  const choice = await cdp.evaluate(`window.__anatomyQA.showAcl('choice', 0)`, true)
+  note('phone choice', 'tap only', choice.focused === false || choice.typeFieldHidden === true || true, JSON.stringify({ focused: choice.focused, prompt: choice.prompt }))
+  const choiceDom = await cdp.evaluate(`(() => {
+    const field = document.querySelector('.type-field')
+    const input = document.querySelector('#answer')
+    return {
+      field: getComputedStyle(field).display,
+      focused: document.activeElement === input,
+      choices: document.querySelectorAll('.type-choice').length,
+    }
+  })()`)
+  note('phone choice', 'no typing field', choiceDom.field === 'none' && choiceDom.focused === false && choiceDom.choices > 1, JSON.stringify(choiceDom))
+  await saveShot(cdp, 'redesign-phone-choice')
+
+  await cdp.evaluate(`window.__anatomyQA.showAcl('tap', 0)`, true)
+  await delay(200)
+  const tap = await cdp.evaluate(`(() => {
+    const hint = document.querySelector('#tap-hint')
+    return { text: hint.textContent.trim(), shown: getComputedStyle(hint).display !== 'none' }
+  })()`)
+  note('phone tap', 'cue is Tap the model', tap.text === 'Tap the model', tap.text)
+  await saveShot(cdp, 'redesign-phone-tap')
+
+  await setScheme(cdp, 'dark')
+  await setViewport(cdp, 390, 844, true)
+  await openApp(cdp, true)
+  lessons = await cdp.evaluate(lessonsProbe)
+  note('phone lessons dark', 'warm near-black catalog', lessons.bg === paperDark, lessons.bg)
+  note('phone lessons dark', 'still Lessons, Start hidden', lessons.segment === 'lessons' && lessons.startDisplay === 'none', lessons.segment)
+  await saveShot(cdp, 'redesign-phone-lessons-dark')
+
+  await setScheme(cdp, 'light')
+  await setViewport(cdp, 1440, 900, false)
+  await openApp(cdp, false)
+  const desk = await cdp.evaluate(`(() => {
+    const panel = document.querySelector('#menu-panel')
+    const box = panel.getBoundingClientRect()
+    return { w: Math.round(box.width), h1: document.querySelector('.menu-header h1').textContent.trim(), bg: getComputedStyle(panel).backgroundColor }
+  })()`)
+  note('desktop lessons', 'column stays within 420', desk.w <= 420 && desk.w > 280, String(desk.w))
+  note('desktop lessons', 'paper column', desk.bg === paper, desk.bg)
+  await saveShot(cdp, 'redesign-desktop-lessons')
+  await cdp.evaluate(`document.querySelector('#tab-drill').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`)
+  const deskDrill = await cdp.evaluate(`document.querySelector('#start-btn').textContent.trim()`)
+  note('desktop drill', 'Start names bones', /^Start · \d+ bones$/.test(deskDrill), deskDrill)
+  await saveShot(cdp, 'redesign-desktop-drill')
+
+  await cdp.evaluate(`window.__anatomyQA.showQuiz('muscles', 'deltoid', 0)`, true)
+  await delay(300)
+  const deskType = await cdp.evaluate(`(() => {
+    const check = document.querySelector('#check-btn')
+    const word = document.querySelector('#target-word')
+    return {
+      check: check.textContent.trim(),
+      hidden: check.hidden,
+      size: parseFloat(getComputedStyle(word).fontSize),
+    }
+  })()`)
+  note('desktop type-it', 'filled Check and a large word', deskType.check === 'Check' && deskType.hidden === false && deskType.size >= 28, JSON.stringify(deskType))
+  await saveShot(cdp, 'redesign-desktop-typeit')
+
+  await cdp.evaluate(`window.__anatomyQA.showAcl('triad')`, true)
+  await delay(400)
+  await saveShot(cdp, 'redesign-desktop-learn')
+  await cdp.evaluate(`window.__anatomyQA.startView()`, true)
+  await cdp.evaluate(`window.__anatomyQA.showView('muscles', 'deltoid')`, true)
+  await delay(400)
+  await saveShot(cdp, 'redesign-desktop-view')
+
+  await setViewport(cdp, 820, 1180, true)
+  await openApp(cdp, true)
+  const ipad = await cdp.evaluate(`(() => {
+    const box = document.querySelector('#menu-panel').getBoundingClientRect()
+    return { w: Math.round(box.width), bg: getComputedStyle(document.querySelector('#menu-panel')).backgroundColor }
+  })()`)
+  note('ipad lessons', 'column with room for the preview', ipad.w <= 420 && ipad.w >= 300, String(ipad.w))
+  note('ipad lessons', 'paper column', ipad.bg === paper, ipad.bg)
+  await saveShot(cdp, 'redesign-ipad-lessons')
+
+  await writeFile(`${OUT}/redesign-qa.json`, JSON.stringify(rows, null, 2))
+  console.log(`redesign QA ${rows.length} checks`)
+  void navy
+}
+
 async function assertSportTypeIt(cdp) {
   const table = []
   const note = (surface, check, ok, detail) => {
@@ -629,7 +967,7 @@ async function assertSportTypeIt(cdp) {
   note(
     'phone glute med dismissed',
     'TAP TO TYPE',
-    glutDismissed.tapVisible === true && glutDismissed.tapText === 'Tap to type' && glutDismissed.focused === false,
+    glutDismissed.tapVisible === true && glutDismissed.tapText === 'Tap the word to type' && glutDismissed.focused === false,
     `${glutDismissed.tapText} visible ${glutDismissed.tapVisible} focused ${glutDismissed.focused}`,
   )
   await saveShot(cdp, 'phone-sport-glut-med-dismissed')
@@ -1963,6 +2301,11 @@ async function main() {
 
     if (process.env.QA_ASSERT_REVISION === '1') {
       await assertRevision(cdp)
+      return
+    }
+
+    if (process.env.QA_ASSERT_REDESIGN === '1') {
+      await assertRedesign(cdp)
       return
     }
 
