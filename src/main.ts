@@ -161,6 +161,16 @@ import {
   type ChangingTypeStep,
 } from './data/sportChanging'
 import {
+  RECOVERING_LEARN,
+  RECOVERING_QUIZ,
+  RECOVERING_SOURCES,
+  recoveringTypeMatch,
+  recoveringTypeReject,
+  type RecoveringLearnCard,
+  type RecoveringQuizStep,
+  type RecoveringTypeStep,
+} from './data/sportRecovering'
+import {
   ACL_INLINE_LINKS,
   ACL_LEARN,
   ACL_QUIZ,
@@ -418,6 +428,16 @@ app.innerHTML = `
               <div class="module-actions">
                 <button type="button" class="module-btn" id="btn-sport-changing-learn" data-revision="changing-learn"><span class="module-btn-label">Learn</span><span class="module-done" hidden>✓</span></button>
                 <button type="button" class="module-btn module-btn--quiet" id="btn-sport-changing-quiz" data-revision="changing-quiz"><span class="module-btn-label">Quiz</span><span class="module-done" hidden>✓</span></button>
+              </div>
+            </div>
+            <div class="module-row" id="btn-sport-recovering">
+              <div class="module-copy">
+                <span class="mode-title">Recovering well</span>
+                <span class="mode-sub">rest, load, staying ready</span>
+              </div>
+              <div class="module-actions">
+                <button type="button" class="module-btn" id="btn-sport-recovering-learn" data-revision="recovering-learn"><span class="module-btn-label">Learn</span><span class="module-done" hidden>✓</span></button>
+                <button type="button" class="module-btn module-btn--quiet" id="btn-sport-recovering-quiz" data-revision="recovering-quiz"><span class="module-btn-label">Quiz</span><span class="module-done" hidden>✓</span></button>
               </div>
             </div>
           </div>
@@ -759,6 +779,9 @@ const btnLastingQuiz = document.querySelector<HTMLButtonElement>('#btn-sport-las
 const btnChangingCase = document.querySelector<HTMLElement>('#btn-sport-changing')!
 const btnChangingLearn = document.querySelector<HTMLButtonElement>('#btn-sport-changing-learn')!
 const btnChangingQuiz = document.querySelector<HTMLButtonElement>('#btn-sport-changing-quiz')!
+const btnRecoveringCase = document.querySelector<HTMLElement>('#btn-sport-recovering')!
+const btnRecoveringLearn = document.querySelector<HTMLButtonElement>('#btn-sport-recovering-learn')!
+const btnRecoveringQuiz = document.querySelector<HTMLButtonElement>('#btn-sport-recovering-quiz')!
 const btnHamstringLearn = document.querySelector<HTMLButtonElement>('#btn-hamstring-case-learn')!
 const btnHamstringQuiz = document.querySelector<HTMLButtonElement>('#btn-hamstring-case-quiz')!
 const btnAclCase = document.querySelector<HTMLElement>('#btn-acl-rupture-case')!
@@ -850,7 +873,7 @@ const scene = new ThoraxScene({
 })
 ;(window as unknown as { __anatomyScene: typeof scene }).__anatomyScene = scene
 
-type CaseKind = 'ankle' | 'actions' | 'hamstring' | 'high-ankle' | 'achilles' | 'lisfranc' | 'prevention' | 'acl' | 'demands' | 'faster' | 'stronger' | 'lasting' | 'changing'
+type CaseKind = 'ankle' | 'actions' | 'hamstring' | 'high-ankle' | 'achilles' | 'lisfranc' | 'prevention' | 'acl' | 'demands' | 'faster' | 'stronger' | 'lasting' | 'changing' | 'recovering'
 
 type QuizState = {
   playing: boolean
@@ -1133,7 +1156,7 @@ function quizActivity(): QuizActivity {
 }
 
 function quizSubject(): QuizSubject {
-  if (state.caseActive && (state.caseKind === 'actions' || state.caseKind === 'demands' || state.caseKind === 'faster' || state.caseKind === 'stronger' || state.caseKind === 'lasting' || state.caseKind === 'changing')) return 'sport'
+  if (state.caseActive && (state.caseKind === 'actions' || state.caseKind === 'demands' || state.caseKind === 'faster' || state.caseKind === 'stronger' || state.caseKind === 'lasting' || state.caseKind === 'changing' || state.caseKind === 'recovering')) return 'sport'
   if (state.caseActive) return 'rehab'
   return state.subject
 }
@@ -1147,7 +1170,8 @@ function isStudyCase(): boolean {
     state.caseKind === 'faster' ||
     state.caseKind === 'stronger' ||
     state.caseKind === 'lasting' ||
-    state.caseKind === 'changing'
+    state.caseKind === 'changing' ||
+    state.caseKind === 'recovering'
   )
 }
 
@@ -1160,6 +1184,7 @@ function caseLearnTotal(): number {
   if (state.caseKind === 'stronger') return STRONGER_LEARN.length
   if (state.caseKind === 'lasting') return LASTING_LEARN.length
   if (state.caseKind === 'changing') return CHANGING_LEARN.length
+  if (state.caseKind === 'recovering') return RECOVERING_LEARN.length
   if (state.caseKind === 'high-ankle') return HIGH_ANKLE_LEARN.length
   if (state.caseKind === 'achilles') return ACHILLES_LEARN.length
   if (state.caseKind === 'lisfranc') return LISFRANC_LEARN.length
@@ -1176,6 +1201,7 @@ function caseQuizTotal(): number {
   if (state.caseKind === 'stronger') return STRONGER_QUIZ.length
   if (state.caseKind === 'lasting') return LASTING_QUIZ.length
   if (state.caseKind === 'changing') return CHANGING_QUIZ.length
+  if (state.caseKind === 'recovering') return RECOVERING_QUIZ.length
   if (state.caseKind === 'high-ankle') return HIGH_ANKLE_QUIZ.length
   if (state.caseKind === 'achilles') return ACHILLES_QUIZ.length
   if (state.caseKind === 'lisfranc') return LISFRANC_QUIZ.length
@@ -1333,6 +1359,7 @@ function caseStepAt(index: number): { kind: string; choices?: readonly string[] 
   if (state.caseKind === 'stronger') return STRONGER_QUIZ[index] ?? null
   if (state.caseKind === 'lasting') return LASTING_QUIZ[index] ?? null
   if (state.caseKind === 'changing') return CHANGING_QUIZ[index] ?? null
+  if (state.caseKind === 'recovering') return RECOVERING_QUIZ[index] ?? null
   if (state.caseKind === 'high-ankle') return HIGH_ANKLE_QUIZ[index] ?? null
   if (state.caseKind === 'achilles') return ACHILLES_QUIZ[index] ?? null
   if (state.caseKind === 'lisfranc') return LISFRANC_QUIZ[index] ?? null
@@ -1488,7 +1515,7 @@ function syncSportQuizClass(): void {
 }
 
 /** Reusable reading layout. Later Sport performance topics can join this set. */
-const BOOK_READ_CASES = new Set<CaseKind>(['demands', 'faster', 'stronger', 'lasting', 'changing'])
+const BOOK_READ_CASES = new Set<CaseKind>(['demands', 'faster', 'stronger', 'lasting', 'changing', 'recovering'])
 
 function isBookCase(kind: CaseKind = state.caseKind): boolean {
   return BOOK_READ_CASES.has(kind)
@@ -1500,6 +1527,7 @@ function bookLessonTitle(kind: CaseKind = state.caseKind): string {
   if (kind === 'stronger') return 'Getting stronger and more powerful'
   if (kind === 'lasting') return 'Lasting longer'
   if (kind === 'changing') return 'Changing direction'
+  if (kind === 'recovering') return 'Recovering well'
   return ''
 }
 
@@ -2842,6 +2870,15 @@ btnChangingQuiz.addEventListener('pointerdown', (e) => {
   openCase('changing', 'quiz')
 })
 
+btnRecoveringLearn.addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  openCase('recovering', 'learn')
+})
+btnRecoveringQuiz.addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  openCase('recovering', 'quiz')
+})
+
 btnHamstringLearn.addEventListener('pointerdown', (e) => {
   e.preventDefault()
   openCase('hamstring', 'learn')
@@ -3587,7 +3624,7 @@ mainCanvas.addEventListener('pointercancel', () => {
   pointerIsPick = false
 })
 
-function currentCaseStep(): AnkleQuizStep | ActionQuizStep | HamQuizStep | HighAnkleQuizStep | AchillesQuizStep | LisfrancQuizStep | PreventionQuizStep | AclQuizStep | DemandsQuizStep | FasterQuizStep | StrongerQuizStep | LastingQuizStep | ChangingQuizStep | null {
+function currentCaseStep(): AnkleQuizStep | ActionQuizStep | HamQuizStep | HighAnkleQuizStep | AchillesQuizStep | LisfrancQuizStep | PreventionQuizStep | AclQuizStep | DemandsQuizStep | FasterQuizStep | StrongerQuizStep | LastingQuizStep | ChangingQuizStep | RecoveringQuizStep | null {
   if (state.caseKind === 'actions') return ACTION_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'hamstring') return HAMSTRING_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'prevention') return PREVENTION_QUIZ[state.caseQuizIndex] ?? null
@@ -3596,6 +3633,7 @@ function currentCaseStep(): AnkleQuizStep | ActionQuizStep | HamQuizStep | HighA
   if (state.caseKind === 'stronger') return STRONGER_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'lasting') return LASTING_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'changing') return CHANGING_QUIZ[state.caseQuizIndex] ?? null
+  if (state.caseKind === 'recovering') return RECOVERING_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'high-ankle') return HIGH_ANKLE_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'achilles') return ACHILLES_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'lisfranc') return LISFRANC_QUIZ[state.caseQuizIndex] ?? null
@@ -3603,7 +3641,7 @@ function currentCaseStep(): AnkleQuizStep | ActionQuizStep | HamQuizStep | HighA
   return ANKLE_QUIZ[state.caseQuizIndex] ?? null
 }
 
-function caseTypeStep(): AnkleTypeStep | ActionTypeStep | HamTypeStep | HighAnkleTypeStep | AchillesTypeStep | LisfrancTypeStep | PreventionTypeStep | AclTypeStep | DemandsTypeStep | FasterTypeStep | StrongerTypeStep | LastingTypeStep | ChangingTypeStep | null {
+function caseTypeStep(): AnkleTypeStep | ActionTypeStep | HamTypeStep | HighAnkleTypeStep | AchillesTypeStep | LisfrancTypeStep | PreventionTypeStep | AclTypeStep | DemandsTypeStep | FasterTypeStep | StrongerTypeStep | LastingTypeStep | ChangingTypeStep | RecoveringTypeStep | null {
   const step = currentCaseStep()
   return step && step.kind === 'type' ? step : null
 }
@@ -3640,6 +3678,10 @@ function caseTypeMatches(typed: string, mode: AnswerMatchMode = 'live'): boolean
   if (state.caseKind === 'changing') {
     const step = CHANGING_QUIZ[state.caseQuizIndex]
     return !!step && step.kind === 'type' && changingTypeMatch(step, typed, mode)
+  }
+  if (state.caseKind === 'recovering') {
+    const step = RECOVERING_QUIZ[state.caseQuizIndex]
+    return !!step && step.kind === 'type' && recoveringTypeMatch(step, typed, mode)
   }
   if (state.caseKind === 'high-ankle') {
     const step = HIGH_ANKLE_QUIZ[state.caseQuizIndex]
@@ -3707,6 +3749,11 @@ function caseTypeContrast(typed: string, mode: AnswerMatchMode = 'live'): string
     if (!step || step.kind !== 'type') return null
     return changingTypeReject(step, typed, mode)
   }
+  if (state.caseKind === 'recovering') {
+    const step = RECOVERING_QUIZ[state.caseQuizIndex]
+    if (!step || step.kind !== 'type') return null
+    return recoveringTypeReject(step, typed, mode)
+  }
   if (state.caseKind === 'acl') {
     const step = ACL_QUIZ[state.caseQuizIndex]
     if (!step || step.kind !== 'type') return null
@@ -3715,7 +3762,7 @@ function caseTypeContrast(typed: string, mode: AnswerMatchMode = 'live'): string
   return null
 }
 
-function studyQuizStep(): ActionQuizStep | HamQuizStep | PreventionQuizStep | DemandsQuizStep | FasterQuizStep | StrongerQuizStep | LastingQuizStep | ChangingQuizStep | null {
+function studyQuizStep(): ActionQuizStep | HamQuizStep | PreventionQuizStep | DemandsQuizStep | FasterQuizStep | StrongerQuizStep | LastingQuizStep | ChangingQuizStep | RecoveringQuizStep | null {
   if (state.caseKind === 'actions') return ACTION_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'hamstring') return HAMSTRING_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'prevention') return PREVENTION_QUIZ[state.caseQuizIndex] ?? null
@@ -3724,10 +3771,11 @@ function studyQuizStep(): ActionQuizStep | HamQuizStep | PreventionQuizStep | De
   if (state.caseKind === 'stronger') return STRONGER_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'lasting') return LASTING_QUIZ[state.caseQuizIndex] ?? null
   if (state.caseKind === 'changing') return CHANGING_QUIZ[state.caseQuizIndex] ?? null
+  if (state.caseKind === 'recovering') return RECOVERING_QUIZ[state.caseQuizIndex] ?? null
   return null
 }
 
-function studyLearnCard(): ActionLearnCard | HamLearnCard | PreventionLearnCard | DemandsLearnCard | FasterLearnCard | StrongerLearnCard | LastingLearnCard | ChangingLearnCard | null {
+function studyLearnCard(): ActionLearnCard | HamLearnCard | PreventionLearnCard | DemandsLearnCard | FasterLearnCard | StrongerLearnCard | LastingLearnCard | ChangingLearnCard | RecoveringLearnCard | null {
   if (state.caseKind === 'actions') return ACTION_LEARN[state.caseLearnIndex] ?? null
   if (state.caseKind === 'hamstring') return HAMSTRING_LEARN[state.caseLearnIndex] ?? null
   if (state.caseKind === 'prevention') return PREVENTION_LEARN[state.caseLearnIndex] ?? null
@@ -3736,6 +3784,7 @@ function studyLearnCard(): ActionLearnCard | HamLearnCard | PreventionLearnCard 
   if (state.caseKind === 'stronger') return STRONGER_LEARN[state.caseLearnIndex] ?? null
   if (state.caseKind === 'lasting') return LASTING_LEARN[state.caseLearnIndex] ?? null
   if (state.caseKind === 'changing') return CHANGING_LEARN[state.caseLearnIndex] ?? null
+  if (state.caseKind === 'recovering') return RECOVERING_LEARN[state.caseLearnIndex] ?? null
   return null
 }
 
@@ -3975,6 +4024,13 @@ function renderLearnCard(): void {
       sources.className = 'case-sources'
       sources.id = 'case-sources'
       sources.textContent = CHANGING_SOURCES
+      caseBody.append(sources)
+    }
+    if (state.caseKind === 'recovering' && card.id === 'later') {
+      const sources = document.createElement('p')
+      sources.className = 'case-sources'
+      sources.id = 'case-sources'
+      sources.textContent = RECOVERING_SOURCES
       caseBody.append(sources)
     }
     caseReplay.hidden = !('motion' in card && card.motion)
@@ -4353,7 +4409,7 @@ function startAclQuiz(atIndex = 0): void {
 }
 
 async function startStudyCase(
-  kind: 'actions' | 'hamstring' | 'prevention' | 'demands' | 'faster' | 'stronger' | 'lasting' | 'changing',
+  kind: 'actions' | 'hamstring' | 'prevention' | 'demands' | 'faster' | 'stronger' | 'lasting' | 'changing' | 'recovering',
   phase: 'learn' | 'quiz' = 'learn',
   atIndex = 0,
 ): Promise<void> {
@@ -4573,7 +4629,9 @@ function renderStudyHud(): void {
                   ? 'Lasting longer is cardiorespiratory endurance and muscular endurance, and the aerobic and anaerobic training figures that go with them.'
                   : state.caseKind === 'changing'
                     ? 'Changing direction is balance and coordination, beside the agility already named in The demands of the sport.'
-                    : 'Muscles pull on bones. You matched each movement to the muscle on the model.'
+                    : state.caseKind === 'recovering'
+                      ? 'Recovering well is reversibility and individual differences. Performance can regress when training is reduced or stopped, and people do not all respond the same way.'
+                      : 'Muscles pull on bones. You matched each movement to the muscle on the model.'
     glossLine.classList.add('show')
     glossLine.classList.remove('is-wrong')
     syncSkipButton()
@@ -4852,7 +4910,7 @@ function renderCaseHudNow(): void {
 }
 
 function paintCasePrompt(
-  step: AnkleQuizStep | ActionQuizStep | HamQuizStep | HighAnkleQuizStep | AchillesQuizStep | LisfrancQuizStep | PreventionQuizStep | AclQuizStep | DemandsQuizStep | FasterQuizStep | StrongerQuizStep | LastingQuizStep | ChangingQuizStep,
+  step: AnkleQuizStep | ActionQuizStep | HamQuizStep | HighAnkleQuizStep | AchillesQuizStep | LisfrancQuizStep | PreventionQuizStep | AclQuizStep | DemandsQuizStep | FasterQuizStep | StrongerQuizStep | LastingQuizStep | ChangingQuizStep | RecoveringQuizStep,
 ): void {
   const mode = quizAnswerMode(step)
   state.caseTyping = acceptsTypedInput(mode) && !state.revealing
@@ -4879,7 +4937,7 @@ function paintCasePrompt(
   renderCaseTypeWord(step)
 }
 
-function renderCaseTypeWord(step: AnkleTypeStep | ActionTypeStep | HamTypeStep | HighAnkleTypeStep | AchillesTypeStep | LisfrancTypeStep | PreventionTypeStep | AclTypeStep | DemandsTypeStep | FasterTypeStep | StrongerTypeStep | LastingTypeStep | ChangingTypeStep): void {
+function renderCaseTypeWord(step: AnkleTypeStep | ActionTypeStep | HamTypeStep | HighAnkleTypeStep | AchillesTypeStep | LisfrancTypeStep | PreventionTypeStep | AclTypeStep | DemandsTypeStep | FasterTypeStep | StrongerTypeStep | LastingTypeStep | ChangingTypeStep | RecoveringTypeStep): void {
   if (!state.revealing && quizAnswerMode(step) === 'choice') {
     targetWord.classList.remove('reveal')
     targetWord.replaceChildren()
@@ -5069,7 +5127,7 @@ function onCaseTap(clientX: number, clientY: number): void {
 function onStudyTap(clientX: number, clientY: number): void {
   const picked = scene.pickStudy(clientX, clientY)
   const hit = picked?.hit ?? null
-  if (state.caseKind === 'prevention' || state.caseKind === 'demands' || state.caseKind === 'faster' || state.caseKind === 'stronger' || state.caseKind === 'lasting' || state.caseKind === 'changing') return
+  if (state.caseKind === 'prevention' || state.caseKind === 'demands' || state.caseKind === 'faster' || state.caseKind === 'stronger' || state.caseKind === 'lasting' || state.caseKind === 'changing' || state.caseKind === 'recovering') return
   if (state.caseKind === 'hamstring') {
     const step = HAMSTRING_QUIZ[state.caseQuizIndex]
     if (!step || step.kind !== 'tap') return
@@ -6048,7 +6106,7 @@ async function qaShowHighAnkle(
 }
 
 async function qaShowRehabType(
-  kind: 'ankle' | 'high-ankle' | 'hamstring' | 'achilles' | 'lisfranc' | 'prevention' | 'acl' | 'demands' | 'faster' | 'stronger' | 'lasting' | 'changing',
+  kind: 'ankle' | 'high-ankle' | 'hamstring' | 'achilles' | 'lisfranc' | 'prevention' | 'acl' | 'demands' | 'faster' | 'stronger' | 'lasting' | 'changing' | 'recovering',
   id: string,
   keyboardPx = 0,
 ): Promise<Record<string, unknown>> {
@@ -6076,7 +6134,9 @@ async function qaShowRehabType(
                         ? LASTING_QUIZ
                         : kind === 'changing'
                           ? CHANGING_QUIZ
-                          : HAMSTRING_QUIZ
+                          : kind === 'recovering'
+                            ? RECOVERING_QUIZ
+                            : HAMSTRING_QUIZ
   const index = quiz.findIndex((step) => step.id === id)
   if (index < 0) throw new Error(`unknown rehab step ${kind}/${id}`)
   if (kind === 'ankle') {
@@ -6109,6 +6169,9 @@ async function qaShowRehabType(
   } else if (kind === 'changing') {
     if (!state.caseActive || state.caseKind !== 'changing') await startStudyCase('changing', 'quiz', index)
     else startStudyQuiz(index)
+  } else if (kind === 'recovering') {
+    if (!state.caseActive || state.caseKind !== 'recovering') await startStudyCase('recovering', 'quiz', index)
+    else startStudyQuiz(index)
   } else if (kind === 'acl') {
     if (!state.caseActive || state.caseKind !== 'acl') await startAclCase('quiz', index)
     else startAclQuiz(index)
@@ -6134,7 +6197,7 @@ async function qaShowRehabType(
   const skip = skipBtn.getBoundingClientRect()
   return {
     ...qaTypeBar(),
-    ...(kind === 'demands' || kind === 'faster' || kind === 'stronger' || kind === 'lasting' || kind === 'changing' ? qaBookFrame() : {}),
+    ...(kind === 'demands' || kind === 'faster' || kind === 'stronger' || kind === 'lasting' || kind === 'changing' || kind === 'recovering' ? qaBookFrame() : {}),
     id: step?.id ?? '',
     official: step && step.kind === 'type' ? step.official : '',
     kind,
@@ -6956,6 +7019,126 @@ async function qaShowChanging(
   }
 }
 
+async function qaShowRecovering(
+  mode: 'menu' | 'learn' | 'detraining' | 'together' | 'sources' | 'type' | 'choice',
+  keyboardPx = 0,
+): Promise<Record<string, unknown>> {
+  pinForcedKeyboard(keyboardPx)
+  if (mode === 'menu') {
+    showMenu()
+    btnRecoveringCase.scrollIntoView({ block: 'center' })
+    const rect = btnRecoveringCase.getBoundingClientRect()
+    const region = btnRecoveringCase.closest('.region-group')
+    const muscleRegion = btnMuscleActions.closest('.region-group')
+    const groups = [...document.querySelectorAll('#sport-section .region-group')].map(
+      (el) => el.getAttribute('data-region') ?? '',
+    )
+    const labels = [...document.querySelectorAll('#sport-section .region-label')].map((el) =>
+      (el.textContent ?? '').trim(),
+    )
+    const rows = [...document.querySelectorAll('#sport-section .mode-title')].map((el) =>
+      (el.textContent ?? '').trim(),
+    )
+    const subs = [...document.querySelectorAll('#sport-section .mode-sub')].map((el) =>
+      (el.textContent ?? '').trim(),
+    )
+    const rehabTitles = [...document.querySelectorAll('#rehab-section .mode-title')].map((el) =>
+      (el.textContent ?? '').trim(),
+    )
+    return {
+      title: btnRecoveringCase.querySelector('.mode-title')?.textContent ?? '',
+      sub: btnRecoveringCase.querySelector('.mode-sub')?.textContent ?? '',
+      visible: rect.width > 8 && rect.height > 8 && rect.bottom > 0 && rect.top < window.innerHeight,
+      region: region?.getAttribute('data-region') ?? '',
+      regionLabel: (region?.querySelector('.region-label')?.textContent ?? '').trim(),
+      muscleTitle: btnMuscleActions.querySelector('.mode-title')?.textContent ?? '',
+      muscleSub: btnMuscleActions.querySelector('.mode-sub')?.textContent ?? '',
+      muscleRegion: muscleRegion?.getAttribute('data-region') ?? '',
+      demandsTitle: btnDemandsCase.querySelector('.mode-title')?.textContent ?? '',
+      demandsSub: btnDemandsCase.querySelector('.mode-sub')?.textContent ?? '',
+      fasterTitle: btnFasterCase.querySelector('.mode-title')?.textContent ?? '',
+      fasterSub: btnFasterCase.querySelector('.mode-sub')?.textContent ?? '',
+      strongerTitle: btnStrongerCase.querySelector('.mode-title')?.textContent ?? '',
+      strongerSub: btnStrongerCase.querySelector('.mode-sub')?.textContent ?? '',
+      lastingTitle: btnLastingCase.querySelector('.mode-title')?.textContent ?? '',
+      lastingSub: btnLastingCase.querySelector('.mode-sub')?.textContent ?? '',
+      changingTitle: btnChangingCase.querySelector('.mode-title')?.textContent ?? '',
+      changingSub: btnChangingCase.querySelector('.mode-sub')?.textContent ?? '',
+      groups: groups.join('|'),
+      labels: labels.join('|'),
+      order: rows.join('|'),
+      subs: subs.join('|'),
+      rehabOrder: rehabTitles.join('|'),
+      studyQuiet: document.documentElement.classList.contains('study-quiet'),
+      hudHidden: playHud.hidden,
+      panelHidden: casePanel.hidden,
+      ...qaBookFrame(),
+    }
+  }
+  const learnMode = mode === 'learn' || mode === 'detraining' || mode === 'together' || mode === 'sources'
+  if (!state.caseActive || state.caseKind !== 'recovering') {
+    await startStudyCase('recovering', learnMode ? 'learn' : 'quiz')
+  }
+  if (learnMode) {
+    const cardId =
+      mode === 'detraining' ? 'detraining' : mode === 'together' ? 'together' : mode === 'sources' ? 'later' : 'after-changing'
+    state.casePhase = 'learn'
+    state.caseLearnIndex = Math.max(0, RECOVERING_LEARN.findIndex((card) => card.id === cardId))
+    state.finished = false
+    appliedFocusId = ''
+    casePanel.hidden = false
+    playHud.hidden = true
+    renderLearnCard()
+  } else {
+    const id = mode === 'choice' ? 'type-seven-weeks' : 'type-reversibility'
+    const index = RECOVERING_QUIZ.findIndex((step) => step.id === id)
+    state.casePhase = 'quiz'
+    state.caseQuizIndex = index < 0 ? 0 : index
+    state.finished = false
+    state.revealing = false
+    state.missed = false
+    state.typed = ''
+    state.caseTyping = mode === 'type'
+    appliedFocusId = ''
+    casePanel.hidden = true
+    playHud.hidden = false
+    hiddenInput.value = ''
+    renderCaseHud()
+    if (keyboardPx > 0 && state.caseTyping) focusInputNow()
+  }
+  syncChromeContext()
+  syncFramingInsetsNow()
+  await scene.whenPoseSettled()
+  syncFramingInsetsNow()
+  await scene.whenPoseSettled()
+  if (mode === 'sources') document.querySelector('#case-sources')?.scrollIntoView({ block: 'nearest' })
+  const step = RECOVERING_QUIZ[state.caseQuizIndex]
+  const sources = document.querySelector<HTMLElement>('#case-sources')
+  const body = (caseBody.textContent ?? '').replace(/\s+/g, ' ').trim()
+  const canvas = document.querySelector<HTMLElement>('#main-canvas')
+  return {
+    ...qaBookFrame(),
+    ...qaTypeBar(),
+    mode,
+    official: step && step.kind === 'type' ? step.official : '',
+    studyQuiet: document.documentElement.classList.contains('study-quiet'),
+    ankleClass: document.documentElement.classList.contains('ankle-case'),
+    hudHidden: playHud.hidden,
+    panelHidden: casePanel.hidden,
+    replayHidden: caseReplay.hidden,
+    title: caseTitle.textContent ?? '',
+    kicker: caseKicker.textContent ?? '',
+    prompt: (glossLine.textContent ?? '').trim(),
+    label: (typeLabel.textContent ?? '').trim(),
+    context: (quizContext.textContent ?? '').trim(),
+    body,
+    sourcesText: (sources?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    canvasShown: Boolean(canvas && canvas.offsetWidth > 0 && canvas.offsetHeight > 0),
+    spinning: scene.getStudyReport().spinning,
+    innerHeight: window.innerHeight,
+  }
+}
+
 async function qaShowAcl(
   mode: 'menu' | 'learn' | 'anatomy' | 'triad' | 'sources' | 'type' | 'choice' | 'tap',
   keyboardPx = 0,
@@ -7062,6 +7245,7 @@ function installQaHooks(): void {
     showStronger: qaShowStronger,
     showLasting: qaShowLasting,
     showChanging: qaShowChanging,
+    showRecovering: qaShowRecovering,
     showAcl: qaShowAcl,
     answer: qaAnswer,
     choose: qaChoose,
