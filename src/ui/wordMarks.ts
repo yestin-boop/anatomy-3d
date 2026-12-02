@@ -42,6 +42,26 @@ export function wrongMarkHtml(): string {
   return '<span class="tw-wrong-icon" role="img" aria-label="Wrong">✕</span>'
 }
 
+/**
+ * Book-read Check. A partial row stays quiet, including a wrong prefix
+ * such as "spe". Check is ready for a finished word: the full letter
+ * count, or a complete alias or reject.
+ */
+export function bookCheckReady(
+  typedLetters: number,
+  officialLetters: number,
+  settledWord: boolean,
+): boolean {
+  if (typedLetters <= 0) return false
+  if (settledWord) return true
+  return officialLetters > 0 && typedLetters >= officialLetters
+}
+
+/** A partial book-read row is not a graded miss. A finished wrong word is. */
+export function bookShowsWrongMark(settledWrong: boolean): boolean {
+  return settledWrong
+}
+
 function escapeWord(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }

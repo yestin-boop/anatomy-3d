@@ -3,7 +3,7 @@
  * Run: npm test
  */
 import { readFileSync } from 'node:fs'
-import { chromeForRoom, CHROME_THEME, labGround } from '../src/ui/chromeTheme.ts'
+import { chromeForBookRead, chromeForRoom, CHROME_THEME, labGround } from '../src/ui/chromeTheme.ts'
 import { LIST_TAP_SLOP_PX, listTapExceeded } from '../src/input/listTap.ts'
 import { typedWordMarkup, untypedLetterClass } from '../src/ui/wordMarks.ts'
 
@@ -34,6 +34,9 @@ assert(chromeForRoom('lab', true).themeColor === CHROME_THEME.lab, 'lab stays ch
 assert(chromeForRoom('lab', false).colorScheme === 'dark', 'lab uses light icons')
 assert(labGround(false) === CHROME_THEME.lab, 'an idle lab band is the lab ground')
 assert(labGround(true) === CHROME_THEME.labPanel, 'an open sheet band matches the panel')
+assert(chromeForBookRead().themeColor === '#F3EFE6', 'book-read theme-color is the cream sheet')
+assert(chromeForBookRead().colorScheme === 'light', 'book-read asks for a light page')
+assert(chromeForBookRead().themeColor !== CHROME_THEME.lab, 'book-read does not use the lab ground')
 
 assert(index.includes('content="#F3EFE6"'), 'the document starts on paper, not a media-query pair')
 assert(index.includes('content="default"'), 'the document does not boot black-translucent')

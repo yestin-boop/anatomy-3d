@@ -30,6 +30,16 @@ export function labGround(sheetOpen: boolean): string {
   return sheetOpen ? CHROME_THEME.labPanel : CHROME_THEME.lab
 }
 
+/** Book-read Learn and Quiz use the light reading sheet at every viewport height.
+ *  The lab ground must not show around or below the column. */
+export function chromeForBookRead(): ChromeTheme {
+  return {
+    themeColor: CHROME_THEME.catalogLight,
+    statusBarStyle: 'default',
+    colorScheme: 'light',
+  }
+}
+
 export function chromeForRoom(room: ChromeRoom, darkCatalog: boolean): ChromeTheme {
   if (room === 'lab') {
     return {

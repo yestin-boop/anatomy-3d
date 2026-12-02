@@ -4885,6 +4885,162 @@ async function assertDeviceFollowup(cdp) {
   console.log(`device follow-up ${rows.length} checks`)
 }
 
+async function assertBookReadFix(cdp) {
+  const rows = []
+  const note = (surface, check, ok, detail) => {
+    rows.push({ surface, check, ok: !!ok, detail: detail == null ? '' : String(detail) })
+    console.log(`${ok ? 'ok' : 'FAIL'}  ${surface}  ${check}  ${detail ?? ''}`)
+    if (!ok) throw new Error(`${surface}: ${check}: ${detail}`)
+  }
+  const cream = 'rgb(243, 239, 230)'
+  const lab = 'rgb(18, 20, 26)'
+  const pageGround = () => cdp.evaluate(`(() => {
+    const html = getComputedStyle(document.documentElement)
+    const body = getComputedStyle(document.body)
+    const app = document.querySelector('#app')
+    const appStyle = getComputedStyle(app)
+    return {
+      book: document.documentElement.classList.contains('book-read'),
+      scheme: html.colorScheme,
+      htmlBg: html.backgroundColor,
+      bodyBg: body.backgroundColor,
+      appBg: appStyle.backgroundColor,
+      appHeight: Math.round(app.getBoundingClientRect().height),
+      innerHeight: window.innerHeight,
+      accuracy: (document.querySelector('#stat-acc')?.textContent || '').trim(),
+    }
+  })()`)
+
+  await setViewport(cdp, 1920, 1072, false)
+  await openApp(cdp, false)
+
+  await cdp.evaluate(`window.__anatomyQA.showDemands('sources', 0)`, true)
+  const demands = await pageGround()
+  note(
+    'demands learn',
+    'tall desktop is full-bleed cream',
+    demands.book === true &&
+      demands.scheme === 'light' &&
+      demands.htmlBg === cream &&
+      demands.bodyBg === cream &&
+      demands.appBg === cream &&
+      demands.appHeight >= demands.innerHeight,
+    JSON.stringify(demands),
+  )
+
+  await cdp.evaluate(`window.__anatomyQA.showRecovering('sources', 0)`, true)
+  const recoveringLearn = await pageGround()
+  note(
+    'recovering learn',
+    'tall desktop is full-bleed cream',
+    recoveringLearn.book === true &&
+      recoveringLearn.scheme === 'light' &&
+      recoveringLearn.htmlBg === cream &&
+      recoveringLearn.bodyBg === cream &&
+      recoveringLearn.appBg === cream &&
+      recoveringLearn.appHeight >= recoveringLearn.innerHeight,
+    JSON.stringify(recoveringLearn),
+  )
+
+  await cdp.evaluate(`window.__anatomyQA.showRecovering('type', 0)`, true)
+  const empty = await cdp.evaluate(`window.__anatomyQA.typeBar()`)
+  const quizGround = await pageGround()
+  note(
+    'recovering quiz',
+    'tall desktop is full-bleed cream',
+    quizGround.book === true && quizGround.htmlBg === cream && quizGround.bodyBg === cream && quizGround.appHeight >= quizGround.innerHeight,
+    JSON.stringify(quizGround),
+  )
+  note(
+    'recovering quiz',
+    'empty Check is quiet',
+    empty.checkHidden === false && empty.checkDisabled === true && empty.revealing === false,
+    `disabled ${empty.checkDisabled}`,
+  )
+
+  await cdp.evaluate(`window.__anatomyQA.answer('spe')`)
+  const partial = await cdp.evaluate(`window.__anatomyQA.typeBar()`)
+  const partialGround = await pageGround()
+  note(
+    'recovering quiz',
+    'partial spe keeps Check quiet',
+    partial.checkDisabled === true && partial.revealing === false && partialGround.accuracy === '100%',
+    `${partial.checkText} disabled ${partial.checkDisabled} acc ${partialGround.accuracy} word ${partial.wordText}`,
+  )
+  note(
+    'recovering quiz',
+    'partial spe is not a graded miss',
+    !partial.wordText.includes('✕') && !partial.wordText.includes('✗') && partial.wordMarks > 0,
+    partial.wordText,
+  )
+  await cdp.evaluate(`(() => {
+    const input = document.querySelector('#answer')
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  })()`)
+  const noted = await cdp.evaluate(`window.__anatomyQA.typeBar()`)
+  note(
+    'recovering quiz',
+    'partial submit asks to finish the word',
+    noted.revealing === false && noted.prompt === 'Finish the word, then check.',
+    noted.prompt,
+  )
+
+  await cdp.evaluate(`window.__anatomyQA.showRecovering('type', 0)`, true)
+  const finished = await cdp.evaluate(`(() => {
+    window.__anatomyQA.armRevealHold()
+    return window.__anatomyQA.answer('reversibility')
+  })()`)
+  note('recovering quiz', 'a finished word still checks', finished.revealing === true, JSON.stringify(finished))
+  await cdp.evaluate(`window.__anatomyQA.releaseRevealHold()`)
+
+  await cdp.evaluate(`window.__anatomyQA.showRecovering('type', 0)`, true)
+  await cdp.evaluate(`window.__anatomyQA.answer('specificity')`)
+  const reject = await cdp.evaluate(`window.__anatomyQA.typeBar()`)
+  note(
+    'recovering quiz',
+    'a finished wrong word can check',
+    reject.checkDisabled === false && reject.revealing === false && reject.wordText.includes('✕'),
+    `${reject.checkText} disabled ${reject.checkDisabled} word ${reject.wordText}`,
+  )
+  await cdp.evaluate(`document.querySelector('#check-btn').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`)
+  const rejected = await cdp.evaluate(`window.__anatomyQA.typeBar()`)
+  note(
+    'recovering quiz',
+    'checking a finished wrong word reveals it',
+    rejected.revealing === true && /reversibility/i.test(rejected.prompt),
+    rejected.prompt,
+  )
+
+  await cdp.evaluate(`window.__anatomyQA.showAcl('type', 0)`, true)
+  await cdp.evaluate(`window.__anatomyQA.answer('ant')`)
+  const acl = await cdp.evaluate(`window.__anatomyQA.typeBar()`)
+  const aclGround = await pageGround()
+  note(
+    'acl lab',
+    'partial ant keeps Check quiet',
+    aclGround.book === false && acl.checkDisabled === true && acl.revealing === false && aclGround.htmlBg === lab,
+    `book ${aclGround.book} disabled ${acl.checkDisabled} bg ${aclGround.htmlBg}`,
+  )
+
+  await cdp.evaluate(`window.__anatomyQA.showActionStep('type-glut-med', 0)`, true)
+  const actionGround = await pageGround()
+  const action = await cdp.evaluate(`window.__anatomyQA.typeBar()`)
+  note(
+    'muscle actions',
+    'the model room stays lab',
+    actionGround.book === false && actionGround.htmlBg === lab && action.hudHidden === false,
+    `book ${actionGround.book} bg ${actionGround.htmlBg}`,
+  )
+
+  await saveShot(cdp, 'book-read-fix-actions-lab')
+  await cdp.evaluate(`window.__anatomyQA.showRecovering('type', 0)`, true)
+  await cdp.evaluate(`window.__anatomyQA.answer('spe')`)
+  await saveShot(cdp, 'book-read-fix-partial-spe')
+  await cdp.evaluate(`window.__anatomyQA.showDemands('sources', 0)`, true)
+  await saveShot(cdp, 'book-read-fix-demands-cream')
+  console.log(`book-read fix ${rows.length} checks`)
+}
+
 async function assertPolish(cdp) {
   const rows = []
   const note = (surface, check, ok, detail) => {
@@ -5218,6 +5374,11 @@ async function main() {
 
     if (process.env.QA_ASSERT_POLISH === '1') {
       await assertPolish(cdp)
+      return
+    }
+
+    if (process.env.QA_ASSERT_BOOK === '1') {
+      await assertBookReadFix(cdp)
       return
     }
 

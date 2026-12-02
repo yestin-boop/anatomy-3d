@@ -19,6 +19,8 @@ import * as lasting from '../src/data/sportLasting.ts'
 import * as recovering from '../src/data/sportRecovering.ts'
 import * as stronger from '../src/data/sportStronger.ts'
 import { choiceIsOfficial } from '../src/data/typeChoices.ts'
+import { chromeForBookRead, CHROME_THEME } from '../src/ui/chromeTheme.ts'
+import { bookCheckReady, bookShowsWrongMark } from '../src/ui/wordMarks.ts'
 import { startButtonLabel } from '../src/ui/quizHud.ts'
 
 let passed = 0
@@ -151,6 +153,19 @@ assert(!choiceIsOfficial('Grade 1', 'Grade 3'), 'a wrong chip is not the officia
 assert(mainSrc.includes("classList.add('is-shown')"), 'a shown answer marks the official chip')
 assert(mainSrc.includes('checkBtn.disabled'), 'Check can be quiet on a partial row')
 assert(mainSrc.includes('Finish the word, then check.'), 'a partial submit says to finish the word')
+assert(bookCheckReady(0, 13, false) === false, 'an empty book-read row keeps Check quiet')
+assert(bookCheckReady(3, 13, false) === false, 'a partial such as spe keeps Check quiet')
+assert(bookShowsWrongMark(false) === false, 'a partial book-read row is not a graded miss')
+assert(bookCheckReady(11, 13, true) === true, 'a finished shorter word can still check')
+assert(bookShowsWrongMark(true) === true, 'a finished wrong word can show the miss mark')
+assert(bookCheckReady(13, 13, false) === true, 'a full letter count can check')
+assert(mainSrc.includes('bookCheckReady'), 'book-read Check uses the finished-word rule')
+assert(mainSrc.includes('bookShowsWrongMark'), 'book-read withholds the miss mark on a partial')
+assert(
+  chromeForBookRead().themeColor === CHROME_THEME.catalogLight && chromeForBookRead().colorScheme === 'light',
+  'book-read paints the light sheet, not the lab ground',
+)
+assert(mainSrc.includes('chromeForBookRead'), 'book-read theme follows the sheet')
 assert(mainSrc.includes("classList.remove('is-choice')"), 'a drill clears a leftover choice mode')
 assert(mainSrc.includes("'neutral'"), 'a find-the-ligament step can stay unlit')
 assert(mainSrc.includes('class="menu-sticky"'), 'the title and tabs sit above the scroller')
@@ -159,6 +174,10 @@ assert(mainSrc.includes('class="view-help"'), 'View help can collapse')
 const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
 assert(!css.includes('.tw-blank::before'), 'book-read does not paint the old blank glyph')
 assert(css.includes('html.book-read .target-word .tw-mark::before'), 'book-read underscores use the shared marks')
+assert(css.includes('html.book-read.room-lab'), 'book-read cream wins over the lab room')
+assert(/html\.book-read,\s*html\.book-read\.room-lab[\s\S]*?min-height:\s*100dvh/.test(css), 'book-read fills a tall viewport')
+assert(/html\.book-read #app \{[\s\S]*?min-height:\s*100dvh/.test(css), 'the book column covers the viewport')
+assert(/html\.book-read\.room-lab body \{[\s\S]*?color-scheme:\s*light/.test(css), 'book-read stays a light sheet')
 assert(css.includes('.check-btn:disabled'), 'a quiet Check has a disabled style')
 assert(css.includes('.type-choice.is-shown'), 'the official choice has a shown style')
 assert(/\.side-views\s*\{[^}]*display:\s*none/.test(css), 'side canvases stay hidden')

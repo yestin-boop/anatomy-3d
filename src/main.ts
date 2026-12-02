@@ -196,9 +196,9 @@ import {
   type KeyboardSession,
   type KeyboardViewport,
 } from './input/quizKeyboard'
-import { chromeForRoom, labGround, type ChromeRoom } from './ui/chromeTheme'
+import { chromeForBookRead, chromeForRoom, labGround, type ChromeRoom } from './ui/chromeTheme'
 import { bindDelegatedListTap, bindListTap } from './input/listTap'
-import { ensureItWas, tapCueFor, typedWordMarkup, untypedLetterClass, wrongMarkHtml } from './ui/wordMarks'
+import { bookCheckReady, bookShowsWrongMark, ensureItWas, tapCueFor, typedWordMarkup, untypedLetterClass, wrongMarkHtml } from './ui/wordMarks'
 import {
   isModeDimmed,
   isModeSelected,
@@ -1356,25 +1356,38 @@ function currentChromeRoom(): ChromeRoom {
 
 /** theme-color and the status bar follow the room. A static light/dark pair
  *  cannot, because View and type-it stay lab while the system is light. */
+function applyChromePaint(themeColor: string, colorScheme: 'light' | 'dark', statusBarStyle: string): void {
+  const root = document.documentElement
+  root.style.colorScheme = colorScheme
+  root.style.backgroundColor = themeColor
+  document.body.style.backgroundColor = themeColor
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor)
+  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', statusBarStyle)
+}
+
 function syncChromeTheme(): void {
   syncViewChrome()
+  const root = document.documentElement
   const room = currentChromeRoom()
   const darkCatalog =
-    document.documentElement.classList.contains('catalog-dark') ||
+    root.classList.contains('catalog-dark') ||
     window.matchMedia('(prefers-color-scheme: dark)').matches
+  root.classList.toggle('room-catalog', room === 'catalog')
+  root.classList.toggle('room-lab', room === 'lab')
+  root.classList.toggle('view-sheet', room === 'lab' && viewSheetOpen())
+  // Book-read hides the model. The page is the light sheet at every height,
+  // including a tall desktop, so the lab ground cannot show below the column.
+  if (root.classList.contains('book-read')) {
+    const sheet = chromeForBookRead()
+    applyChromePaint(sheet.themeColor, sheet.colorScheme, sheet.statusBarStyle)
+    syncTypingFields()
+    return
+  }
   const chrome = chromeForRoom(room, darkCatalog)
   // Light catalog stays opaque. A sheet's home-indicator band must be the
   // panel colour: iOS paints that band from theme-color, outside the layout box.
   const themeColor = room === 'lab' ? labGround(viewSheetOpen()) : chrome.themeColor
-  const root = document.documentElement
-  root.classList.toggle('room-catalog', room === 'catalog')
-  root.classList.toggle('room-lab', room === 'lab')
-  root.classList.toggle('view-sheet', room === 'lab' && viewSheetOpen())
-  root.style.colorScheme = chrome.colorScheme
-  root.style.backgroundColor = themeColor
-  document.body.style.backgroundColor = themeColor
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor)
-  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', chrome.statusBarStyle)
+  applyChromePaint(themeColor, chrome.colorScheme, chrome.statusBarStyle)
   syncTypingFields()
 }
 
@@ -1572,16 +1585,18 @@ function syncBookRead(): void {
   const on = state.caseActive && isBookCase()
   document.documentElement.classList.toggle('book-read', on)
   bookMast.hidden = !on
-  if (!on) return
-  bookLesson.textContent = bookLessonTitle()
-  const total = state.casePhase === 'learn' ? caseLearnTotal() : caseQuizTotal()
-  const shown =
-    state.casePhase === 'learn'
-      ? Math.min(state.caseLearnIndex + 1, total)
-      : state.finished
-        ? total
-        : Math.min(state.caseQuizIndex + 1, total)
-  bookProgress.textContent = total > 0 ? `${shown} of ${total}` : ''
+  if (on) {
+    bookLesson.textContent = bookLessonTitle()
+    const total = state.casePhase === 'learn' ? caseLearnTotal() : caseQuizTotal()
+    const shown =
+      state.casePhase === 'learn'
+        ? Math.min(state.caseLearnIndex + 1, total)
+        : state.finished
+          ? total
+          : Math.min(state.caseQuizIndex + 1, total)
+    bookProgress.textContent = total > 0 ? `${shown} of ${total}` : ''
+  }
+  syncChromeTheme()
 }
 
 function syncRevision(): void {
@@ -2428,6 +2443,21 @@ function typedRowReady(typed: string, answer: string, names: readonly string[]):
   return compactLetters(typed).length >= letterCountOf(answer)
 }
 
+function bookReadActive(): boolean {
+  return document.documentElement.classList.contains('book-read')
+}
+
+/** A finished alias or a finished reject. A prefix of either is still partial. */
+function caseWordSettled(typed: string): boolean {
+  return caseTypeContrast(typed, 'confirm') != null || caseTypeMatches(typed, 'confirm')
+}
+
+/** Lab keeps Check ready on a wrong letter. Book-read waits for a finished word. */
+function caseCheckReady(typed: string, answer: string, names: readonly string[]): boolean {
+  if (!bookReadActive()) return typedRowReady(typed, answer, names)
+  return bookCheckReady(compactLetters(typed).length, letterCountOf(answer), caseWordSettled(typed))
+}
+
 function syncSkipButton(): void {
   const show =
     state.playing &&
@@ -2458,7 +2488,9 @@ function syncCheckButton(): void {
   const bone = current()
   const answer = step && step.kind === 'type' ? step.official : bone ? preferredAnswer(bone) : ''
   const names = step && step.kind === 'type' ? [step.official, ...step.aliases] : bone ? acceptedNames(bone) : []
-  const ready = typedRowReady(state.typed, answer, names)
+  const ready = step && step.kind === 'type'
+    ? caseCheckReady(state.typed, answer, names)
+    : typedRowReady(state.typed, answer, names)
   checkBtn.hidden = !(waiting || desktopType)
   checkBtn.disabled = desktopType && !waiting && !ready
   checkBtn.textContent = waiting ? 'Next' : 'Check'
@@ -5074,7 +5106,10 @@ function renderCaseTypeWord(step: AnkleTypeStep | ActionTypeStep | HamTypeStep |
   const compactTyped = compactLetters(state.typed)
   const names = [step.official, ...step.aliases]
   const wrongAt = firstWrongIndex(state.typed, names)
-  const painted = typedWordMarkup(step.official, compactTyped, wrongAt, () => 'tw-blank')
+  const graded = bookReadActive()
+    ? bookShowsWrongMark(caseTypeContrast(state.typed, 'confirm') != null)
+    : wrongAt >= 0
+  const painted = typedWordMarkup(step.official, compactTyped, graded ? wrongAt : -1, () => 'tw-blank')
   targetWord.innerHTML = (painted.sawWrong ? wrongMarkHtml() : '') + painted.html
 }
 
@@ -5091,7 +5126,8 @@ function onCaseFieldInput(): void {
   const added = compactLetters(cleaned).length > compactLetters(prev).length
   state.typed = cleaned
   const contrast = caseTypeContrast(cleaned, 'live')
-  if (step && !contrast && added && firstWrongIndex(cleaned, [step.official, ...step.aliases]) >= 0) playWrongTick()
+  const names = step ? [step.official, ...step.aliases] : []
+  if (step && !contrast && added && !bookReadActive() && firstWrongIndex(cleaned, names) >= 0) playWrongTick()
   else if (!contrast && cleaned.length !== prev.length) playKeyTap()
   updateHud()
   if (contrast) {
@@ -5109,7 +5145,7 @@ function onCaseChar(ch: string): void {
   if (!step) return
   state.typed += ch
   const contrast = caseTypeContrast(state.typed, 'live')
-  if (!contrast && firstWrongIndex(state.typed, [step.official, ...step.aliases]) >= 0) playWrongTick()
+  if (!contrast && !bookReadActive() && firstWrongIndex(state.typed, [step.official, ...step.aliases]) >= 0) playWrongTick()
   else if (!contrast) playKeyTap()
   updateHud()
   if (contrast) {
@@ -5130,7 +5166,7 @@ function onCaseConfirm(): void {
   const step = caseTypeStep()
   if (!step || quizAnswerMode(step) !== 'type') return
   const names = [step.official, ...step.aliases]
-  if (!typedRowReady(state.typed, step.official, names)) {
+  if (!caseCheckReady(state.typed, step.official, names)) {
     notePartialType()
     return
   }
@@ -5147,7 +5183,17 @@ function onCaseConfirm(): void {
     focusInputNow()
     return
   }
-  if (caseTypeMatches(state.typed, 'confirm')) void onCaseCorrect()
+  if (caseTypeMatches(state.typed, 'confirm')) {
+    void onCaseCorrect()
+    return
+  }
+  if (bookReadActive() && compactLetters(state.typed).length >= letterCountOf(step.official)) {
+    state.attempts += 1
+    state.revealing = true
+    state.missed = true
+    updateHud()
+    focusInputNow()
+  }
 }
 
 function onCaseTap(clientX: number, clientY: number): void {
