@@ -94,6 +94,12 @@
 
   --font: "SF Pro Text", "SF Pro Display", "Segoe UI", system-ui, sans-serif;
 
+  /* Real devices fill these from the safe area. QA can override the variables. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
   --surface-hover: rgba(237, 233, 224, 0.08);
   --surface-inset: #12141A;
   --surface-list-head: #1C1F28;
@@ -117,9 +123,8 @@
   --focus-ring: 0 0 0 2px #8FB7E0;
   --menu-wash: none;
   --side-glow: none;
-  --lab-fade: linear-gradient(to top, #12141A, rgba(18, 20, 26, 0));
-  /* Solid behind the type line, then a short dissolve above it. */
-  --lab-fade-foot: linear-gradient(to top, #12141A 0, #12141A calc(100% - 72px), rgba(18, 20, 26, 0) 100%);
+  --lab-fade: none;
+  --lab-fade-foot: none;
 
   /* Thin compat layer for the previous names. Do not use these in new rules. */
   --bg: var(--surface-base);

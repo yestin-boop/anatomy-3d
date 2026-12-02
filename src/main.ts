@@ -195,7 +195,9 @@ import {
   type KeyboardSession,
   type KeyboardViewport,
 } from './input/quizKeyboard'
-import { ensureItWas, tapCueFor, untypedLetterClass, wrongMarkHtml } from './ui/wordMarks'
+import { chromeForRoom, labGround, type ChromeRoom } from './ui/chromeTheme'
+import { bindDelegatedListTap, bindListTap } from './input/listTap'
+import { ensureItWas, tapCueFor, typedWordMarkup, untypedLetterClass, wrongMarkHtml } from './ui/wordMarks'
 import {
   isModeDimmed,
   isModeSelected,
@@ -313,28 +315,6 @@ app.innerHTML = `
     <h1 class="book-lesson" id="book-lesson"></h1>
     <p class="book-progress" id="book-progress"></p>
   </header>
-
-  <div class="view-filters" id="view-filters" hidden>
-    <div class="view-filter-group" role="radiogroup" aria-label="Show bones or muscles">
-      <button type="button" class="view-filter-btn view-filter-btn--on" data-view-subject="both">Both</button>
-      <button type="button" class="view-filter-btn" data-view-subject="bones">Bones</button>
-      <button type="button" class="view-filter-btn" data-view-subject="muscles">Muscles</button>
-    </div>
-    <div class="view-filter-group" id="view-layer-group" role="radiogroup" aria-label="Muscle layers">
-      <button type="button" class="view-filter-btn view-filter-btn--on" data-view-layer="all">All</button>
-      <button type="button" class="view-filter-btn" data-view-layer="mid">Mid</button>
-      <button type="button" class="view-filter-btn" data-view-layer="deep">Deep</button>
-    </div>
-    <div class="view-filter-group" role="group" aria-label="Cartilage and tissue">
-      <button type="button" class="view-filter-btn view-filter-btn--on" id="btn-view-cartilage" aria-pressed="true">Cartilage</button>
-      <button type="button" class="view-filter-btn view-filter-btn--on" id="btn-view-tissue" aria-pressed="true">Tissue</button>
-    </div>
-    <div class="view-filter-group" id="look-group" role="radiogroup" aria-label="Model look">
-      <button type="button" class="view-filter-btn" data-look="xray">X-ray</button>
-      <button type="button" class="view-filter-btn view-filter-btn--on" data-look="solid">Solid</button>
-    </div>
-  </div>
-
   <div class="status" id="status">Loading skeleton…</div>
 
   <!-- Start menu (bonetype-style glass panel) -->
@@ -605,7 +585,37 @@ app.innerHTML = `
     </div>
   </div>
 
-  <!-- View-mode study panel -->
+  <!-- Phone View: a settings button, and a sheet only while it is open. -->
+  <div class="screen-dock" id="screen-dock">
+  <button type="button" class="view-settings" id="view-settings" hidden aria-expanded="false" aria-controls="view-filters" aria-label="Display settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="8" cy="7" r="1.7" fill="currentColor"/>
+      <circle cx="15" cy="12" r="1.7" fill="currentColor"/>
+      <circle cx="10" cy="17" r="1.7" fill="currentColor"/>
+    </svg>
+  </button>
+  <div class="view-filters" id="view-filters" hidden>
+    <div class="view-settings-grab" aria-hidden="true"></div>
+    <div class="view-filter-group" role="radiogroup" aria-label="Show bones or muscles">
+      <button type="button" class="view-filter-btn view-filter-btn--on" data-view-subject="both">Both</button>
+      <button type="button" class="view-filter-btn" data-view-subject="bones">Bones</button>
+      <button type="button" class="view-filter-btn" data-view-subject="muscles">Muscles</button>
+    </div>
+    <div class="view-filter-group" id="view-layer-group" role="radiogroup" aria-label="Muscle layers">
+      <button type="button" class="view-filter-btn view-filter-btn--on" data-view-layer="all">All</button>
+      <button type="button" class="view-filter-btn" data-view-layer="mid">Mid</button>
+      <button type="button" class="view-filter-btn" data-view-layer="deep">Deep</button>
+    </div>
+    <div class="view-filter-group" role="group" aria-label="Cartilage and tissue">
+      <button type="button" class="view-filter-btn view-filter-btn--on" id="btn-view-cartilage" aria-pressed="true">Cartilage</button>
+      <button type="button" class="view-filter-btn view-filter-btn--on" id="btn-view-tissue" aria-pressed="true">Tissue</button>
+    </div>
+    <div class="view-filter-group" id="look-group" role="radiogroup" aria-label="Model look">
+      <button type="button" class="view-filter-btn" data-look="xray">X-ray</button>
+      <button type="button" class="view-filter-btn view-filter-btn--on" data-look="solid">Solid</button>
+    </div>
+  </div>
   <aside class="view-panel" id="view-panel" hidden>
     <div class="view-pick-stack" id="view-pick-stack" hidden>
       <div class="view-pick-stack-label" id="view-pick-stack-label">Also here</div>
@@ -648,6 +658,7 @@ app.innerHTML = `
     </div>
     <p class="view-credit">BodyParts3D, © DBCLS / CC BY 4.0 · Z-Anatomy / Écorché and Open3D, CC BY-SA 4.0</p>
   </aside>
+  </div>
 
   <aside class="case-panel" id="case-panel" hidden>
     <p class="case-kicker" id="case-kicker"></p>
@@ -818,6 +829,7 @@ const viewPickStack = document.querySelector<HTMLElement>('#view-pick-stack')!
 const viewPickChips = document.querySelector<HTMLElement>('#view-pick-chips')!
 const footerTips = document.querySelector<HTMLElement>('#footer-tips')!
 const viewFilters = document.querySelector<HTMLDivElement>('#view-filters')!
+const viewSettings = document.querySelector<HTMLButtonElement>('#view-settings')!
 const viewLayerGroup = document.querySelector<HTMLDivElement>('#view-layer-group')!
 
 /**
@@ -854,6 +866,7 @@ function syncLookButtons(): void {
     if (btn.classList.contains('view-filter-btn')) btn.classList.toggle('view-filter-btn--on', on)
     if (btn.classList.contains('filter-chip')) btn.classList.toggle('filter-chip--on', on)
   })
+  viewSettings.classList.toggle('is-dirty', !viewFiltersAtDefaults())
 }
 
 function applyLook(look: MaterialLook): void {
@@ -1078,43 +1091,8 @@ function renderTargetWord(bone: QuizEntry | null): void {
   const level = currentLevel()
   const compactTyped = compactLetters(state.typed)
   const wrongAt = firstWrongIndex(state.typed, acceptedNames(bone))
-  const chars = [...answer]
-  let html = ''
-  let letterIdx = 0
-  let caretPlaced = false
-  let sawWrong = false
-
-  for (const ch of chars) {
-    if (/\s/.test(ch)) {
-      html += `<span class="tw-space">&nbsp;</span>`
-      continue
-    }
-    if (letterIdx < compactTyped.length) {
-      const tch = compactTyped[letterIdx]!
-      const wrong = wrongAt >= 0 && letterIdx >= wrongAt
-      if (wrong) sawWrong = true
-      html += `<span class="${wrong ? 'tw-wrong' : 'tw-on'}">${escapeHtml(tch)}</span>`
-    } else {
-      const cls = untypedLetterClass(level, letterIdx)
-      const inner = cls === 'tw-blank' ? '_' : escapeHtml(ch.toLowerCase())
-      if (!caretPlaced) {
-        html += `<span class="${cls} tw-caret">${inner}</span>`
-        caretPlaced = true
-      } else {
-        html += `<span class="${cls}">${inner}</span>`
-      }
-    }
-    letterIdx++
-  }
-
-  if (compactTyped.length > letterIdx) {
-    sawWrong = true
-    html += [...compactTyped.slice(letterIdx)]
-      .map((ch) => `<span class="tw-wrong">${escapeHtml(ch)}</span>`)
-      .join('')
-  }
-  if (!caretPlaced) html += `<span class="tw-cursor"></span>`
-  targetWord.innerHTML = (sawWrong ? wrongMarkHtml() : '') + html
+  const painted = typedWordMarkup(answer, compactTyped, wrongAt, (index) => untypedLetterClass(level, index))
+  targetWord.innerHTML = (painted.sawWrong ? wrongMarkHtml() : '') + painted.html
 }
 
 function updateGloss(bone: QuizEntry | null): void {
@@ -1308,6 +1286,7 @@ function quizInputShouldFocus(): boolean {
 
 function focusInputNow(): void {
   if (!quizInputShouldFocus()) return
+  viewSearch.disabled = true
   if (document.activeElement === hiddenInput) return
   try {
     hiddenInput.focus({ preventScroll: true })
@@ -1348,6 +1327,56 @@ function syncTapHint(): void {
 function blurQuizInput(): void {
   hiddenInput.blur()
   syncTapHint()
+  syncTypingFields()
+}
+
+/** Type-it is one field. A second enabled input makes iOS show previous / next. */
+function syncTypingFields(): void {
+  viewSearch.disabled = viewPanel.hidden
+}
+
+function currentChromeRoom(): ChromeRoom {
+  const catalog =
+    !menuOverlay.hidden &&
+    viewPanel.hidden &&
+    playHud.hidden &&
+    casePanel.hidden &&
+    !state.viewing &&
+    !state.playing
+  return catalog ? 'catalog' : 'lab'
+}
+
+/** theme-color and the status bar follow the room. A static light/dark pair
+ *  cannot, because View and type-it stay lab while the system is light. */
+function syncChromeTheme(): void {
+  syncViewChrome()
+  const room = currentChromeRoom()
+  const darkCatalog =
+    document.documentElement.classList.contains('catalog-dark') ||
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+  const chrome = chromeForRoom(room, darkCatalog)
+  // Light catalog stays opaque. A sheet's home-indicator band must be the
+  // panel colour: iOS paints that band from theme-color, outside the layout box.
+  const themeColor = room === 'lab' ? labGround(viewSheetOpen()) : chrome.themeColor
+  const root = document.documentElement
+  root.classList.toggle('room-catalog', room === 'catalog')
+  root.classList.toggle('room-lab', room === 'lab')
+  root.classList.toggle('view-sheet', room === 'lab' && viewSheetOpen())
+  root.style.colorScheme = chrome.colorScheme
+  root.style.backgroundColor = themeColor
+  document.body.style.backgroundColor = themeColor
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor)
+  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', chrome.statusBarStyle)
+  syncTypingFields()
+}
+
+function installChromeTheme(): void {
+  const obs = new MutationObserver(() => syncChromeTheme())
+  for (const el of [menuOverlay, viewPanel, playHud, casePanel]) {
+    obs.observe(el, { attributes: true, attributeFilter: ['hidden'] })
+  }
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => syncChromeTheme())
+  syncChromeTheme()
 }
 
 function caseStepAt(index: number): { kind: string; choices?: readonly string[] } | null {
@@ -1844,6 +1873,7 @@ function renderViewPanel(sel: ViewSelection | null): void {
     viewPanelHandleLabel.textContent = 'Tap a structure'
     viewPanel.classList.remove('has-selection')
     highlightViewList(null)
+    syncChromeTheme()
     return
   }
   viewEmpty.hidden = true
@@ -1867,6 +1897,7 @@ function renderViewPanel(sel: ViewSelection | null): void {
   }
   viewName.textContent = sel.displayName
   viewPanelHandleLabel.textContent = sel.displayName
+  syncChromeTheme()
 
   if (sel.kind === 'muscle') {
     const info = getMuscleView(sel.id)
@@ -1961,6 +1992,42 @@ let viewSubjectFilter: ViewSubjectFilter = 'both'
 let muscleLayerFilter: MuscleLayerFilter = 'all'
 let viewCartilageVisible = true
 let viewTissueVisible = true
+let viewSettingsOpen = false
+
+function viewFiltersAtDefaults(): boolean {
+  return (
+    viewSubjectFilter === 'both' &&
+    muscleLayerFilter === 'all' &&
+    viewCartilageVisible &&
+    viewTissueVisible &&
+    currentLook === 'solid'
+  )
+}
+
+function viewSheetOpen(): boolean {
+  return state.viewing && (viewSettingsOpen || viewPanel.classList.contains('has-selection'))
+}
+
+/** Phone hides the filter dock until the settings button opens it. */
+function syncViewChrome(): void {
+  const phone = window.matchMedia('(max-width: 900px)').matches
+  viewSettings.hidden = !(state.viewing && phone)
+  viewSettings.setAttribute('aria-expanded', viewSettingsOpen ? 'true' : 'false')
+  viewSettings.classList.toggle('is-dirty', !viewFiltersAtDefaults())
+  if (!state.viewing) {
+    viewSettingsOpen = false
+    viewFilters.classList.remove('is-open')
+    viewSettings.setAttribute('aria-expanded', 'false')
+    return
+  }
+  if (!phone) {
+    viewFilters.hidden = false
+    viewFilters.classList.remove('is-open')
+    return
+  }
+  viewFilters.hidden = !viewSettingsOpen
+  viewFilters.classList.toggle('is-open', viewSettingsOpen)
+}
 
 function syncViewFilterButtons(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-view-subject]').forEach((btn) => {
@@ -1976,6 +2043,7 @@ function syncViewFilterButtons(): void {
   btnViewCartilage.setAttribute('aria-pressed', viewCartilageVisible ? 'true' : 'false')
   btnViewTissue.classList.toggle('view-filter-btn--on', viewTissueVisible)
   btnViewTissue.setAttribute('aria-pressed', viewTissueVisible ? 'true' : 'false')
+  viewSettings.classList.toggle('is-dirty', !viewFiltersAtDefaults())
 }
 
 function applyViewDisplay(): void {
@@ -2100,7 +2168,6 @@ async function startView(): Promise<void> {
   setMenuSheet(false)
   syncChromeContext()
   syncFooterTips()
-  viewFilters.hidden = false
   viewFilters.classList.remove('is-quiz')
   syncViewFilterButtons()
   syncLookButtons()
@@ -2109,6 +2176,7 @@ async function startView(): Promise<void> {
   viewPanelToggle.setAttribute('aria-expanded', 'false')
   clearPickStack()
   applyViewSelection(null)
+  syncViewChrome()
   try {
     await scene.enterView()
     scene.setViewDisplay({
@@ -2164,7 +2232,7 @@ async function startSession(): Promise<void> {
   viewFilters.hidden = true
   viewFilters.classList.remove('is-quiz')
   syncLookButtons()
-  sideViews.hidden = false
+  sideViews.hidden = true
   updateHud()
   // Raise the native keyboard in this user gesture, before any model-load
   // await, which would drop iOS's permission to show it.
@@ -2523,8 +2591,7 @@ function renderMenuFilters(): void {
       btn.className = 'filter-chip filter-chip--preset' + (on ? ' filter-chip--on' : '')
       const n = applyPreset(id).bones.length
       btn.innerHTML = `<span>${label}</span><em>${n}</em>`
-      btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault()
+      bindListTap(btn, () => {
         void unlockAudio()
         commonBonesOnly = false
         setPreset(id)
@@ -2539,8 +2606,7 @@ function renderMenuFilters(): void {
         commonBtn.className =
           'filter-chip filter-chip--preset' + (commonBonesOnly ? ' filter-chip--on' : '')
         commonBtn.innerHTML = `<span>Common</span><em>${commonN}</em>`
-        commonBtn.addEventListener('pointerdown', (e) => {
-          e.preventDefault()
+        bindListTap(commonBtn, () => {
           void unlockAudio()
           commonBonesOnly = true
           renderMenuFilters()
@@ -2559,8 +2625,7 @@ function renderMenuFilters(): void {
     const allOn = !commonMusclesOnly && selectedMuscleRegions.size === MUSCLE_REGIONS.length
     allBtn.className = 'filter-chip' + (allOn ? ' filter-chip--on' : '')
     allBtn.innerHTML = `<span>All</span><em>${MUSCLES.length}</em>`
-    allBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault()
+    bindListTap(allBtn, () => {
       void unlockAudio()
       commonMusclesOnly = false
       for (const r of MUSCLE_REGIONS) selectedMuscleRegions.add(r.id)
@@ -2575,8 +2640,7 @@ function renderMenuFilters(): void {
     commonBtn.className =
       'filter-chip filter-chip--preset' + (commonMusclesOnly ? ' filter-chip--on' : '')
     commonBtn.innerHTML = `<span>Common</span><em>${commonN}</em>`
-    commonBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault()
+    bindListTap(commonBtn, () => {
       void unlockAudio()
       commonMusclesOnly = true
       renderMenuFilters()
@@ -2591,8 +2655,7 @@ function renderMenuFilters(): void {
       const regionOn = !commonMusclesOnly && selectedMuscleRegions.has(id)
       btn.className = 'filter-chip' + (regionOn ? ' filter-chip--on' : '')
       btn.innerHTML = `<span>${label}</span><em>${n}</em>`
-      btn.addEventListener('pointerdown', (e) => {
-        e.preventDefault()
+      bindListTap(btn, () => {
         void unlockAudio()
         if (commonMusclesOnly) {
           commonMusclesOnly = false
@@ -2627,8 +2690,7 @@ function renderMenuFilters(): void {
     btn.type = 'button'
     btn.className = 'filter-chip' + (!commonBonesOnly && selectedRegions.has(id) ? ' filter-chip--on' : '')
     btn.innerHTML = `<span>${label}</span><em>${regionCounts[id] ?? 0}</em>`
-    btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault()
+    bindListTap(btn, () => {
       void unlockAudio()
       toggleRegion(id)
     })
@@ -2645,8 +2707,7 @@ function renderMenuFilters(): void {
       (b) => selectedRegions.has(b.region) && b.part === id,
     ).length
     btn.innerHTML = `<span>${label}</span><em>${preview}</em>`
-    btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault()
+    bindListTap(btn, () => {
       void unlockAudio()
       togglePart(id)
     })
@@ -2660,8 +2721,7 @@ function renderMenuFilters(): void {
     btn.className =
       'session-chip' + (state.sessionCount === n ? ' session-chip--on' : '')
     btn.textContent = n === 0 ? 'All' : String(n)
-    btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault()
+    bindListTap(btn, () => {
       state.sessionCount = n
       renderMenuFilters()
     })
@@ -2743,12 +2803,10 @@ function setMenuSegment(segment: 'lessons' | 'drill'): void {
   tabDrill.setAttribute('aria-selected', lessons ? 'false' : 'true')
 }
 
-tabLessons.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(tabLessons, () => {
   setMenuSegment('lessons')
 })
-tabDrill.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(tabDrill, () => {
   setMenuSegment('drill')
 })
 
@@ -2765,8 +2823,7 @@ checkBtn.addEventListener('pointerdown', (e) => {
 
 // Mode selection
 document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
-  btn.addEventListener('pointerdown', (e) => {
-    e.preventDefault()
+  bindListTap(btn, () => {
     void unlockAudio()
     state.mode = btn.dataset.mode as PlayMode
     renderMenuFilters()
@@ -2774,8 +2831,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
 })
 
 document.querySelectorAll<HTMLButtonElement>('[data-subject]').forEach((btn) => {
-  btn.addEventListener('pointerdown', (e) => {
-    e.preventDefault()
+  bindListTap(btn, () => {
     void unlockAudio()
     const next = btn.dataset.subject as Subject
     if (!next || next === state.subject) return
@@ -2795,8 +2851,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-subject]').forEach((btn) => 
   })
 })
 
-moreFiltersToggle.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(moreFiltersToggle, () => {
   moreFiltersOpen = !moreFiltersOpen
   renderMenuFilters()
 })
@@ -2807,135 +2862,125 @@ startBtn.addEventListener('pointerdown', (e) => {
   void startSession()
 })
 
-btnAnkleLearn.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnAnkleLearn, () => {
   openCase('ankle', 'learn')
 })
-btnAnkleQuiz.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnAnkleQuiz, () => {
   openCase('ankle', 'quiz')
 })
 
-btnMuscleLearn.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnMuscleLearn, () => {
   openCase('actions', 'learn')
 })
-btnMuscleQuiz.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnMuscleQuiz, () => {
   openCase('actions', 'quiz')
 })
 
-btnDemandsLearn.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnDemandsLearn, () => {
   openCase('demands', 'learn')
 })
-btnDemandsQuiz.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnDemandsQuiz, () => {
   openCase('demands', 'quiz')
 })
-
-btnFasterLearn.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnFasterLearn, () => {
   openCase('faster', 'learn')
 })
-btnFasterQuiz.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnFasterQuiz, () => {
   openCase('faster', 'quiz')
 })
-
-btnStrongerLearn.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnStrongerLearn, () => {
   openCase('stronger', 'learn')
 })
-btnStrongerQuiz.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnStrongerQuiz, () => {
   openCase('stronger', 'quiz')
 })
-
-btnLastingLearn.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnLastingLearn, () => {
   openCase('lasting', 'learn')
 })
-btnLastingQuiz.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnLastingQuiz, () => {
   openCase('lasting', 'quiz')
 })
-
-btnChangingLearn.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnChangingLearn, () => {
   openCase('changing', 'learn')
 })
-btnChangingQuiz.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnChangingQuiz, () => {
   openCase('changing', 'quiz')
 })
-
-btnRecoveringLearn.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnRecoveringLearn, () => {
   openCase('recovering', 'learn')
 })
-btnRecoveringQuiz.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnRecoveringQuiz, () => {
   openCase('recovering', 'quiz')
 })
-
-btnHamstringLearn.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnHamstringLearn, () => {
   openCase('hamstring', 'learn')
 })
-btnHamstringQuiz.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnHamstringQuiz, () => {
   openCase('hamstring', 'quiz')
 })
 
-btnHighAnkleLearn.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnHighAnkleLearn, () => {
   openCase('high-ankle', 'learn')
 })
-btnHighAnkleQuiz.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnHighAnkleQuiz, () => {
   openCase('high-ankle', 'quiz')
 })
 
-btnAchillesLearn.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnAchillesLearn, () => {
   openCase('achilles', 'learn')
 })
-btnAchillesQuiz.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnAchillesQuiz, () => {
   openCase('achilles', 'quiz')
 })
 
-btnLisfrancLearn.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnLisfrancLearn, () => {
   openCase('lisfranc', 'learn')
 })
-btnLisfrancQuiz.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnLisfrancQuiz, () => {
   openCase('lisfranc', 'quiz')
 })
 
-btnPreventionLearn.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnPreventionLearn, () => {
   openCase('prevention', 'learn')
 })
-btnPreventionQuiz.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnPreventionQuiz, () => {
   openCase('prevention', 'quiz')
 })
 
-btnAclLearn.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnAclLearn, () => {
   openCase('acl', 'learn')
 })
-btnAclQuiz.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnAclQuiz, () => {
   openCase('acl', 'quiz')
 })
 
-btnView.addEventListener('pointerdown', (e) => {
-  e.preventDefault()
+bindListTap(btnView, () => {
   void startView()
+})
+
+viewSettings.addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  e.stopPropagation()
+  viewSettingsOpen = !viewSettingsOpen
+  syncChromeTheme()
+})
+
+let viewSheetDragY = 0
+viewFilters.addEventListener('pointerdown', (e) => {
+  if ((e.target as HTMLElement).closest('button')) return
+  viewSheetDragY = e.clientY
+})
+viewFilters.addEventListener('pointerup', (e) => {
+  if (!viewSettingsOpen) return
+  if ((e.target as HTMLElement).closest('button')) return
+  if (e.clientY - viewSheetDragY > 28) {
+    viewSettingsOpen = false
+    syncChromeTheme()
+  }
+})
+
+window.matchMedia('(max-width: 900px)').addEventListener('change', () => {
+  syncViewChrome()
 })
 
 document.querySelectorAll<HTMLButtonElement>('[data-view-subject]').forEach((btn) => {
@@ -3012,11 +3057,7 @@ viewSearch.addEventListener('pointerdown', (e) => {
   e.stopPropagation()
 })
 
-viewList.addEventListener('pointerdown', (e) => {
-  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-list-id]')
-  if (!btn) return
-  e.preventDefault()
-  e.stopPropagation()
+bindDelegatedListTap(viewList, 'button[data-list-id]', (btn) => {
   const kind = btn.dataset.listKind as StructureKind | undefined
   const id = btn.dataset.listId
   if (!kind || !id) return
@@ -3035,11 +3076,7 @@ viewPanelToggle.addEventListener('pointerdown', (e) => {
   scheduleFramingSync()
 })
 
-viewPickChips.addEventListener('pointerdown', (e) => {
-  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-stack-index]')
-  if (!btn) return
-  e.preventDefault()
-  e.stopPropagation()
+bindDelegatedListTap(viewPickChips, 'button[data-stack-index]', (btn) => {
   const index = Number(btn.dataset.stackIndex)
   if (!Number.isInteger(index) || !pickStack[index]) return
   commitViewSelection(pickStack, index)
@@ -3517,6 +3554,16 @@ function measureOcclusionInsets(): FramingInsets {
     }
   }
 
+  if (state.viewing && !viewSettings.hidden) {
+    const dock = document.querySelector<HTMLElement>('.screen-dock')
+    if (dock) {
+      const rect = dock.getBoundingClientRect()
+      if (rect.height > 8 && rect.top > canvas.top + height * 0.2) {
+        bottom = Math.max(bottom, canvas.bottom - rect.top)
+      }
+    }
+  }
+
   if (state.viewing && !viewPanel.hidden) {
     const rect = viewPanel.getBoundingClientRect()
     const overlapW = Math.min(rect.right, canvas.right) - Math.max(rect.left, canvas.left)
@@ -3617,6 +3664,11 @@ mainCanvas.addEventListener('pointerup', (e) => {
     return
   }
   if (!state.viewing) return
+  if (viewSettingsOpen) {
+    viewSettingsOpen = false
+    syncViewChrome()
+    syncChromeTheme()
+  }
   onViewPick(e.clientX, e.clientY)
 })
 
@@ -4067,6 +4119,23 @@ function renderLearnCard(): void {
   else scene.holdAnklePose(0)
 }
 
+/** Hide the typing HUD and wipe the previous prompt so a model load cannot
+ *  show the last question, or hide Check / Skip under that stale copy. */
+function concealPlayHudForLoad(): void {
+  playHud.hidden = true
+  targetWord.replaceChildren()
+  targetWord.classList.remove('reveal', 'is-long')
+  typeLabel.textContent = ''
+  glossLine.textContent = ''
+  glossLine.classList.remove('show', 'is-wrong', 'is-correct')
+  typeChoices.hidden = true
+  typeChoices.replaceChildren()
+  promptBlock.classList.remove('is-choice', 'is-revealing', 'is-missed', 'is-shaking')
+  tapHint.classList.remove('is-visible')
+  hiddenInput.value = ''
+  syncSkipButton()
+}
+
 async function startAnkleCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0): Promise<void> {
   void unlockAudio()
   if (scene.isKneeCase()) scene.exitKneeCase()
@@ -4096,7 +4165,7 @@ async function startAnkleCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0): P
   hiddenInput.value = ''
   document.documentElement.classList.add('ankle-case')
   menuOverlay.hidden = true
-  playHud.hidden = phase !== 'quiz'
+  concealPlayHudForLoad()
   viewPanel.hidden = true
   chromeTop.hidden = false
   chromeTop.classList.remove('is-view')
@@ -4156,7 +4225,7 @@ async function startHighAnkleCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0
   state.attempts = 0
   hiddenInput.value = ''
   menuOverlay.hidden = true
-  playHud.hidden = phase !== 'quiz'
+  concealPlayHudForLoad()
   viewPanel.hidden = true
   chromeTop.hidden = false
   chromeTop.classList.remove('is-view')
@@ -4216,7 +4285,7 @@ async function startAchillesCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0)
   state.attempts = 0
   hiddenInput.value = ''
   menuOverlay.hidden = true
-  playHud.hidden = phase !== 'quiz'
+  concealPlayHudForLoad()
   viewPanel.hidden = true
   chromeTop.hidden = false
   chromeTop.classList.remove('is-view')
@@ -4276,7 +4345,7 @@ async function startLisfrancCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0)
   state.attempts = 0
   hiddenInput.value = ''
   menuOverlay.hidden = true
-  playHud.hidden = phase !== 'quiz'
+  concealPlayHudForLoad()
   viewPanel.hidden = true
   chromeTop.hidden = false
   chromeTop.classList.remove('is-view')
@@ -4356,7 +4425,7 @@ async function startAclCase(phase: 'learn' | 'quiz' = 'learn', atIndex = 0): Pro
   state.attempts = 0
   hiddenInput.value = ''
   menuOverlay.hidden = true
-  playHud.hidden = phase !== 'quiz'
+  concealPlayHudForLoad()
   viewPanel.hidden = true
   chromeTop.hidden = false
   chromeTop.classList.remove('is-view')
@@ -4442,7 +4511,7 @@ async function startStudyCase(
   caseReplay.textContent = 'Replay'
   targetWord.classList.remove('is-long')
   menuOverlay.hidden = true
-  playHud.hidden = phase !== 'quiz'
+  concealPlayHudForLoad()
   viewPanel.hidden = true
   chromeTop.hidden = false
   chromeTop.classList.remove('is-view')
@@ -4949,42 +5018,11 @@ function renderCaseTypeWord(step: AnkleTypeStep | ActionTypeStep | HamTypeStep |
     return
   }
   targetWord.classList.remove('reveal')
-  const answer = step.official
   const compactTyped = compactLetters(state.typed)
   const names = [step.official, ...step.aliases]
   const wrongAt = firstWrongIndex(state.typed, names)
-  const chars = [...answer]
-  let html = ''
-  let letterIdx = 0
-  let caretPlaced = false
-  let sawWrong = false
-  for (const ch of chars) {
-    if (/\s/.test(ch)) {
-      html += `<span class="tw-space">&nbsp;</span>`
-      continue
-    }
-    if (letterIdx < compactTyped.length) {
-      const tch = compactTyped[letterIdx]!
-      const wrong = wrongAt >= 0 && letterIdx >= wrongAt
-      if (wrong) sawWrong = true
-      html += `<span class="${wrong ? 'tw-wrong' : 'tw-on'}">${escapeHtml(tch)}</span>`
-    } else {
-      const inner = '_'
-      if (!caretPlaced) {
-        html += `<span class="tw-blank tw-caret">${inner}</span>`
-        caretPlaced = true
-      } else html += `<span class="tw-blank">${inner}</span>`
-    }
-    letterIdx++
-  }
-  if (compactTyped.length > letterIdx) {
-    sawWrong = true
-    html += [...compactTyped.slice(letterIdx)]
-      .map((ch) => `<span class="tw-wrong">${escapeHtml(ch)}</span>`)
-      .join('')
-  }
-  if (!caretPlaced) html += `<span class="tw-cursor"></span>`
-  targetWord.innerHTML = (sawWrong ? wrongMarkHtml() : '') + html
+  const painted = typedWordMarkup(step.official, compactTyped, wrongAt, () => 'tw-blank')
+  targetWord.innerHTML = (painted.sawWrong ? wrongMarkHtml() : '') + painted.html
 }
 
 function onCaseFieldInput(): void {
@@ -5604,6 +5642,8 @@ function qaTypeBar(): Record<string, unknown> {
     menuLook: Boolean(menuLook),
     lookVisible: Boolean(lookStyle && lookStyle.display !== 'none' && !quizLook?.hasAttribute('hidden')),
     wordText: (targetWord.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    wordMarks: targetWord.querySelectorAll('.tw-mark').length,
+    wordCaret: Boolean(targetWord.querySelector('.tw-caret')),
     wordFont: Number.parseFloat(wordStyle.fontSize),
     choiceQuestion: promptBlock.classList.contains('is-choice'),
     revealing: state.revealing,
@@ -7254,6 +7294,7 @@ function installQaHooks(): void {
     armRevealHold,
     releaseRevealHold,
     showView: qaShowView,
+    syncTheme: syncChromeTheme,
     startView,
     setViewDisplay: qaSetViewDisplay,
     viewChrome: qaViewChrome,
@@ -7387,6 +7428,7 @@ async function runQaMode(mode: string): Promise<void> {
 }
 
 void (async () => {
+  installChromeTheme()
   try {
     await scene.load(assetUrl('models/thorax.glb'))
     statusEl.style.display = 'none'

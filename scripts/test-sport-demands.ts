@@ -374,7 +374,7 @@ assert(
 const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
 assert(css.includes('html.book-read .stage'), 'book view hides the stage')
 assert(css.includes('max-width: 40rem'), 'the reading column stays within 40rem')
-assert(css.includes('html.book-read .target-word .tw-blank.tw-caret::after'), 'book type-it keeps a leading caret')
+assert(css.includes('html.book-read .target-word .tw-mark.tw-caret::after'), 'book type-it keeps a leading caret')
 assert(!css.includes('page-curl') && !css.includes('drop-cap'), 'the book view is typography, not a prop')
 
 console.log(`${passed} passed, ${failed} failed`)
