@@ -323,7 +323,7 @@ for (const step of ACTION_QUIZ) {
   assert(step.reveal === LOCKED_REVEAL[step.id], `${step.id} reveal stays notes-locked`)
 }
 assert(glutMed.reveal === 'Gluteus medius abducts the hip.', 'glute med reveal stays notes-locked')
-assert(glutMed.hint === 'Gluteus medius. HPHS: abducts the hip.', 'glute med hint stays notes-locked')
+assert(glutMed.hint === 'Gluteus medius abducts the hip.', 'glute med hint keeps the fact without a course code')
 assert(tapStep(ACTION_QUIZ, 'tap-glut-min').prompt.includes('abducts the hip'), 'tap prompt stays on the notes wording')
 assert(!actionTypeMatch(glutMed, 'initiates abduction'), 'glute med does not take the supraspinatus phrase')
 assert(!actionTypeMatch(supraShort, 'abducts the hip'), 'supraspinatus does not take the glute med phrase')

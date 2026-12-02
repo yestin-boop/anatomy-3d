@@ -138,10 +138,10 @@ export const PREVENTION_LEARN: readonly PreventionLearnCard[] = [
     motion: false,
     focus: REST,
     paragraphs: [
-      "Lesson 2's Detective's Toolkit has three tools. Toolkit #1 is the SOAP note, for the clinic. Toolkit #2 is the TOTAPS method, for the field. Toolkit #3 is Prevention, titled on the slide \"Stopping Crime Before It Happens.\"",
-      'This module is only Toolkit #3. It does not reteach SOAP or TOTAPS.',
-      "The lecture's closing takeaway is that the most important job is prevention and safety.",
-      'Understanding mechanism of injury is also listed as foundational for prevention.',
+      'Five habits keep an athlete available: warm-up and cool-down, strength and conditioning, neuromuscular training, listening to your body, and proper equipment.',
+      'A clinic note (SOAP) and a pitch-side assessment (TOTAPS) are different jobs. This module does not reteach them.',
+      'The most important job is prevention and safety.',
+      'Understanding mechanism of injury is foundational for prevention.',
     ],
   },
   {
@@ -151,8 +151,7 @@ export const PREVENTION_LEARN: readonly PreventionLearnCard[] = [
     motion: false,
     focus: REST,
     paragraphs: [
-      'The first Toolkit #3 bullet is proper warm-up and cool-down.',
-      "The Lesson 2 summary's prevention sentence names an appropriate warm-up. The lecture slide pairs warm-up and cool-down together.",
+      'One habit is a proper warm-up and cool-down, kept as a pair: preparing for activity, and finishing it.',
       'The notes do not define a duration, an order, or a named programme.',
     ],
   },
@@ -163,7 +162,7 @@ export const PREVENTION_LEARN: readonly PreventionLearnCard[] = [
     motion: false,
     focus: CONDITIONING,
     paragraphs: [
-      'The second Toolkit #3 bullet is strength and conditioning, especially glutes for knees, and shoulders for stability.',
+      'Strength and conditioning especially trains the glutes for the knees, and the shoulders for stability.',
       'The notes do not name a specific glute or shoulder exercise, set, or dose. This is an emphasis, not a programme.',
     ],
   },
@@ -174,8 +173,8 @@ export const PREVENTION_LEARN: readonly PreventionLearnCard[] = [
     motion: false,
     focus: REST,
     paragraphs: [
-      'The third Toolkit #3 bullet is neuromuscular training: learning to land and pivot properly.',
-      'The Lesson 2 summary calls this movement and landing skills. The lecture wording, including pivoting, is the one to learn.',
+      'Neuromuscular training is learning to land and pivot properly.',
+      'Movement and landing skills name the same idea. The wording to learn includes pivoting.',
       'The notes do not describe knee position, a drill list, or a dose.',
     ],
   },
@@ -186,7 +185,7 @@ export const PREVENTION_LEARN: readonly PreventionLearnCard[] = [
     motion: false,
     focus: REST,
     paragraphs: [
-      "The fourth Toolkit #3 bullet is listen to your body, with the lecture's own gloss: rest is training.",
+      'Listen to your body. Rest is training.',
       'The notes do not give a pain scale, a push-through rule, or a days-off timetable.',
     ],
   },
@@ -197,8 +196,8 @@ export const PREVENTION_LEARN: readonly PreventionLearnCard[] = [
     motion: false,
     focus: REST,
     paragraphs: [
-      'The fifth Toolkit #3 bullet is proper equipment: good shoes, and protective gear.',
-      "The same lecture's overuse assessment also asks about equipment, together with training load, biomechanics, and recovery, in gradual-onset cases.",
+      'Proper equipment is good shoes, and protective gear.',
+      'Overuse assessment also asks about equipment, together with training load, biomechanics, and recovery, in gradual-onset cases.',
     ],
   },
   {
@@ -208,7 +207,7 @@ export const PREVENTION_LEARN: readonly PreventionLearnCard[] = [
     motion: false,
     focus: REST,
     paragraphs: [
-      'The Lesson 2 summary lists sensible training load and recovery among the prevention themes. That theme is not a separate bullet on the Toolkit #3 slide. It comes from the summary and from the overuse slides in the same lecture.',
+      'Sensible training load and recovery is part of prevention. It is not one of the five habits above. It belongs with the teaching on overuse.',
       "Overuse injury is repetitive sub-maximal loading of a tissue without sufficient recovery time. The cumulative microtrauma exceeds the tissue's ability to repair itself.",
       'Assessment of that pattern focuses on training load analysis (volume, intensity, frequency), biomechanics, and equipment. The summary also says to ask about load, frequency, recovery, movement, and equipment in gradual-onset cases.',
     ],
@@ -216,21 +215,22 @@ export const PREVENTION_LEARN: readonly PreventionLearnCard[] = [
 ]
 
 const OTHER_TOOLKIT =
-  'SOAP is the clinic note, TOTAPS is the pitch-side assessment, and STOP is on-field safety. This module is Toolkit #3.'
+  'SOAP is the clinic note, TOTAPS is the pitch-side assessment, and STOP is on-field safety. This module is prevention.'
 
-const PAIRED_WARMUP = 'The lecture pairs warm-up and cool-down in one bullet.'
+const PAIRED_WARMUP = 'Warm-up and cool-down are one habit.'
 
 export const PREVENTION_QUIZ: readonly PreventionQuizStep[] = [
   {
     kind: 'type',
-    id: 'type-toolkit',
+    id: 'type-safety',
     region: 'NAME IT',
-    prompt: 'Type the Lesson 2 toolkit this module is about.',
-    official: 'injury prevention',
-    aliases: ['injury prevention', 'prevention', 'toolkit 3', 'toolkit #3', 'toolkit three'],
-    hint: 'It is Toolkit #3, and the lecture says this is your most important job, with safety.',
+    prompt: 'What is the most important job, together with safety?',
+    official: 'prevention',
+    aliases: ['prevention'],
+    choices: ['prevention', 'a clinic note', 'a pitch-side assessment'],
+    hint: 'It is named with safety as the job that comes first.',
     reveal:
-      "Toolkit #3 is prevention, titled on the slide \"Stopping Crime Before It Happens.\" SOAP is for the clinic, TOTAPS is for the field, and this module does not reteach those steps. The lecture's takeaway is that the most important job is prevention and safety.",
+      'The most important job is prevention and safety. A clinic note and a pitch-side assessment are different jobs, and this module does not reteach them.',
     focus: REST,
     rejects: [
       {
@@ -251,7 +251,7 @@ export const PREVENTION_QUIZ: readonly PreventionQuizStep[] = [
     kind: 'type',
     id: 'type-warmup',
     region: 'NAME IT',
-    prompt: 'Type the first Toolkit #3 habit, the one that prepares for activity and finishes it.',
+    prompt: 'Which habit prepares for activity and finishes it?',
     official: 'warm-up and cool-down',
     aliases: [
       'warm-up and cool-down',
@@ -260,8 +260,9 @@ export const PREVENTION_QUIZ: readonly PreventionQuizStep[] = [
       'proper warm-up and cool-down',
       'proper warm-up / cool-down',
     ],
-    hint: 'The lecture writes them as one bullet, with a slash between the two parts.',
-    reveal: 'The first Toolkit #3 bullet is proper warm-up and cool-down. The notes do not set a duration or a named programme.',
+    choices: ['warm-up and cool-down', 'strength and conditioning', 'neuromuscular training'],
+    hint: 'It is one habit with two parts: preparing, and finishing.',
+    reveal: 'The habit is a proper warm-up and cool-down. The notes do not set a duration or a named programme.',
     focus: REST,
     rejects: [
       {
@@ -278,10 +279,11 @@ export const PREVENTION_QUIZ: readonly PreventionQuizStep[] = [
     kind: 'type',
     id: 'type-conditioning',
     region: 'NAME IT',
-    prompt: 'Type the Toolkit #3 training that especially targets the glutes and the shoulders.',
+    prompt: 'Which training especially targets the glutes and the shoulders?',
     official: 'strength and conditioning',
     aliases: ['strength and conditioning', 'strength & conditioning', 'strength/conditioning', 'S&C'],
-    hint: 'The lecture especially names glutes for knees, and shoulders for stability.',
+    choices: ['strength and conditioning', 'neuromuscular training', 'proper equipment'],
+    hint: 'It names glutes for the knees, and shoulders for stability.',
     reveal: 'Strength and conditioning, especially glutes for knees, and shoulders for stability. The notes do not name a specific exercise or dose.',
     focus: REST,
   },
@@ -289,19 +291,19 @@ export const PREVENTION_QUIZ: readonly PreventionQuizStep[] = [
     kind: 'type',
     id: 'type-neuromuscular',
     region: 'NAME IT',
-    prompt: 'Type the Toolkit #3 training that teaches landing and pivoting.',
+    prompt: 'Type the training that teaches landing and pivoting.',
     official: 'neuromuscular training',
     aliases: ['neuromuscular training', 'neuromuscular', 'NMT'],
-    hint: "The lecture's gloss is learning to land and pivot properly.",
+    hint: 'It is learning to land and pivot properly.',
     reveal:
-      "Neuromuscular training means learning to land and pivot properly. The summary says movement and landing skills; the official idea keeps the lecture's wording, including pivoting.",
+      'Neuromuscular training means learning to land and pivot properly. Movement and landing skills name the same idea, and pivoting stays in the wording.',
     focus: REST,
   },
   {
     kind: 'type',
     id: 'type-emphasis',
     region: 'STRENGTH',
-    prompt: 'What should strength and conditioning especially train, according to the lecture?',
+    prompt: 'What should strength and conditioning especially train?',
     official: 'glutes for knees, shoulders for stability',
     aliases: ['glutes for knees, shoulders for stability'],
     choices: [
@@ -309,7 +311,7 @@ export const PREVENTION_QUIZ: readonly PreventionQuizStep[] = [
       'learning to land and pivot properly',
       'good shoes, protective gear',
     ],
-    hint: 'The lecture names two body regions, and what each is for.',
+    hint: 'Two body regions, and what each is for.',
     reveal:
       'Strength and conditioning especially trains glutes for knees, and shoulders for stability. That is an emphasis, not a named exercise list.',
     focus: REST,
@@ -326,7 +328,7 @@ export const PREVENTION_QUIZ: readonly PreventionQuizStep[] = [
       'glutes for knees, shoulders for stability',
       'warm-up and cool-down',
     ],
-    hint: 'The lecture names two movement skills, landing and pivoting.',
+    hint: 'Two movement skills: landing, and pivoting.',
     reveal: 'Neuromuscular training is learning to land and pivot properly. The notes do not give a drill list or a jump-landing checklist.',
     focus: REST,
   },
@@ -334,23 +336,23 @@ export const PREVENTION_QUIZ: readonly PreventionQuizStep[] = [
     kind: 'type',
     id: 'type-rest',
     region: 'REST',
-    prompt: 'What does the lecture say about rest?',
+    prompt: 'What is rest, when you listen to your body?',
     official: 'rest is training',
     aliases: ['rest is training'],
     choices: ['rest is training', 'warm-up and cool-down', 'good shoes, protective gear'],
-    hint: 'The lecture puts this in parentheses after "listen to your body."',
-    reveal: "The Toolkit #3 bullet is listen to your body, and the lecture's own gloss is that rest is training.",
+    hint: 'It is the short gloss on listening to your body.',
+    reveal: 'Listen to your body, and rest is training.',
     focus: REST,
   },
   {
     kind: 'type',
     id: 'type-equipment',
     region: 'EQUIPMENT',
-    prompt: 'What does the lecture name as proper equipment?',
+    prompt: 'What counts as proper equipment?',
     official: 'good shoes, protective gear',
     aliases: ['good shoes, protective gear'],
     choices: ['good shoes, protective gear', 'warm-up and cool-down', 'volume, intensity, and frequency'],
-    hint: 'The slide names footwear, and a second short phrase for what the athlete wears to be protected.',
+    hint: 'Footwear, and gear that protects the athlete.',
     reveal: 'Proper equipment is good shoes, and protective gear. The notes do not name a required shoe type.',
     focus: REST,
   },
@@ -366,16 +368,16 @@ export const PREVENTION_QUIZ: readonly PreventionQuizStep[] = [
       'learning to land and pivot properly',
       'listen to your body, rest is training',
     ],
-    hint: 'The overuse slide lists three load words in brackets, then biomechanics and equipment.',
+    hint: 'Three load words, then biomechanics and equipment.',
     reveal:
-      'Assessment focuses on training load analysis — volume, intensity, and frequency — plus biomechanics and equipment. The Lesson 2 summary also asks about load, frequency, recovery, movement, and equipment in gradual-onset cases, and names sensible training load and recovery as a prevention theme.',
+      'Assessment focuses on training load analysis — volume, intensity, and frequency — plus biomechanics and equipment. Sensible training load and recovery is a prevention theme, and gradual-onset cases also ask about load, frequency, recovery, movement, and equipment.',
     focus: REST,
   },
   {
     kind: 'type',
     id: 'type-overuse',
     region: 'RECOVERY',
-    prompt: 'What is the overuse pattern the lecture describes?',
+    prompt: 'What is the overuse pattern?',
     official: 'repetitive loading without sufficient recovery',
     aliases: ['repetitive loading without sufficient recovery'],
     choices: [
@@ -385,7 +387,7 @@ export const PREVENTION_QUIZ: readonly PreventionQuizStep[] = [
     ],
     hint: 'Overuse is cumulative, and recovery time is part of the definition.',
     reveal:
-      "Overuse is repetitive sub-maximal loading of a tissue without sufficient recovery time. The cumulative microtrauma exceeds the tissue's ability to repair itself. A single high-force event with immediate symptoms is macrotrauma; force applied at the injury site is direct trauma. Those contrasts come from the same Lesson 2 MOI section, not from another Rehab case.",
+      "Overuse is repetitive sub-maximal loading of a tissue without sufficient recovery time. The cumulative microtrauma exceeds the tissue's ability to repair itself. A single high-force event with immediate symptoms is macrotrauma; force applied at the injury site is direct trauma.",
     focus: REST,
   },
 ]

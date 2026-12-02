@@ -18,6 +18,7 @@ import {
 import { type AnswerMatchMode } from './data/answerMatch'
 import {
   acceptsTypedInput,
+  choiceIsOfficial,
   fieldActionForArrival,
   gradeTypeChoice,
   orderTypeChoices,
@@ -320,7 +321,7 @@ app.innerHTML = `
   <!-- Start menu (bonetype-style glass panel) -->
   <div class="menu-overlay" id="menu-overlay">
     <div class="menu-panel" id="menu-panel" data-segment="lessons">
-      <div class="menu-scroll" id="menu-scroll">
+      <div class="menu-sticky">
       <header class="menu-header">
         <h1>Anatomy 3D</h1>
         <p class="menu-tag">Learn anatomy by seeing it, then typing it.</p>
@@ -329,6 +330,8 @@ app.innerHTML = `
         <button type="button" class="segment-btn" id="tab-lessons" role="tab" aria-selected="true" aria-controls="lessons-pane">Lessons</button>
         <button type="button" class="segment-btn" id="tab-drill" role="tab" aria-selected="false" aria-controls="drill-pane">Drill</button>
       </div>
+      </div>
+      <div class="menu-scroll" id="menu-scroll">
 
       <div id="lessons-pane" role="tabpanel" aria-labelledby="tab-lessons">
       <section class="menu-section">
@@ -432,7 +435,7 @@ app.innerHTML = `
             <div class="module-row" id="btn-prevention-case">
               <div class="module-copy">
                 <span class="mode-title">Injury prevention</span>
-                <span class="mode-sub">Lesson 2 · Toolkit #3</span>
+                <span class="mode-sub">warm-up, load, rest is training</span>
               </div>
               <div class="module-actions">
                 <button type="button" class="module-btn" id="btn-prevention-case-learn" data-revision="prevention-learn"><span class="module-btn-label">Learn</span><span class="module-done" hidden>✓</span></button>
@@ -640,7 +643,11 @@ app.innerHTML = `
         />
         <div class="view-list" id="view-list" role="listbox" aria-label="Bones, muscles, cartilage, and tissue"></div>
       </div>
-      <p class="view-empty" id="view-empty">Search the list or tap a bone, muscle, cartilage, or tissue to see its name, attachments, and a short description. Tap again near the same spot to cycle through what is underneath, or pick from the also-here list. Drag to rotate, two-finger or right-drag to pan, scroll to zoom. Use Both / Bones / Muscles, All / Mid / Deep, and the Cartilage and Tissue chips to peel layers. Tap empty space to clear.</p>
+      <p class="view-empty" id="view-empty">Search or tap a structure for its name and a short description.</p>
+      <details class="view-help">
+        <summary>How to look around</summary>
+        <p>Tap again near the same spot to cycle through what is underneath, or pick from the also-here list. Drag to rotate. Two-finger or right-drag pans. Scroll zooms. Both / Bones / Muscles, All / Mid / Deep, and the Cartilage and Tissue chips peel layers. Tap empty space to clear.</p>
+      </details>
       <div class="view-card" id="view-card" hidden>
         <div class="view-kicker">
           <span id="view-kind"></span>
@@ -1247,6 +1254,7 @@ function updateHud(): void {
     typeLabel.textContent = 'COMPLETE · TAP OR ESC FOR MENU'
   }
 
+  promptBlock.classList.remove('is-choice')
   updateGloss(bone)
   renderTargetWord(bone)
   syncSkipButton()
@@ -2233,6 +2241,7 @@ async function startSession(): Promise<void> {
   viewFilters.classList.remove('is-quiz')
   syncLookButtons()
   sideViews.hidden = true
+  promptBlock.classList.remove('is-choice', 'is-revealing')
   updateHud()
   // Raise the native keyboard in this user gesture, before any model-load
   // await, which would drop iOS's permission to show it.
@@ -2359,6 +2368,10 @@ function onConfirmAnswer(): void {
     void onCorrect()
     return
   }
+  if (!typedRowReady(state.typed, preferredAnswer(bone), acceptedNames(bone))) {
+    notePartialType()
+    return
+  }
   if (compactLetters(state.typed) && firstWrongIndex(state.typed, acceptedNames(bone)) >= 0) {
     state.attempts += 1
     state.revealing = true
@@ -2391,12 +2404,37 @@ function sportTypeItActive(): boolean {
 }
 
 /** Hide Skip while the menu is up, the answer is showing, or the session is over. */
+function choiceAnswerVisible(): boolean {
+  if (!state.caseActive || state.casePhase !== 'quiz') return false
+  const step = currentCaseStep()
+  if (!step || quizAnswerMode(step) !== 'choice') return false
+  return state.revealing || wrongChoice.length > 0
+}
+
+function notePartialType(): void {
+  glossLine.textContent = 'Finish the word, then check.'
+  glossLine.classList.add('show')
+  glossLine.classList.remove('is-wrong', 'is-correct')
+}
+
+function letterCountOf(answer: string): number {
+  return [...answer].filter((ch) => !/\s/.test(ch)).length
+}
+
+/** Check is ready once a wrong letter is in, or the shown row is full. */
+function typedRowReady(typed: string, answer: string, names: readonly string[]): boolean {
+  if (compactLetters(typed).length <= 0) return false
+  if (firstWrongIndex(typed, [...names]) >= 0) return true
+  return compactLetters(typed).length >= letterCountOf(answer)
+}
+
 function syncSkipButton(): void {
   const show =
     state.playing &&
     !playHud.hidden &&
     !state.revealing &&
     !state.finished &&
+    !choiceAnswerVisible() &&
     !(state.caseActive && state.casePhase === 'learn')
   skipBtn.hidden = !show
   skipBtn.disabled = !show
@@ -2417,7 +2455,12 @@ function syncCheckButton(): void {
   const step = state.caseActive && state.casePhase === 'quiz' ? currentCaseStep() : null
   const mode = step ? quizAnswerMode(step) : 'type'
   const desktopType = !touchQuiz && mode === 'type' && state.playing && !state.finished && !(state.caseActive && state.casePhase === 'learn')
+  const bone = current()
+  const answer = step && step.kind === 'type' ? step.official : bone ? preferredAnswer(bone) : ''
+  const names = step && step.kind === 'type' ? [step.official, ...step.aliases] : bone ? acceptedNames(bone) : []
+  const ready = typedRowReady(state.typed, answer, names)
   checkBtn.hidden = !(waiting || desktopType)
+  checkBtn.disabled = desktopType && !waiting && !ready
   checkBtn.textContent = waiting ? 'Next' : 'Check'
   promptBlock.classList.toggle('is-missed', waiting)
   if (waiting && !shookForMiss) {
@@ -2435,9 +2478,10 @@ let choiceStepKey = ''
 let choiceMarkupKey = ''
 
 function currentTypeChoiceStep(): { id: string; official: string; choices?: readonly string[] } | null {
-  if (!state.caseActive || state.casePhase !== 'quiz' || state.finished || state.revealing) return null
+  if (!state.caseActive || state.casePhase !== 'quiz' || state.finished) return null
   const step = currentCaseStep()
   if (!step || step.kind !== 'type' || !step.choices || step.choices.length === 0) return null
+  if (state.revealing && quizAnswerMode(step) !== 'choice') return null
   return step
 }
 
@@ -2459,7 +2503,8 @@ function syncTypeChoices(): void {
   }
   const ordered = orderTypeChoices(step.id, step.choices ?? [], step.official)
   shownChoices = ordered
-  const markupKey = `${key}|${wrongChoice}|${ordered.join('\n')}`
+  const shown = state.revealing || wrongChoice.length > 0
+  const markupKey = `${key}|${wrongChoice}|${shown ? 'shown' : 'open'}|${ordered.join('\n')}`
   promptBlock.classList.add('has-choices')
   typeChoices.hidden = false
   if (markupKey === choiceMarkupKey) return
@@ -2468,7 +2513,10 @@ function syncTypeChoices(): void {
     ...ordered.map((text, index) => {
       const button = document.createElement('button')
       button.type = 'button'
-      button.className = text === wrongChoice ? 'type-choice is-wrong' : 'type-choice'
+      button.className = 'type-choice'
+      if (wrongChoice && text === wrongChoice) button.classList.add('is-wrong')
+      if (shown && choiceIsOfficial(text, step.official)) button.classList.add('is-shown')
+      button.disabled = shown && !choiceIsOfficial(text, step.official)
       button.dataset.index = String(index)
       button.textContent = text
       return button
@@ -2480,6 +2528,7 @@ function onTypeChoice(choice: string): void {
   if (state.finished || state.revealing) return
   const step = caseTypeStep()
   if (!step || quizAnswerMode(step) !== 'choice') return
+  if (wrongChoice && !choiceIsOfficial(choice, step.official)) return
   void unlockAudio()
   const graded = gradeTypeChoice(choice, step.official, caseTypeContrast(choice, 'confirm'))
   if (graded.ok) {
@@ -2548,8 +2597,9 @@ function updatePoolCount(): void {
     ? `BODY PARTS 3D · ${names.length} MESHES`
     : `MODELS: BODY PARTS 3D · ${names.length} MESHES · ${ribN} RIBS · ${MUSCLES.length} MUSCLES`
   void musN
-  const deal = playableCount(filteredPool().length, state.sessionCount)
-  startBtn.textContent = startButtonLabel(deal, state.subject)
+  const pool = filteredPool().length
+  const deal = playableCount(pool, state.sessionCount)
+  startBtn.textContent = startButtonLabel(deal, state.subject, pool)
   startBtn.disabled = deal <= 0
   const reason = startDisabledReason(deal)
   startReason.hidden = reason.length === 0
@@ -2724,6 +2774,7 @@ function renderMenuFilters(): void {
     bindListTap(btn, () => {
       state.sessionCount = n
       renderMenuFilters()
+      updatePoolCount()
     })
     sessionCountsEl.appendChild(btn)
   }
@@ -2813,6 +2864,7 @@ bindListTap(tabDrill, () => {
 checkBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault()
   e.stopPropagation()
+  if (checkBtn.disabled) return
   if (state.missed) {
     if (state.caseActive) advanceCaseQuiz()
     else advanceBone()
@@ -4687,7 +4739,7 @@ function renderStudyHud(): void {
       state.caseKind === 'hamstring'
         ? 'Grade II hamstring strain: eccentric tensile overload in a sprint. Phase 2 uses Nordic hamstring curls.'
         : state.caseKind === 'prevention'
-          ? 'Toolkit #3 is injury prevention. The most important job is prevention and safety.'
+          ? 'Prevention and safety are the most important job. The habits cover warm-up and cool-down, strength, landing, rest, and equipment.'
           : state.caseKind === 'demands'
             ? 'This lesson stops at the demand profile: what the sport asks of the body.'
             : state.caseKind === 'faster'
@@ -4837,7 +4889,7 @@ function renderAclHud(): void {
     targetWord.classList.remove('is-long')
     targetWord.innerHTML = `<span class="tw-done">case complete</span>`
     glossLine.textContent =
-      'Injury 1 is anterior cruciate ligament rupture. The packed ligament is not shown torn. Sources are on the last Learn card.'
+      'Anterior cruciate ligament rupture. The packed ligament is not shown torn. Sources are on the last Learn card.'
     glossLine.classList.add('show')
     glossLine.classList.remove('is-wrong')
     syncSkipButton()
@@ -4855,7 +4907,8 @@ function renderAclHud(): void {
       ? revealWordHtml(step.revealName)
       : `<span class="tw-on">tap</span>`
   }
-  applyAclFocus(step.id, step.light)
+  const finding = step.kind === 'tap' && !state.revealing
+  applyAclFocus(`${step.id}:${finding ? 'find' : 'shown'}`, finding ? 'neutral' : step.light)
   syncSkipButton()
   if (step.kind === 'tap') blurQuizInput()
   syncTapHint()
@@ -5076,6 +5129,11 @@ function onCaseConfirm(): void {
   if (!state.caseTyping || state.casePhase !== 'quiz' || state.revealing) return
   const step = caseTypeStep()
   if (!step || quizAnswerMode(step) !== 'type') return
+  const names = [step.official, ...step.aliases]
+  if (!typedRowReady(state.typed, step.official, names)) {
+    notePartialType()
+    return
+  }
   const contrast = caseTypeContrast(state.typed, 'confirm')
   if (contrast) {
     playWrongTick()
@@ -5554,7 +5612,7 @@ function qaBookFrame(): Record<string, unknown> {
   const paraStyle = para ? getComputedStyle(para) : null
   const fontSize = paraStyle ? Number.parseFloat(paraStyle.fontSize) : 0
   const lineHeight = paraStyle ? Number.parseFloat(paraStyle.lineHeight) : 0
-  const blank = targetWord.querySelector<HTMLElement>('.tw-blank')
+  const blank = targetWord.querySelector<HTMLElement>('.tw-mark')
   const before = blank ? getComputedStyle(blank, '::before') : null
   const caret = targetWord.querySelector<HTMLElement>('.tw-caret')
   const after = caret ? getComputedStyle(caret, '::after') : null
@@ -5606,6 +5664,7 @@ function qaTypeBar(): Record<string, unknown> {
     skipHidden: skipBtn.hidden,
     skipText: (skipBtn.textContent ?? '').replace(/\s+/g, ' ').trim(),
     checkHidden: !checkBtn || checkBtn.hidden || checkStyle?.display === 'none',
+    checkDisabled: Boolean(checkBtn?.disabled),
     checkText: (checkBtn?.textContent ?? '').trim(),
     checkBg: checkStyle?.backgroundColor ?? '',
     checkBottom: check ? Math.round(check.bottom) : 0,
@@ -5626,6 +5685,8 @@ function qaTypeBar(): Record<string, unknown> {
           const rect = btn.getBoundingClientRect()
           return {
             text: (btn.textContent ?? '').replace(/\s+/g, ' ').trim(),
+            shown: btn.classList.contains('is-shown'),
+            wrong: btn.classList.contains('is-wrong'),
             top: Math.round(rect.top),
             bottom: Math.round(rect.bottom),
             height: Math.round(rect.height),
@@ -6452,7 +6513,7 @@ async function qaShowPrevention(
     playHud.hidden = true
     renderLearnCard()
   } else {
-    const id = mode === 'choice' ? 'type-emphasis' : 'type-toolkit'
+    const id = mode === 'choice' ? 'type-emphasis' : 'type-neuromuscular'
     const index = PREVENTION_QUIZ.findIndex((step) => step.id === id)
     state.casePhase = 'quiz'
     state.caseQuizIndex = index < 0 ? 0 : index

@@ -3299,8 +3299,9 @@ export class ThoraxScene {
    * and no tear gap. The packed vertices are not rewritten.
    */
   private applyKneeLook(): void {
-    const hot = new Set<string>(['acl_r'])
-    const quiet = new Set<string>([...ACL_QUIET_LIGAMENTS, 'acl_l'])
+    const neutral = this.kneeLight === 'neutral'
+    const hot = new Set<string>(neutral ? [] : ['acl_r'])
+    const quiet = new Set<string>([...ACL_QUIET_LIGAMENTS, 'acl_l', ...(neutral ? ['acl_r'] : [])])
     const meniscus = this.kneeLight === 'triad' ? new Set<string>(ACL_MEDIAL_MENISCUS) : new Set<string>()
     const context = new Set<string>(ACL_CONTEXT_BONES)
     const paintHot = (mat: THREE.MeshStandardMaterial, mesh: THREE.Mesh) => {

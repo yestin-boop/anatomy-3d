@@ -16,7 +16,7 @@ export type AclHit =
   | 'other'
 
 /** The ligament stays the target. The triad card may also show the medial meniscus. */
-export type AclLight = 'acl' | 'triad'
+export type AclLight = 'acl' | 'triad' | 'neutral'
 
 export type AclLearnCard = {
   id: string
@@ -126,7 +126,7 @@ export const ACL_LEARN: readonly AclLearnCard[] = [
     light: 'acl',
     motion: false,
     paragraphs: [
-      'This is Lesson 5, Injury 1: anterior cruciate ligament (ACL) rupture.',
+      'Anterior cruciate ligament (ACL) rupture.',
       'The lecture classifies ACL injury in three grades: Grade 1, suffered mild damage; Grade 2, partial torn; Grade 3, complete torn.',
       'The opening slide illustrates the injury with soccer stills and a video link. That is a lecture illustration, not a named patient’s story.',
       'Those grades are teaching drawings. The packed ligament in this model is not shown torn.',
@@ -225,7 +225,7 @@ export const ACL_QUIZ: readonly AclQuizStep[] = [
     kind: 'type',
     id: 'type-ligament',
     region: 'NAME IT',
-    prompt: 'Type the ligament this Lesson 5 injury is about.',
+    prompt: 'Type the ligament this injury is about.',
     official: 'anterior cruciate ligament',
     aliases: ['anterior cruciate ligament', 'anterior cruciate', 'ACL'],
     hint: 'It is the first cruciate the lecture names, the one that sits toward the front of the notch.',
@@ -304,7 +304,7 @@ export const ACL_QUIZ: readonly AclQuizStep[] = [
     kind: 'type',
     id: 'type-grade',
     region: 'GRADE',
-    prompt: 'On the lecture’s classification slide, what is a complete torn ACL called?',
+    prompt: 'What is a complete tear of the ACL called?',
     official: 'Grade 3',
     aliases: ['Grade 3'],
     choices: ['Grade 3', 'Grade 1', 'Grade 2'],

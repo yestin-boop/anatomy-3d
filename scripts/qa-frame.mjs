@@ -983,7 +983,7 @@ async function assertSportTypeIt(cdp) {
   const phone = await cdp.evaluate(`window.__anatomyQA.showActionStep('type-rectus', 0)`, true)
   note('phone sport choice', 'rectus prompt', phone.prompt === 'What does this muscle do at the knee and the hip?', phone.prompt)
   note('phone sport choice', 'context', phone.context === 'Sport · choose', phone.context)
-  note('phone sport choice', 'Skip is compact', phone.skipHeight >= 30 && phone.skipHeight <= 36, `height ${phone.skipHeight}`)
+  note('phone sport choice', 'Skip keeps the 44px target', phone.skipHeight >= 44 && phone.skipHeight <= 48, `height ${phone.skipHeight}`)
   note('phone sport choice', 'Skip label stays full', phone.skipText === 'Skip · show answer', phone.skipText)
   const choiceTops = (phone.choices || []).map((choice) => choice.top)
   note(
@@ -1000,8 +1000,8 @@ async function assertSportTypeIt(cdp) {
   )
   note('phone sport choice', 'no dashes', !String(phone.wordText || '').includes('_'), phone.wordText || 'hidden')
   note('phone sport choice', 'answer word is not a field', phone.promptDisplay !== 'flex' && !phone.promptPanel, `${phone.promptDisplay} panel ${phone.promptPanel}`)
-  note('phone sport choice', 'menu chip is compact', phone.menuHeight >= 28 && phone.menuHeight <= 36, `height ${phone.menuHeight}`)
-  note('phone sport choice', 'look chip is compact', phone.lookHeight >= 28 && phone.lookHeight <= 36, `height ${phone.lookHeight}`)
+  note('phone sport choice', 'menu chip keeps the 44px target', phone.menuHeight >= 44 && phone.menuHeight <= 48, `height ${phone.menuHeight}`)
+  note('phone sport choice', 'look chip keeps the 44px target', phone.lookHeight >= 44 && phone.lookHeight <= 48, `height ${phone.lookHeight}`)
   await saveShot(cdp, 'phone-sport-rectus-choice')
 
   const glut = await cdp.evaluate(`window.__anatomyQA.showActionStep('type-glut-med', 300)`, true)
@@ -1009,8 +1009,8 @@ async function assertSportTypeIt(cdp) {
   note('phone glute med', 'letter marks', glut.wordMarks === 9 && glut.wordCaret === true, `${glut.wordMarks} ${glut.wordText}`)
   note('phone glute med', 'Skip label stays full', glut.skipText === 'Skip · show answer', `${glut.skipText} ${glut.skipWidth}x${glut.skipHeight}`)
   note('phone glute med', 'Skip above the keyboard', glut.skipBottom <= glutLimit, `bottom ${glut.skipBottom} limit ${glutLimit}`)
-  note('phone glute med', 'menu chip is compact', glut.menuHeight >= 28 && glut.menuHeight <= 36, `height ${glut.menuHeight}`)
-  note('phone glute med', 'look chip is compact', glut.lookHeight >= 28 && glut.lookHeight <= 36, `height ${glut.lookHeight}`)
+  note('phone glute med', 'menu chip keeps the 44px target', glut.menuHeight >= 44 && glut.menuHeight <= 48, `height ${glut.menuHeight}`)
+  note('phone glute med', 'look chip keeps the 44px target', glut.lookHeight >= 44 && glut.lookHeight <= 48, `height ${glut.lookHeight}`)
   await saveShot(cdp, 'phone-sport-glut-med-keyboard')
   const glutOpen = await cdp.evaluate(`window.__anatomyQA.showActionStep('type-glut-med', 0)`, true)
   note('phone glute med open', 'Skip stays full', glutOpen.skipText === 'Skip · show answer', glutOpen.skipText)
@@ -1064,7 +1064,7 @@ async function assertSportTypeIt(cdp) {
   note(
     'phone serratus',
     'official tap shows the phrase',
-    serratusFull.revealing === true && serratusFull.word === 'protraction and upward rotation',
+    serratusFull.revealing === true && serratusFull.word.replace(/^✓\s*/, '') === 'protraction and upward rotation',
     JSON.stringify(serratusFull),
   )
   await saveShot(cdp, 'phone-sport-serratus-official')
@@ -1160,8 +1160,8 @@ async function assertRevision(cdp) {
     const fresh = await readMenu()
     const headings = (fresh.headings || []).join('|')
     note(label, 'sections', headings === 'Explore|Sport|Rehab|Subject|Mode|Quick filters|Per session', headings)
-    note(label, 'regions', (fresh.regions || []).join('|') === 'Prevention|Ankle & foot|Thigh', (fresh.regions || []).join('|'))
-    note(label, 'sport groups', fresh.sportRegions === 2 && fresh.sportRows === 2, `labels ${fresh.sportRegions} rows ${fresh.sportRows}`)
+    note(label, 'regions', (fresh.regions || []).join('|') === 'Prevention|Ankle & foot|Thigh|Knee', (fresh.regions || []).join('|'))
+    note(label, 'sport groups', fresh.sportRegions === 2 && fresh.sportRows === 7, `labels ${fresh.sportRegions} rows ${fresh.sportRows}`)
     note(label, 'no rehab search', fresh.searchInRehab === false, String(fresh.searchInRehab))
     const byTitle = Object.fromEntries((fresh.rows || []).map((row) => [row.title, row]))
     const ankle = byTitle['Lateral ankle sprain']
@@ -1173,7 +1173,7 @@ async function assertRevision(cdp) {
     const achilles = byTitle['Achilles tendinopathy']
     const modules = [sport, prevention, ankle, high, lisfranc, achilles, ham]
     note(label, 'module rows', modules.every(Boolean), (fresh.rows || []).map((row) => row.title).join(', '))
-    note(label, 'prevention subtitle', prevention?.sub === 'Lesson 2 · Toolkit #3', prevention?.sub || '')
+    note(label, 'prevention subtitle', prevention?.sub === 'warm-up, load, rest is training', prevention?.sub || '')
     note(label, 'ankle subtitle', ankle?.sub === 'soccer cut · inversion and plantarflexion', ankle?.sub || '')
     note(label, 'hamstring subtitle', ham?.sub === 'sprint · eccentric overload', ham?.sub || '')
     note(label, 'fresh Learn and Quiz', modules.every((row) => row.learn === 'Learn' && row.quiz === 'Quiz' && !row.learnDone && !row.quizDone), JSON.stringify({ sport, prevention, ankle, ham }))
@@ -1898,7 +1898,7 @@ async function assertAclScene(cdp) {
     const learn = await show('learn', width, height, mobile)
     note(label, 'learn title', learn.title === 'ACL rupture', learn.title)
     note(label, 'learn kicker', learn.kicker === 'Rehab · Knee', learn.kicker)
-    note(label, 'lesson slot', String(learn.body || '').includes('Lesson 5, Injury 1'), learn.body)
+    note(label, 'lesson slot', String(learn.body || '').includes('Anterior cruciate ligament (ACL) rupture') && !String(learn.body || '').includes('Lesson 5'), learn.body)
     note(label, 'study quiet', learn.studyQuiet === true && learn.ankleClass === false, `quiet ${learn.studyQuiet}`)
     note(label, 'no type-it in study', learn.hudHidden === true && learn.panelHidden === false && learn.replayHidden === true, `hud ${learn.hudHidden}`)
     note(label, 'still', learn.spinning === false && learn.active === true, `spin ${learn.spinning} active ${learn.active}`)
@@ -1937,7 +1937,7 @@ async function assertAclScene(cdp) {
 
   for (const [label, width, height, mobile] of layouts) {
     const typed = await show('type', width, height, mobile)
-    note(label, 'type prompt', typed.prompt === 'Type the ligament this Lesson 5 injury is about.', typed.prompt)
+    note(label, 'type prompt', typed.prompt === 'Type the ligament this injury is about.', typed.prompt)
     note(label, 'type label', typed.label === 'TYPE IT · NAME IT', typed.label)
     note(label, 'official blanks', marksFor(typed, 'anterior cruciate ligament'), typed.wordText)
     note(label, 'no choices on type-it', typed.choiceCount === 0 && typed.choiceQuestion === false, String(typed.choiceCount))
@@ -1948,7 +1948,7 @@ async function assertAclScene(cdp) {
     await shot(`${label}-type`)
 
     const choice = await show('choice', width, height, mobile)
-    note(label, 'choice prompt', choice.prompt === 'On the lecture’s classification slide, what is a complete torn ACL called?', choice.prompt)
+    note(label, 'choice prompt', choice.prompt === 'What is a complete tear of the ACL called?', choice.prompt)
     note(label, 'choice label', choice.label === 'CHOOSE · GRADE', choice.label)
     const choiceTexts = (choice.choices || []).map((item) => item.text)
     note(
@@ -1973,7 +1973,7 @@ async function assertAclScene(cdp) {
     note(label, 'official tap', tap.picks?.acl_r === 'acl', tap.picks?.acl_r)
     note(label, 'pcl tap fails', tap.picks?.pcl_r === 'pcl', tap.picks?.pcl_r)
     note(label, 'tap stays still', tap.spinning === false, String(tap.spinning))
-    note(label, 'acl still highlighted', tap.aclColor === '#c99216', tap.aclColor)
+    note(label, 'acl not pre-lit', tap.aclColor === '#5c4030' && tap.aclOpacity === 0.62, `${tap.aclColor} ${tap.aclOpacity}`)
     if (tap.screen?.acl_l?.inFrame) {
       note(label, 'left ACL is the other knee', tap.picks?.acl_l === 'other-side', tap.picks?.acl_l)
     }
@@ -2085,13 +2085,13 @@ async function assertPreventionScene(cdp) {
   for (const [label, width, height, mobile] of layouts) {
     const menu = await show('menu', width, height, mobile)
     note(label, 'menu title', menu.title === 'Injury prevention', menu.title)
-    note(label, 'menu subtitle', menu.sub === 'Lesson 2 · Toolkit #3', menu.sub)
+    note(label, 'menu subtitle', menu.sub === 'warm-up, load, rest is training', menu.sub)
     note(label, 'menu region', menu.region === 'prevention' && menu.regionLabel === 'Prevention', `${menu.region} ${menu.regionLabel}`)
-    note(label, 'group order', menu.groups === 'prevention|ankle-foot|thigh', menu.groups)
+    note(label, 'group order', menu.groups === 'prevention|ankle-foot|thigh|knee', menu.groups)
     note(
       label,
       'row order',
-      menu.order === 'Injury prevention|Lateral ankle sprain|High ankle sprain|Lisfranc injury|Achilles tendinopathy|Grade II hamstring strain',
+      menu.order === 'Injury prevention|Lateral ankle sprain|High ankle sprain|Lisfranc injury|Achilles tendinopathy|Grade II hamstring strain|ACL rupture',
       menu.order,
     )
     note(label, 'menu row visible', menu.visible === true && menu.hudHidden === true && menu.panelHidden === true, JSON.stringify({ visible: menu.visible, hud: menu.hudHidden }))
@@ -2134,18 +2134,18 @@ async function assertPreventionScene(cdp) {
   }
 
   const typeIds = [
-    ['type-toolkit', 'Type the Lesson 2 toolkit this module is about.', 'injury prevention'],
-    ['type-warmup', 'Type the first Toolkit #3 habit, the one that prepares for activity and finishes it.', 'warm-up and cool-down'],
-    ['type-conditioning', 'Type the Toolkit #3 training that especially targets the glutes and the shoulders.', 'strength and conditioning'],
-    ['type-neuromuscular', 'Type the Toolkit #3 training that teaches landing and pivoting.', 'neuromuscular training'],
+    ['type-neuromuscular', 'Type the training that teaches landing and pivoting.', 'neuromuscular training'],
   ]
   const choiceIds = [
-    ['type-emphasis', 'What should strength and conditioning especially train, according to the lecture?', 'glutes for knees, shoulders for stability'],
+    ['type-safety', 'What is the most important job, together with safety?', 'prevention'],
+    ['type-warmup', 'Which habit prepares for activity and finishes it?', 'warm-up and cool-down'],
+    ['type-conditioning', 'Which training especially targets the glutes and the shoulders?', 'strength and conditioning'],
+    ['type-emphasis', 'What should strength and conditioning especially train?', 'glutes for knees, shoulders for stability'],
     ['type-landing', 'What does neuromuscular training teach the athlete?', 'learning to land and pivot properly'],
-    ['type-rest', 'What does the lecture say about rest?', 'rest is training'],
-    ['type-equipment', 'What does the lecture name as proper equipment?', 'good shoes, protective gear'],
+    ['type-rest', 'What is rest, when you listen to your body?', 'rest is training'],
+    ['type-equipment', 'What counts as proper equipment?', 'good shoes, protective gear'],
     ['type-load', 'What does training load analysis focus on, in gradual-onset overuse cases?', 'volume, intensity, and frequency'],
-    ['type-overuse', 'What is the overuse pattern the lecture describes?', 'repetitive loading without sufficient recovery'],
+    ['type-overuse', 'What is the overuse pattern?', 'repetitive loading without sufficient recovery'],
   ]
   for (const [label, width, height, mobile] of layouts) {
     await setViewport(cdp, width, height, mobile)
@@ -2187,10 +2187,10 @@ async function assertPreventionScene(cdp) {
   await setViewport(cdp, 390, 844, true)
   await openApp(cdp, true)
   touchPage = true
-  const typed = await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', 'type-toolkit', 0)`, true)
-  note('phone toolkit', 'keyboard auto-open', typed.focused === true && typed.choiceCount === 0 && marksFor(typed, 'injury prevention'), typed.wordText)
+  const typed = await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', 'type-neuromuscular', 0)`, true)
+  note('phone toolkit', 'keyboard auto-open', typed.focused === true && typed.choiceCount === 0 && marksFor(typed, 'neuromuscular training'), typed.wordText)
   await shot('phone-type-toolkit')
-  const typedKb = await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', 'type-toolkit', 300)`, true)
+  const typedKb = await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', 'type-neuromuscular', 300)`, true)
   const typedLimit = typedKb.innerHeight - 300 + 8
   note(
     'phone toolkit keyboard',
@@ -2238,17 +2238,17 @@ async function assertPreventionScene(cdp) {
     `window.__anatomyQA.choose('glutes for knees, shoulders for stability')`,
     true,
   )
-  note('choice answer', 'official tap fills the phrase', jumped.revealing === true && jumped.word === 'glutes for knees, shoulders for stability', jumped.word)
+  note('choice answer', 'official tap fills the phrase', jumped.revealing === true && jumped.word.replace(/^✓\s*/, '') === 'glutes for knees, shoulders for stability', jumped.word)
   await cdp.evaluate(`window.__anatomyQA.releaseRevealHold()`)
-  const afterChoice = await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', 'type-toolkit', 0)`, true)
+  const afterChoice = await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', 'type-neuromuscular', 0)`, true)
   note(
     'choice to type-it',
     'keyboard returns with blanks and no choices',
-    afterChoice.id === 'type-toolkit' &&
+    afterChoice.id === 'type-neuromuscular' &&
       afterChoice.focused === true &&
       afterChoice.choiceCount === 0 &&
       afterChoice.typeFieldHidden === false &&
-      marksFor(afterChoice, 'injury prevention'),
+      marksFor(afterChoice, 'neuromuscular training'),
     `${afterChoice.id} focused ${afterChoice.focused} word ${afterChoice.wordText}`,
   )
   await shot('phone-choice-to-type')
@@ -2257,7 +2257,7 @@ async function assertPreventionScene(cdp) {
     `window.__anatomyQA.showRehabType('prevention', 'type-emphasis', 0).then(() => window.__anatomyQA.choose('good shoes, protective gear'))`,
     true,
   )
-  note('phone emphasis', 'distractor stays wrong', wrong.revealing === false && /not the answer/i.test(wrong.prompt), wrong.prompt)
+  note('phone emphasis', 'distractor stays wrong', wrong.revealing === false && /glutes for knees, shoulders for stability/i.test(wrong.prompt), wrong.prompt)
 
   const licence = await cdp.evaluate(`(document.querySelector('.footer-attr')?.textContent || '').replace(/\\s+/g, ' ').trim()`)
   note('attribution', 'BodyParts3D stays', /BodyParts3D/i.test(licence), licence)
@@ -2445,7 +2445,7 @@ async function assertDemandsScene(cdp) {
       note(
         `${label} ${id}`,
         'type-it blanks',
-        report.choiceQuestion === false && report.choiceCount === 0 && report.wordText === rehabBlanks(official),
+        report.choiceQuestion === false && report.choiceCount === 0 && marksFor(report, official),
         report.wordText,
       )
       note(`${label} ${id}`, 'label', report.label === `TYPE IT · ${region}`, report.label)
@@ -2508,7 +2508,7 @@ async function assertDemandsScene(cdp) {
   note(
     'phone specificity',
     'keyboard auto-open',
-    typed.focused === true && typed.choiceCount === 0 && typed.wordText === rehabBlanks('specificity'),
+    typed.focused === true && typed.choiceCount === 0 && marksFor(typed, 'specificity'),
     typed.wordText,
   )
   await shot('phone-type')
@@ -2582,7 +2582,7 @@ async function assertDemandsScene(cdp) {
       afterChoice.focused === true &&
       afterChoice.choiceCount === 0 &&
       afterChoice.typeFieldHidden === false &&
-      afterChoice.wordText === rehabBlanks('specificity'),
+      marksFor(afterChoice, 'specificity'),
     `${afterChoice.id} focused ${afterChoice.focused} word ${afterChoice.wordText}`,
   )
   await shot('phone-choice-to-type')
@@ -2781,7 +2781,7 @@ async function assertFasterScene(cdp) {
       note(
         `${label} ${id}`,
         'type-it blanks',
-        report.choiceQuestion === false && report.choiceCount === 0 && report.wordText === rehabBlanks(official),
+        report.choiceQuestion === false && report.choiceCount === 0 && marksFor(report, official),
         report.wordText,
       )
       note(`${label} ${id}`, 'label', report.label === `TYPE IT · ${region}`, report.label)
@@ -2847,7 +2847,7 @@ async function assertFasterScene(cdp) {
   note(
     'phone speed',
     'keyboard auto-open',
-    typed.focused === true && typed.choiceCount === 0 && typed.wordText === rehabBlanks('speed'),
+    typed.focused === true && typed.choiceCount === 0 && marksFor(typed, 'speed'),
     typed.wordText,
   )
   await shot('phone-type')
@@ -2929,7 +2929,7 @@ async function assertFasterScene(cdp) {
       afterChoice.focused === true &&
       afterChoice.choiceCount === 0 &&
       afterChoice.typeFieldHidden === false &&
-      afterChoice.wordText === rehabBlanks('sprinting'),
+      marksFor(afterChoice, 'sprinting'),
     `${afterChoice.id} focused ${afterChoice.focused} word ${afterChoice.wordText}`,
   )
   await shot('phone-choice-to-type')
@@ -3157,7 +3157,7 @@ async function assertStrongerScene(cdp) {
       note(
         `${label} ${id}`,
         'type-it blanks',
-        report.choiceQuestion === false && report.choiceCount === 0 && report.wordText === rehabBlanks(official),
+        report.choiceQuestion === false && report.choiceCount === 0 && marksFor(report, official),
         report.wordText,
       )
       note(`${label} ${id}`, 'label', report.label === `TYPE IT · ${region}`, report.label)
@@ -3227,7 +3227,7 @@ async function assertStrongerScene(cdp) {
   note(
     'phone strength',
     'keyboard auto-open',
-    typed.focused === true && typed.choiceCount === 0 && typed.wordText === rehabBlanks('muscular strength'),
+    typed.focused === true && typed.choiceCount === 0 && marksFor(typed, 'muscular strength'),
     typed.wordText,
   )
   await shot('phone-type')
@@ -3541,7 +3541,7 @@ async function assertLastingScene(cdp) {
       note(
         `${label} ${id}`,
         'type-it blanks',
-        report.choiceQuestion === false && report.choiceCount === 0 && report.wordText === rehabBlanks(official),
+        report.choiceQuestion === false && report.choiceCount === 0 && marksFor(report, official),
         report.wordText,
       )
       note(`${label} ${id}`, 'label', report.label === `TYPE IT · ${region}`, report.label)
@@ -3616,7 +3616,7 @@ async function assertLastingScene(cdp) {
   note(
     'phone muscular endurance',
     'keyboard auto-open',
-    typed.focused === true && typed.choiceCount === 0 && typed.wordText === rehabBlanks('muscular endurance'),
+    typed.focused === true && typed.choiceCount === 0 && marksFor(typed, 'muscular endurance'),
     typed.wordText,
   )
   await shot('phone-type')
@@ -3955,7 +3955,7 @@ async function assertChangingScene(cdp) {
       note(
         `${label} ${id}`,
         'type-it blanks',
-        report.choiceQuestion === false && report.choiceCount === 0 && report.wordText === rehabBlanks(official),
+        report.choiceQuestion === false && report.choiceCount === 0 && marksFor(report, official),
         report.wordText,
       )
       note(`${label} ${id}`, 'label', report.label === `TYPE IT · ${region}`, report.label)
@@ -4032,7 +4032,7 @@ async function assertChangingScene(cdp) {
   note(
     'phone balance',
     'keyboard auto-open',
-    typed.focused === true && typed.choiceCount === 0 && typed.wordText === rehabBlanks('balance'),
+    typed.focused === true && typed.choiceCount === 0 && marksFor(typed, 'balance'),
     typed.wordText,
   )
   await shot('phone-type')
@@ -4103,7 +4103,7 @@ async function assertChangingScene(cdp) {
     nextType.id === 'type-coordination' &&
       nextType.focused === true &&
       nextType.choiceCount === 0 &&
-      nextType.wordText === rehabBlanks('coordination'),
+      marksFor(nextType, 'coordination'),
     `${nextType.id} focused ${nextType.focused} word ${nextType.wordText}`,
   )
   await shot('phone-type-to-type')
@@ -4354,7 +4354,7 @@ async function assertRecoveringScene(cdp) {
       note(
         `${label} ${id}`,
         'type-it blanks',
-        report.choiceQuestion === false && report.choiceCount === 0 && report.wordText === rehabBlanks(official),
+        report.choiceQuestion === false && report.choiceCount === 0 && marksFor(report, official),
         report.wordText,
       )
       note(`${label} ${id}`, 'label', report.label === `TYPE IT · ${region}`, report.label)
@@ -4423,7 +4423,7 @@ async function assertRecoveringScene(cdp) {
   note(
     'phone reversibility',
     'keyboard auto-open',
-    typed.focused === true && typed.choiceCount === 0 && typed.wordText === rehabBlanks('reversibility'),
+    typed.focused === true && typed.choiceCount === 0 && marksFor(typed, 'reversibility'),
     typed.wordText,
   )
   await shot('phone-type')
@@ -4885,6 +4885,190 @@ async function assertDeviceFollowup(cdp) {
   console.log(`device follow-up ${rows.length} checks`)
 }
 
+async function assertPolish(cdp) {
+  const rows = []
+  const note = (surface, check, ok, detail) => {
+    rows.push({ surface, check, ok: !!ok, detail: detail == null ? '' : String(detail) })
+    console.log(`${ok ? 'ok' : 'FAIL'}  ${surface}  ${check}  ${detail ?? ''}`)
+    if (!ok) throw new Error(`${surface}: ${check}: ${detail}`)
+  }
+  const markStyle = () => cdp.evaluate(`(() => {
+    const mark = document.querySelector('#target-word .tw-mark')
+    const before = mark ? getComputedStyle(mark, '::before') : null
+    const caret = document.querySelector('#target-word .tw-caret')
+    const after = caret ? getComputedStyle(caret, '::after') : null
+    const side = document.querySelector('#side-views')
+    const sideStyle = side ? getComputedStyle(side) : null
+    return {
+      book: document.documentElement.classList.contains('book-read'),
+      marks: document.querySelectorAll('#target-word .tw-mark').length,
+      caret: Boolean(caret),
+      border: mark ? getComputedStyle(mark).borderTopWidth : '',
+      radius: mark ? getComputedStyle(mark).borderRadius : '',
+      beforeHeight: before ? before.height : '',
+      beforeContent: before ? before.content : '',
+      caretHeight: after ? after.height : '',
+      sideDisplay: sideStyle ? sideStyle.display : 'missing',
+      prompt: (document.querySelector('#gloss-line')?.textContent || '').replace(/\\s+/g, ' ').trim(),
+      choice: document.querySelector('#prompt-block')?.classList.contains('is-choice') === true,
+      typeHidden: getComputedStyle(document.querySelector('#type-field')).display === 'none',
+    }
+  })()`)
+
+  for (const [label, width, height, mobile] of [
+    ['phone', 390, 844, true],
+    ['desktop', 1440, 900, false],
+  ]) {
+    await setViewport(cdp, width, height, mobile)
+    await openApp(cdp, mobile)
+    await cdp.evaluate(`(() => {
+      const chip = [...document.querySelectorAll('#session-counts button')].find((btn) => btn.textContent.trim() === '12')
+      chip?.click()
+    })()`)
+    const start = await cdp.evaluate(`document.querySelector('#start-btn').textContent.trim()`)
+    note(label, 'start follows session', /^Start · 12 of \d+ bones$/.test(start), start)
+    await cdp.evaluate(`(() => {
+      const chip = [...document.querySelectorAll('#menu-presets button')].find((btn) => (btn.textContent || '').includes('Common'))
+      chip?.click()
+    })()`)
+    const common = await cdp.evaluate(`document.querySelector('#start-btn').textContent.trim()`)
+    note(label, 'start follows the common pool', common === 'Start · 12 of 53 bones', common)
+    await cdp.evaluate(`document.querySelector('#tab-drill')?.click()`)
+    await cdp.evaluate(`document.querySelector('#more-filters-toggle')?.click()`)
+    const filters = await cdp.evaluate(`(() => {
+      const start = document.querySelector('#start-btn').getBoundingClientRect()
+      const chips = [...document.querySelectorAll('#more-filters .filter-chip')]
+      const last = chips[chips.length - 1]
+      if (!last) return { chips: 0 }
+      last.scrollIntoView({ block: 'end' })
+      const box = last.getBoundingClientRect()
+      const startBox = document.querySelector('#start-btn').getBoundingClientRect()
+      return {
+        chips: chips.length,
+        lastBottom: Math.round(box.bottom),
+        lastTop: Math.round(box.top),
+        startTop: Math.round(startBox.top),
+        gap: Math.round(startBox.top - box.bottom),
+        startTopWas: Math.round(start.top),
+      }
+    })()`)
+    note(
+      label,
+      'filters sit above Start',
+      filters.chips > 0 && filters.lastBottom <= filters.startTop + 1 && filters.lastTop < filters.lastBottom,
+      JSON.stringify(filters),
+    )
+    const sessionRow = await cdp.evaluate(`(() => {
+      const row = document.querySelector('#session-counts')
+      row.scrollIntoView({ block: 'end' })
+      const box = row.getBoundingClientRect()
+      const start = document.querySelector('#start-btn').getBoundingClientRect()
+      return { bottom: Math.round(box.bottom), start: Math.round(start.top), gap: Math.round(start.top - box.bottom), height: Math.round(box.height) }
+    })()`)
+    note(label, 'per session sits above Start', sessionRow.height > 20 && sessionRow.gap >= 0, JSON.stringify(sessionRow))
+    await saveShot(cdp, `${label}-polish-menu`)
+    const sticky = await cdp.evaluate(`(() => {
+      const scroller = document.querySelector('#menu-scroll')
+      const head = document.querySelector('.menu-sticky')
+      scroller.scrollTop = 0
+      const before = head.getBoundingClientRect().top
+      scroller.scrollTop = scroller.scrollHeight
+      const after = head.getBoundingClientRect()
+      const title = head.querySelector('h1').getBoundingClientRect()
+      return {
+        before: Math.round(before),
+        after: Math.round(after.top),
+        titleTop: Math.round(title.top),
+        titleBottom: Math.round(title.bottom),
+        scrolled: scroller.scrollTop,
+      }
+    })()`)
+    note(
+      label,
+      'title and tabs stay put',
+      sticky.scrolled > 40 && Math.abs(sticky.after - sticky.before) < 2 && sticky.titleBottom > sticky.titleTop && sticky.titleTop >= 0,
+      JSON.stringify(sticky),
+    )
+
+    await cdp.evaluate(`window.__anatomyQA.startView()`)
+    await delay(400)
+    const view = await cdp.evaluate(`(() => {
+      const list = document.querySelector('#view-list')
+      const help = document.querySelector('.view-help')
+      const empty = document.querySelector('#view-empty')
+      const rows = list ? list.querySelectorAll('.view-list-row').length : 0
+      const box = list ? list.getBoundingClientRect() : { height: 0 }
+      return {
+        rows,
+        listHeight: Math.round(box.height),
+        helpOpen: Boolean(help && help.open),
+        empty: (empty?.textContent || '').trim(),
+      }
+    })()`)
+    note(label, 'view list has room', view.rows > 8 && view.listHeight >= 120, JSON.stringify(view))
+    note(label, 'view help starts collapsed', view.helpOpen === false && view.empty.length < 90, view.empty)
+    await saveShot(cdp, `${label}-polish-view`)
+  }
+
+  await setViewport(cdp, 1440, 900, false)
+  await openApp(cdp, false)
+  await cdp.evaluate(`window.__anatomyQA.showQuiz('bones', 'femur', 0, 'memory')`, true)
+  const femur = await cdp.evaluate(`window.__anatomyQA.typeBar()`)
+  note('desktop memory', 'type row is showing', femur.choiceQuestion === false && femur.typeFieldHidden === false && femur.wordMarks === 5, femur.wordText)
+  await cdp.evaluate(`window.__anatomyQA.answer('fe')`)
+  const partial = await cdp.evaluate(`window.__anatomyQA.typeBar()`)
+  note('desktop memory', 'partial Check is quiet', partial.checkHidden === false && partial.checkDisabled === true && partial.checkText === 'Check', `${partial.checkText} disabled ${partial.checkDisabled}`)
+  await cdp.evaluate(`(() => {
+    const input = document.querySelector('#answer')
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  })()`)
+  const partialNote = await cdp.evaluate(`window.__anatomyQA.typeBar()`)
+  note('desktop memory', 'partial submit is not a miss', partialNote.revealing === false && partialNote.prompt === 'Finish the word, then check.', partialNote.prompt)
+  await cdp.evaluate(`window.__anatomyQA.answer('zzzz')`)
+  const wrong = await cdp.evaluate(`window.__anatomyQA.typeBar()`)
+  note('desktop memory', 'wrong letters can check', wrong.checkDisabled === false && wrong.revealing === false, `disabled ${wrong.checkDisabled} revealing ${wrong.revealing}`)
+  const sideDrill = await markStyle()
+  note('desktop memory', 'no side canvas', sideDrill.sideDisplay === 'none', sideDrill.sideDisplay)
+  note('desktop memory', 'lab marks are underscores', sideDrill.border === '0px' && sideDrill.caret && Number.parseFloat(sideDrill.beforeHeight) > 0 && Number.parseFloat(sideDrill.beforeHeight) < 8, JSON.stringify(sideDrill))
+
+  await setViewport(cdp, 390, 844, true)
+  await openApp(cdp, true)
+  await cdp.evaluate(`window.__anatomyQA.showRehabType('prevention', 'type-emphasis', 0)`, true)
+  await cdp.evaluate(`window.__anatomyQA.showQuiz('bones', 'femur', 0, 'memory')`, true)
+  const afterChoice = await cdp.evaluate(`window.__anatomyQA.typeBar()`)
+  note('phone memory', 'choice mode does not hide the row', afterChoice.choiceQuestion === false && afterChoice.typeFieldHidden === false && afterChoice.wordMarks === 5, afterChoice.wordText)
+
+  for (const [label, width, height, mobile] of [
+    ['phone', 390, 844, true],
+    ['desktop', 1440, 900, false],
+  ]) {
+    await setViewport(cdp, width, height, mobile)
+    await openApp(cdp, mobile)
+    await cdp.evaluate(`window.__anatomyQA.showDemands('type', 0)`, true)
+    const book = await markStyle()
+    note(label, 'book-read marks', book.book === true && book.marks > 0 && book.caret && book.border === '0px' && book.beforeHeight === '2px', JSON.stringify(book))
+    await cdp.evaluate(`window.__anatomyQA.showAcl('type', 0)`, true)
+    const jumped = await cdp.evaluate(`window.__anatomyQA.typeBar()`)
+    const lab = await markStyle()
+    note(label, 'quiz jump clears the old prompt', jumped.prompt.includes('ligament') && !jumped.prompt.toLowerCase().includes('specific'), jumped.prompt)
+    note(label, 'lab marks stay typographic', lab.book === false && lab.border === '0px' && lab.caret && lab.sideDisplay === 'none', JSON.stringify(lab))
+    await cdp.evaluate(`window.__anatomyQA.showAcl('choice', 0)`, true)
+    await cdp.evaluate(`window.__anatomyQA.choose('Grade 1')`)
+    const grade = await cdp.evaluate(`window.__anatomyQA.typeBar()`)
+    const official = (grade.choices || []).find((choice) => choice.text === 'Grade 3')
+    const picked = (grade.choices || []).find((choice) => choice.text === 'Grade 1')
+    note(label, 'wrong choice shows the official', official?.shown === true && picked?.wrong === true && grade.skipHidden === true, JSON.stringify(grade.choices))
+  }
+
+  await setViewport(cdp, 1440, 900, false)
+  const tapDesktop = await cdp.evaluate(`window.__anatomyQA.showAcl('tap', 0)`, true)
+  note('desktop tap', 'acl is not pre-lit', tapDesktop.aclColor === '#5c4030', tapDesktop.aclColor)
+  await setViewport(cdp, 390, 844, true)
+  const tapPhone = await cdp.evaluate(`window.__anatomyQA.showAcl('tap', 0)`, true)
+  note('phone tap', 'acl is not pre-lit', tapPhone.aclColor === '#5c4030', tapPhone.aclColor)
+  shots.push({ name: 'polish', report: { rows } })
+}
+
 async function main() {
   await mkdir(OUT, { recursive: true })
   const chrome = launchChrome()
@@ -5029,6 +5213,11 @@ async function main() {
 
     if (process.env.QA_ASSERT_REDESIGN === '1') {
       await assertRedesign(cdp)
+      return
+    }
+
+    if (process.env.QA_ASSERT_POLISH === '1') {
+      await assertPolish(cdp)
       return
     }
 

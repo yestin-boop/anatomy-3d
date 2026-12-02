@@ -152,7 +152,7 @@ assert(lisfrancTypeMatch(injury, 'Lisfranc joint injury'), 'Lisfranc joint injur
 assert(!lisfrancTypeMatch(injury, 'Lisfranc fracture', 'confirm'), 'Lisfranc fracture is not the official name')
 assert(!lisfrancTypeMatch(injury, 'fracture', 'confirm'), 'fracture alone is not the name')
 assert(lisfrancTypeReject(injury, 'Lisfranc fracture')?.includes('can be ligamentous, bony, or both'), 'fracture reveals the spectrum')
-assert(lisfrancTypeReject(injury, 'Lisfranc Fracture from Rugby Game')?.includes('assignment'), 'the assignment title reveals the contrast')
+assert(lisfrancTypeReject(injury, 'Lisfranc Fracture from Rugby Game')?.includes('bony end'), 'the fracture title reveals the contrast')
 assert(lisfrancTypeReject(injury, 'Lisfranc injury') === null, 'the official name is not a reject')
 
 const joint = typeStep('type-joint')

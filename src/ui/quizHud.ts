@@ -50,11 +50,18 @@ export function playableCount(pool: number, sessionCount: number): number {
   return pool
 }
 
-export function startButtonLabel(count: number, subject: 'bones' | 'muscles' = 'bones'): string {
+export function startButtonLabel(
+  count: number,
+  subject: 'bones' | 'muscles' = 'bones',
+  pool = count,
+): string {
   if (count <= 0) return 'Start'
   const noun =
-    subject === 'muscles' ? (count === 1 ? 'muscle' : 'muscles') : count === 1 ? 'bone' : 'bones'
-  return `Start · ${count} ${noun}`
+    subject === 'muscles' ? (pool === 1 ? 'muscle' : 'muscles') : pool === 1 ? 'bone' : 'bones'
+  if (pool > count) return `Start · ${count} of ${pool} ${noun}`
+  const one = subject === 'muscles' ? 'muscle' : 'bone'
+  const many = subject === 'muscles' ? 'muscles' : 'bones'
+  return `Start · ${count} ${count === 1 ? one : many}`
 }
 
 /** Empty string when Start can run. */

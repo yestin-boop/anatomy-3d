@@ -247,11 +247,16 @@ html.case-learn .chrome-center { display: none !important; }
   backdrop-filter: blur(20px) saturate(140%);
   box-shadow: var(--shadow-panel);
 }
+.menu-sticky {
+  flex: 0 0 auto;
+  padding: 22px 22px 10px;
+  background: inherit;
+}
 .menu-scroll {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 22px 22px var(--space-3);
+  padding: 4px 22px var(--space-4);
   scrollbar-width: thin;
 }
 .menu-start {
@@ -888,6 +893,14 @@ html.touch-quiz .target-word {
   color: var(--wrong);
   border-color: var(--wrong);
 }
+.type-choice.is-shown {
+  color: var(--text-primary);
+  border-color: var(--correct);
+  box-shadow: inset 0 0 0 1px var(--correct);
+}
+.type-choice:disabled {
+  cursor: default;
+}
 html.touch-quiz .prompt-block.has-choices .type-choices {
   margin-top: var(--space-2);
 }
@@ -1509,8 +1522,8 @@ html.touch-quiz.phone-landscape.keyboard-open .view-filters.is-quiz {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  flex: 0 0 auto;
-  min-height: min-content;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 .view-search-label {
   position: absolute;
@@ -1547,7 +1560,9 @@ html.touch-quiz.phone-landscape.keyboard-open .view-filters.is-quiz {
 .view-list {
   overflow-y: auto;
   overflow-x: hidden;
-  max-height: min(34vh, 280px);
+  flex: 1 1 auto;
+  min-height: 8rem;
+  max-height: none;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   background: var(--surface-inset);
@@ -1629,8 +1644,26 @@ html.touch-quiz.phone-landscape.keyboard-open .view-filters.is-quiz {
 }
 .view-list-row:active { transform: scale(0.99); }
 .view-card,
-.view-empty {
+.view-empty,
+.view-help {
   flex: 0 0 auto;
+}
+.view-help {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--type-caption);
+  line-height: 1.4;
+}
+.view-help summary {
+  cursor: pointer;
+  min-height: var(--target-min);
+  display: flex;
+  align-items: center;
+}
+.view-help p { margin: 0 0 var(--space-2); }
+.view-panel.has-selection .view-empty,
+.view-panel.has-selection .view-help {
+  display: none;
 }
 .view-kicker {
   display: flex;
@@ -1845,7 +1878,8 @@ html.touch-quiz.phone-landscape.keyboard-open .view-filters.is-quiz {
     padding: 0 var(--space-4);
     border-width: 0;
   }
-  .view-panel:not(.is-expanded) .view-empty {
+  .view-panel:not(.is-expanded) .view-empty,
+  .view-panel:not(.is-expanded) .view-help {
     display: none;
   }
   .view-card h2 { font-size: var(--type-title); }
@@ -2577,6 +2611,12 @@ html.touch-quiz.phone-landscape.ankle-case .target-word {
   cursor: pointer;
 }
 .check-btn[hidden] { display: none !important; }
+.check-btn:disabled {
+  background: transparent;
+  color: var(--text-tertiary);
+  border: 1px solid var(--border-subtle);
+  cursor: default;
+}
 html.touch-quiz .check-btn { display: none !important; }
 html.touch-quiz .prompt-block.is-missed .check-btn { display: inline-flex !important; align-items: center; justify-content: center; }
 .skip-btn {
@@ -2654,8 +2694,12 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
     height: 100dvh;
     min-height: 100dvh;
   }
+  .menu-sticky {
+    padding: calc(var(--safe-top) + 16px) 22px 8px;
+    background: var(--paper);
+  }
   .menu-scroll {
-    padding: calc(var(--safe-top) + 16px) 22px 12px;
+    padding: 8px 22px var(--space-4);
     scrollbar-width: none;
   }
   .menu-scroll .menu-section { margin-top: 10px; }
@@ -3000,7 +3044,7 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
   }
   .menu-panel {
     width: min(420px, 46vw);
-    height: auto;
+    height: calc(100dvh - 40px);
     max-height: calc(100dvh - 40px);
     border-radius: var(--radius-md);
     border: 1px solid var(--rule);
@@ -3013,7 +3057,7 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
     background: transparent;
   }
   .menu-panel {
-    height: auto;
+    height: calc(100dvh - 48px);
     max-height: calc(100dvh - 48px);
     border-radius: var(--radius-md);
     border: 1px solid var(--rule);
@@ -3210,6 +3254,17 @@ html.book-read .type-choice {
   text-align: left;
   background: var(--sheet-raised);
   color: var(--sheet-ink);
+}
+html.book-read .type-choice.is-shown {
+  color: var(--sheet-ink);
+  border-color: var(--sheet-ink);
+  background: var(--sheet);
+  box-shadow: none;
+}
+html.book-read .check-btn:disabled {
+  color: var(--sheet-tertiary);
+  border-color: var(--sheet-rule);
+  background: transparent;
 }
 html.book-read .target-word {
   text-shadow: none;
