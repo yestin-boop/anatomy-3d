@@ -606,7 +606,18 @@ export class ThoraxScene {
     this.resize()
     window.addEventListener('resize', this.resize)
     document.addEventListener('visibilitychange', this.onVisibility)
+    this.mainCanvas.addEventListener('webglcontextrestored', this.onContextRestored)
     this.animate()
+  }
+
+  /** Book-read hides the stage without display:none. Rebind the buffer when it returns. */
+  refreshSurface(): void {
+    this.resize()
+  }
+
+  private onContextRestored = (): void => {
+    if (this.disposed) return
+    this.resize()
   }
 
   /**
@@ -4503,6 +4514,7 @@ export class ThoraxScene {
     this.cancelViewFrame()
     window.removeEventListener('resize', this.resize)
     document.removeEventListener('visibilitychange', this.onVisibility)
+    this.mainCanvas.removeEventListener('webglcontextrestored', this.onContextRestored)
     this.clearViewMarkers()
     this.clearStudyPivots()
     this.clearAnkleLabels()

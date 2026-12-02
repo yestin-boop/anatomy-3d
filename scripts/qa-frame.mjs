@@ -4885,6 +4885,128 @@ async function assertDeviceFollowup(cdp) {
   console.log(`device follow-up ${rows.length} checks`)
 }
 
+async function assertStageReturns(cdp) {
+  const rows = []
+  const note = (surface, check, ok, detail) => {
+    rows.push({ surface, check, ok: !!ok, detail: detail == null ? '' : String(detail) })
+    console.log(`${ok ? 'ok' : 'FAIL'}  ${surface}  ${check}  ${detail ?? ''}`)
+    if (!ok) throw new Error(`${surface}: ${check}: ${detail}`)
+  }
+  const sample = () => cdp.evaluate(`(() => {
+    const canvas = document.querySelector('#main-canvas')
+    const stage = document.querySelector('.stage')
+    const stageStyle = getComputedStyle(stage)
+    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl')
+    let pixel = null
+    try {
+      const probe = document.createElement('canvas')
+      probe.width = 4
+      probe.height = 4
+      const ctx = probe.getContext('2d', { willReadFrequently: true })
+      const sx = Math.max(0, Math.floor(canvas.width / 2) - 2)
+      const sy = Math.max(0, Math.floor(canvas.height / 2) - 2)
+      ctx.drawImage(canvas, sx, sy, 4, 4, 0, 0, 4, 4)
+      pixel = Array.from(ctx.getImageData(1, 1, 1, 1).data)
+    } catch (err) {
+      pixel = String(err)
+    }
+    const meta = (document.querySelector('#footer-meta')?.textContent || '').replace(/\\s+/g, ' ').trim()
+    return {
+      book: document.documentElement.classList.contains('book-read'),
+      stageDisplay: stageStyle.display,
+      stageVisibility: stageStyle.visibility,
+      canvasW: canvas.width,
+      canvasH: canvas.height,
+      clientW: canvas.clientWidth,
+      clientH: canvas.clientHeight,
+      lost: gl ? gl.isContextLost() : 'no-gl',
+      pixel,
+      meta,
+      htmlBg: getComputedStyle(document.documentElement).backgroundColor,
+    }
+  })()`)
+  const charcoal = (pixel) => Array.isArray(pixel) && pixel[0] < 40 && pixel[1] < 40 && pixel[2] < 45 && pixel[3] > 200
+  const white = (pixel) => Array.isArray(pixel) && pixel[0] > 245 && pixel[1] > 245 && pixel[2] > 245
+
+  await setViewport(cdp, 1920, 1072, false)
+  await openApp(cdp, false)
+  await delay(800)
+  const fresh = await sample()
+  note('catalog', 'fresh stage is not white', !white(fresh.pixel) && fresh.lost === false && fresh.clientW > 100, JSON.stringify(fresh))
+
+  await cdp.evaluate(`window.__anatomyQA.showRecovering('learn', 0)`, true)
+  await delay(400)
+  await saveShot(cdp, 'stage-return-book')
+  const book = await sample()
+  const corners = await cdp.evaluate(`(() => {
+    const points = [[8, 8], [window.innerWidth - 8, 8], [8, window.innerHeight - 8], [window.innerWidth - 8, window.innerHeight - 8]]
+    return points.map(([x, y]) => {
+      const el = document.elementFromPoint(x, y)
+      let node = el
+      let bg = 'rgba(0, 0, 0, 0)'
+      while (node) {
+        const color = getComputedStyle(node).backgroundColor
+        if (color && color !== 'rgba(0, 0, 0, 0)' && color !== 'transparent') {
+          bg = color
+          break
+        }
+        node = node.parentElement
+      }
+      return bg
+    })
+  })()`)
+  note(
+    'recovering learn',
+    'book-read hides the model on cream',
+    book.book === true &&
+      book.htmlBg === 'rgb(243, 239, 230)' &&
+      book.stageVisibility === 'hidden' &&
+      book.clientW > 100 &&
+      book.clientH > 100 &&
+      corners.every((color) => color === 'rgb(243, 239, 230)'),
+    JSON.stringify({ book, corners }),
+  )
+  await cdp.evaluate(`window.__anatomyQA.showRecovering('type', 0)`, true)
+  await cdp.evaluate(`window.__anatomyQA.answer('spe')`)
+  const partial = await cdp.evaluate(`window.__anatomyQA.typeBar()`)
+  note('recovering quiz', 'partial spe stays quiet', partial.checkDisabled === true && partial.revealing === false && !String(partial.wordText).includes('✕'), partial.wordText)
+
+  await cdp.evaluate(`window.__anatomyQA.showStudyCase('actions', 'learn', 0)`, true)
+  await delay(600)
+  const actions = await sample()
+  note(
+    'muscle actions',
+    'stage returns after book-read',
+    actions.book === false && actions.lost === false && !white(actions.pixel) && actions.clientW > 100 && actions.clientH > 100,
+    JSON.stringify(actions),
+  )
+  await saveShot(cdp, 'stage-return-actions')
+
+  await cdp.evaluate(`window.__anatomyQA.showRecovering('menu', 0)`, true)
+  await delay(400)
+  const back = await sample()
+  note(
+    'catalog',
+    'catalog stage returns after book-read',
+    back.book === false && back.lost === false && !white(back.pixel) && back.clientW > 100,
+    JSON.stringify(back),
+  )
+  await saveShot(cdp, 'stage-return-catalog')
+
+  await cdp.evaluate(`window.__anatomyQA.showAcl('type', 0)`, true)
+  await cdp.evaluate(`window.__anatomyQA.answer('ant')`)
+  const acl = await cdp.evaluate(`window.__anatomyQA.typeBar()`)
+  const aclStage = await sample()
+  note(
+    'acl',
+    'lab stage returns and partial ant stays quiet',
+    aclStage.book === false && aclStage.lost === false && !white(aclStage.pixel) && acl.checkDisabled === true,
+    JSON.stringify({ aclStage, disabled: acl.checkDisabled }),
+  )
+  console.log(`stage return ${rows.length} checks`)
+  void charcoal
+}
+
 async function assertBookReadFix(cdp) {
   const rows = []
   const note = (surface, check, ok, detail) => {
@@ -5379,6 +5501,11 @@ async function main() {
 
     if (process.env.QA_ASSERT_BOOK === '1') {
       await assertBookReadFix(cdp)
+      return
+    }
+
+    if (process.env.QA_ASSERT_STAGE === '1') {
+      await assertStageReturns(cdp)
       return
     }
 

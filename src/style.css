@@ -3126,13 +3126,25 @@ html.book-read #app {
   background: var(--sheet);
   color: var(--sheet-ink);
 }
-html.book-read .stage,
 html.book-read .side-views,
 html.book-read #quiz-look,
 html.book-read .footer-cluster,
 html.book-read #status,
 html.book-read .chrome-context {
   display: none !important;
+}
+/* The canvas stays in the document at viewport size. display:none drops
+   the WebGL buffer while the muscle pack is still uploading, and every
+   later room comes back as an empty white stage until reload. */
+html.book-read .stage {
+  display: block !important;
+  visibility: hidden;
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 0;
 }
 html.book-read .chrome--top {
   position: relative;

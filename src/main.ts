@@ -1582,9 +1582,11 @@ function bookLessonTitle(kind: CaseKind = state.caseKind): string {
 }
 
 function syncBookRead(): void {
+  const was = document.documentElement.classList.contains('book-read')
   const on = state.caseActive && isBookCase()
   document.documentElement.classList.toggle('book-read', on)
   bookMast.hidden = !on
+  if (was !== on) requestAnimationFrame(() => scene.refreshSurface())
   if (on) {
     bookLesson.textContent = bookLessonTitle()
     const total = state.casePhase === 'learn' ? caseLearnTotal() : caseQuizTotal()
@@ -5663,10 +5665,12 @@ function qaBookFrame(): Record<string, unknown> {
   const caret = targetWord.querySelector<HTMLElement>('.tw-caret')
   const after = caret ? getComputedStyle(caret, '::after') : null
   const veil = getComputedStyle(playHud, '::after')
+  const stageStyle = stage ? getComputedStyle(stage) : null
+  const stagePainted = !!stageStyle && stageStyle.display !== 'none' && stageStyle.visibility !== 'hidden'
   return {
     bookRead: document.documentElement.classList.contains('book-read'),
-    stageDisplay: stage ? getComputedStyle(stage).display : '',
-    canvasShown: Boolean(canvas && canvas.offsetWidth > 0 && canvas.offsetHeight > 0),
+    stageDisplay: stagePainted ? stageStyle.display : 'none',
+    canvasShown: Boolean(stagePainted && canvas && canvas.offsetWidth > 0 && canvas.offsetHeight > 0),
     sideDisplay: sides ? getComputedStyle(sides).display : '',
     studyActive: scene.isStudyCase(),
     lesson: (bookLesson.textContent ?? '').trim(),
