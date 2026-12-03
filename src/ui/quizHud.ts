@@ -50,11 +50,18 @@ export function playableCount(pool: number, sessionCount: number): number {
   return pool
 }
 
-export function startButtonLabel(count: number, subject: 'bones' | 'muscles' = 'bones'): string {
+export function startButtonLabel(
+  count: number,
+  subject: 'bones' | 'muscles' = 'bones',
+  pool = count,
+): string {
   if (count <= 0) return 'Start'
   const noun =
-    subject === 'muscles' ? (count === 1 ? 'muscle' : 'muscles') : count === 1 ? 'bone' : 'bones'
-  return `Start · ${count} ${noun}`
+    subject === 'muscles' ? (pool === 1 ? 'muscle' : 'muscles') : pool === 1 ? 'bone' : 'bones'
+  if (pool > count) return `Start · ${count} of ${pool} ${noun}`
+  const one = subject === 'muscles' ? 'muscle' : 'bone'
+  const many = subject === 'muscles' ? 'muscles' : 'bones'
+  return `Start · ${count} ${count === 1 ? one : many}`
 }
 
 /** Empty string when Start can run. */
@@ -98,19 +105,13 @@ export function progressRatio(shown: number, total: number): number {
 }
 
 export const SKIP_LABEL = 'Skip · show answer'
-export const SKIP_LABEL_SHORT = 'Skip'
 
-/**
- * Phone portrait Sport type-it uses the short Skip label.
- * Desktop, phone landscape, and every other quiz keep the full label.
- */
-export function skipButtonLabel(input: {
+/** Every surface, including phone Sport type-it, keeps the locked label. */
+export function skipButtonLabel(_input: {
   touch: boolean
   width: number
   height: number
   sportTypeIt: boolean
 }): string {
-  const phoneLandscape = input.width > input.height && input.height <= 520
-  const phonePortrait = input.touch && input.width <= 900 && !phoneLandscape
-  return phonePortrait && input.sportTypeIt ? SKIP_LABEL_SHORT : SKIP_LABEL
+  return SKIP_LABEL
 }

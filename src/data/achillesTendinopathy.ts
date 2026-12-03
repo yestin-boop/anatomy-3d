@@ -501,7 +501,7 @@ export const ACHILLES_QUIZ: readonly AchillesQuizStep[] = [
       {
         aliases: TENDINITIS_LABELS,
         message:
-          'Those words sit beside tendinitis: inflammation, sudden overload, and short-term overuse. Beside tendinosis, the lecture notes chronic degeneration, no inflammation, and long-term repetitive strain.',
+          'Those words sit beside tendinitis: inflammation, sudden overload, and short-term overuse. Beside tendinosis: chronic degeneration, no inflammation, and long-term repetitive strain.',
       },
     ],
   },
@@ -514,7 +514,7 @@ export const ACHILLES_QUIZ: readonly AchillesQuizStep[] = [
     aliases: ['symptom-management', 'symptom management', 'symptom-management phase'],
     hint: 'The first status is pain and difficulty with all activities, including 10 one-legged heel rises.',
     reveal:
-      'The first phase is symptom-management, about week 1 to 2. Status: pain and difficulty with all activities, and difficulty performing 10 one-legged heel rises. Treatment is slow loading up to 100% body weight, 3×10 once a day, as the lecture figure lists.',
+      'The first phase is symptom-management, about week 1 to 2. Status: pain and difficulty with all activities, and difficulty performing 10 one-legged heel rises. Treatment is slow loading up to 100% body weight, 3×10 once a day.',
     light: 'tendon',
     span: 'heel',
   },
@@ -538,7 +538,7 @@ export const ACHILLES_QUIZ: readonly AchillesQuizStep[] = [
     ],
     hint: 'Stiffness may still be there, but not every morning, and sport is possible without difficulty.',
     reveal:
-      'Return-to-sport, about month 3 to 6, is for minimal symptoms, some but not daily morning stiffness, and participation in sports without difficulty. Treatment is sport-specific loading speed and movement patterns, 3×15, two to three times per week, as the lecture figure lists. These are teaching criteria, not a date you are cleared.',
+      'Return-to-sport, about month 3 to 6, is for minimal symptoms, some but not daily morning stiffness, and participation in sports without difficulty. Treatment is sport-specific loading speed and movement patterns, 3×15, two to three times per week. These are teaching criteria, not a date you are cleared.',
     light: 'tendon',
     span: 'heel',
   },
