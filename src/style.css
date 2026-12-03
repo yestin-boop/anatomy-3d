@@ -1572,6 +1572,12 @@ html.touch-quiz.phone-landscape.keyboard-open .view-filters.is-quiz {
 .view-panel.has-selection .view-list {
   display: none;
 }
+/* A long study card used to shrink this finder to 0. The search then painted
+   over the kicker. Keep the field in its own row above the card. */
+.view-panel.has-selection .view-finder {
+  flex: 0 0 auto;
+  min-height: auto;
+}
 .view-panel.has-selection .view-finder.is-searching .view-list,
 .view-panel.has-selection .view-finder:focus-within .view-list {
   display: block;
