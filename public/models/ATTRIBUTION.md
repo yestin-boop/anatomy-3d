@@ -578,10 +578,12 @@ Eight hip-muscle origins, both sides (16 meshes), were taken from Z-Anatomy
 `Startup.blend` (CC BY-SA 4.0). Evaluated origin patches were exported in the
 blend’s own world frame, converted metres × 1000 with the same axes (no Écorché
 axis swap), then seated with a per-side rigid registration of Z-Anatomy `Hip bone`
-onto the packed BodyParts3D `hip_l` / `hip_r`. Scale stayed 1. Vertex positions
-in these GLBs are that seated millimetre frame, unchanged. Runtime still applies
-`rotation.x = −π/2` only. The hip stays one os coxae mesh per side. These are
-origin footprints on that bone, not split bone-part solids.
+onto the packed BodyParts3D `hip_l` / `hip_r`. Scale stayed 1. Those seated
+patches were then closest-point projected onto the packed hip and lifted 2.0 mm
+along the outward normal (display seating, same spirit as the ATFL offset).
+Vertex positions in these GLBs are that flushed millimetre frame, unchanged.
+Runtime still applies `rotation.x = −π/2` only. The hip stays one os coxae mesh
+per side. These are origin footprints on that bone, not split bone-part solids.
 
 Not packed from the same seat check: rectus femoris and tensor fasciae latae
 (right place, buried under the packed surface), and adductor magnus (it sits on

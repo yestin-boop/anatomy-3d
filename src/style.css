@@ -1338,9 +1338,7 @@ html.touch-quiz.phone-landscape.keyboard-open .view-filters.is-quiz {
   pointer-events: none;
 }
 @media (max-width: 900px) {
-  /* View mode: 2x2 chip grid above the "Tap a structure" handle so
-     Cartilage and X-ray/Solid stay on screen (a single scrolling row hid them).
-     Quiz keeps only the X-ray/Solid group, still under the top chrome. */
+  /* View chips wrap above the study sheet. Quiz X-ray / Solid stays in the top bar. */
   /* Closed filters stay out of the way. The open sheet is laid out in the dock. */
   .view-filters:not(.is-quiz):not(.is-open) {
     top: auto;

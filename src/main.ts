@@ -41,6 +41,7 @@ import {
 import { viewForBoneId, viewForMuscleId, viewForTissueId, type AnatomicalView } from './data/anatomicalViews'
 import {
   HIP_ATTACHMENTS,
+  attachmentMeshNames,
   hipAttachmentById,
   hipAttachmentForMuscle,
   matchAttachmentPrompt,
@@ -632,10 +633,6 @@ app.innerHTML = `
       <button type="button" class="view-filter-btn view-filter-btn--on" id="btn-view-cartilage" aria-pressed="true">Cartilage</button>
       <button type="button" class="view-filter-btn view-filter-btn--on" id="btn-view-tissue" aria-pressed="true">Tissue</button>
     </div>
-    <div class="view-filter-group" id="look-group" role="radiogroup" aria-label="Model look">
-      <button type="button" class="view-filter-btn" data-look="xray">X-ray</button>
-      <button type="button" class="view-filter-btn view-filter-btn--on" data-look="solid">Solid</button>
-    </div>
   </div>
   <aside class="view-panel" id="view-panel" hidden>
     <div class="view-pick-stack" id="view-pick-stack" hidden>
@@ -664,7 +661,7 @@ app.innerHTML = `
       <p class="view-empty" id="view-empty">Search or tap a structure for its name and a short description.</p>
       <details class="view-help">
         <summary>How to look around</summary>
-        <p>Tap again near the same spot to cycle through what is underneath, or pick from the also-here list. Drag to rotate. Two-finger or right-drag pans. Scroll zooms. Both / Bones / Muscles / Attachments, All / Mid / Deep, and the Cartilage and Tissue chips peel layers. Tap empty space to clear.</p>
+        <p>Tap again near the same spot to cycle through what is underneath, or pick from the also-here list. Drag to rotate. Two-finger or right-drag pans. Scroll zooms. Both / Bones / Muscles / Attachments, All / Mid / Deep, and the Cartilage and Tissue chips peel layers. View stays solid. Tap empty space to clear.</p>
       </details>
       <div class="view-card" id="view-card" hidden>
         <div class="view-kicker">
@@ -2070,7 +2067,7 @@ function renderViewPanel(sel: ViewSelection | null): void {
     sel.kind === 'muscle'
       ? 'Muscle'
       : sel.kind === 'attachment'
-        ? 'Attachment'
+        ? 'Origin'
         : sel.kind === 'cartilage'
           ? 'Cartilage'
           : sel.kind === 'tissue'
@@ -2106,7 +2103,7 @@ function renderViewPanel(sel: ViewSelection | null): void {
     viewDesc.textContent = row?.summary ?? sel.displayName
     const parts: string[] = []
     if (row) parts.push(factRow('Muscle', row.muscleName))
-    if (row) parts.push(factRow('Attachment', row.siteName))
+    if (row) parts.push(factRow('Origin', row.siteName))
     if (row?.limit) parts.push(factRow('Packed patch', row.limit))
     viewFacts.innerHTML = parts.join('')
     viewNote.hidden = true
@@ -2156,13 +2153,13 @@ function footprintLabelsFor(sel: ViewSelection): { meshNames: string[]; text: st
   if (sel.kind === 'attachment') {
     const row = hipAttachmentById(sel.id)
     if (!row) return []
-    return [{ meshNames: meshesToFrame(sel), text: row.siteName }]
+    return [{ meshNames: meshesToFrame(sel), text: `Origin · ${row.siteName}` }]
   }
   if (sel.kind !== 'muscle') return []
   const row = hipAttachmentForMuscle(sel.id)
   if (!row) return []
   const names = row.meshNames.filter((name) => !sel.side || meshSide(name) === sel.side)
-  return [{ meshNames: names.length > 0 ? [...names] : [...row.meshNames], text: row.siteName }]
+  return [{ meshNames: names.length > 0 ? [...names] : [...row.meshNames], text: `Origin · ${row.siteName}` }]
 }
 
 function applyViewSelection(sel: ViewSelection | null): void {
@@ -2230,8 +2227,7 @@ function viewFiltersAtDefaults(): boolean {
     viewSubjectFilter === 'both' &&
     muscleLayerFilter === 'all' &&
     viewCartilageVisible &&
-    viewTissueVisible &&
-    currentLook === 'solid'
+    viewTissueVisible
   )
 }
 
@@ -2289,6 +2285,13 @@ function applyViewDisplay(): void {
     applyViewSelection(null)
     clearPickStack()
   }
+}
+
+/** Attachments with nothing picked frames the packed hip origins, one side. */
+function framePackedHipOrigins(face: AnatomicalView = 'lateral'): void {
+  syncFramingInsetsNow()
+  scene.frameViewSelection(attachmentMeshNames(), face)
+  scheduleFramingSync()
 }
 
 let pickStackIndex = -1
@@ -3338,6 +3341,8 @@ document.querySelectorAll<HTMLButtonElement>('[data-view-subject]').forEach((btn
     if (!next || next === viewSubjectFilter) return
     viewSubjectFilter = next
     applyViewDisplay()
+    // No selection yet: sit on the packed hip origins, not the full-body crop.
+    if (next === 'attachments' && !scene.hasViewSelection()) framePackedHipOrigins('lateral')
   })
 })
 
@@ -7731,6 +7736,13 @@ function installQaHooks(): void {
     setKeyboardViewport: qaSetKeyboardViewport,
     report: () => scene.getFramingReport(),
     visibleOrigins: () => scene.visibleOriginNames(),
+    visibleKinds: (kind: 'cartilage' | 'tissue' | 'origin' | 'muscle' | 'bone') => scene.visibleKindNames(kind),
+    frameMeshes: async (names: string[], view: AnatomicalView) => {
+      syncFramingInsetsNow()
+      scene.frameViewSelection(names, view)
+      await scene.whenPoseSettled()
+      return scene.getFramingReport()
+    },
     ankleReport: () => scene.getAnkleReport(),
     simulateControlsEnd: () => {
       scene.simulateControlsEnd()

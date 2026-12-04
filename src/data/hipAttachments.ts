@@ -33,6 +33,16 @@ export type OriginPaint = {
   emissive: number
 }
 
+/**
+ * One origin hue for every packed footprint. Matches the origin pill.
+ * A selected patch is the same hue, drawn brighter. Insertion gold is not
+ * used until insertion meshes are packed.
+ */
+export const ORIGIN_PAINT: OriginPaint = { color: 0xf0c56e, emissive: 0x6a4210 }
+
+/** Reserved for a later insertion pack. This slice does not draw it. */
+export const INSERTION_PAINT: OriginPaint = { color: 0x6ed0c6, emissive: 0x145850 }
+
 export type HipAttachment = {
   id: string
   /** Playable muscle this footprint belongs to. Biceps femoris is the long head only. */
@@ -48,7 +58,6 @@ export type HipAttachment = {
   summary: string
   /** Shown when the packed patch is only part of the textbook origin. */
   limit?: string
-  paint: OriginPaint
   prompts: readonly AttachmentPrompt[]
 }
 
@@ -104,8 +113,7 @@ export const HIP_ATTACHMENTS: readonly HipAttachment[] = [
     meshNames: ['origin_iliacus_l', 'origin_iliacus_r'],
     muscleMeshes: ['iliacus_l', 'iliacus_r'],
     view: 'anterior-medial',
-    summary: 'Iliacus begins on the iliac fossa, the inner surface of the ilium.',
-    paint: { color: 0xd4c15a, emissive: 0x6e5e22 },
+    summary: 'Origin of iliacus on the iliac fossa, the inner surface of the ilium.',
     prompts: [
       prompt(
         'muscle',
@@ -129,8 +137,7 @@ export const HIP_ATTACHMENTS: readonly HipAttachment[] = [
     meshNames: ['origin_bf_long_l', 'origin_bf_long_r'],
     muscleMeshes: ['bf_long_l', 'bf_long_r'],
     view: 'posterior',
-    summary: 'The long head of biceps femoris begins on the ischial tuberosity. The short head begins on the femur, not here.',
-    paint: { color: 0xc47a3a, emissive: 0x6a3c16 },
+    summary: 'Origin of the long head of biceps femoris on the ischial tuberosity. The short head begins on the femur, not here.',
     prompts: [
       prompt(
         'muscle',
@@ -159,8 +166,7 @@ export const HIP_ATTACHMENTS: readonly HipAttachment[] = [
     meshNames: ['origin_semimemb_l', 'origin_semimemb_r'],
     muscleMeshes: ['semimemb_l', 'semimemb_r'],
     view: 'posterior',
-    summary: 'Semimembranosus begins on the ischial tuberosity.',
-    paint: { color: 0x8d3d4a, emissive: 0x4a1822 },
+    summary: 'Origin of semimembranosus on the ischial tuberosity.',
     prompts: [
       prompt(
         'muscle',
@@ -184,8 +190,7 @@ export const HIP_ATTACHMENTS: readonly HipAttachment[] = [
     meshNames: ['origin_semitend_l', 'origin_semitend_r'],
     muscleMeshes: ['semitend_l', 'semitend_r'],
     view: 'posterior',
-    summary: 'Semitendinosus begins on the ischial tuberosity.',
-    paint: { color: 0xd08a4a, emissive: 0x6a4018 },
+    summary: 'Origin of semitendinosus on the ischial tuberosity.',
     prompts: [
       prompt(
         'muscle',
@@ -209,8 +214,7 @@ export const HIP_ATTACHMENTS: readonly HipAttachment[] = [
     meshNames: ['origin_sartorius_l', 'origin_sartorius_r'],
     muscleMeshes: ['sartorius_l', 'sartorius_r'],
     view: 'anterior-lateral',
-    summary: 'Sartorius begins on the anterior superior iliac spine.',
-    paint: { color: 0x3cafa0, emissive: 0x145850 },
+    summary: 'Origin of sartorius on the anterior superior iliac spine.',
     prompts: [
       prompt(
         'muscle',
@@ -235,9 +239,8 @@ export const HIP_ATTACHMENTS: readonly HipAttachment[] = [
     meshNames: ['origin_glut_max_l', 'origin_glut_max_r'],
     muscleMeshes: ['glut_max_l', 'glut_max_r'],
     view: 'posterior',
-    summary: 'Gluteus maximus begins on the posterior ilium.',
+    summary: 'Origin of gluteus maximus on the posterior ilium.',
     limit: 'This highlight is the iliac part only. It does not include the sacrum.',
-    paint: { color: 0x7a5ea8, emissive: 0x3a2858 },
     prompts: [
       prompt(
         'muscle',
@@ -261,8 +264,7 @@ export const HIP_ATTACHMENTS: readonly HipAttachment[] = [
     meshNames: ['origin_glut_med_l', 'origin_glut_med_r'],
     muscleMeshes: ['glut_med_l', 'glut_med_r'],
     view: 'lateral',
-    summary: 'Gluteus medius begins on the gluteal surface of the ilium.',
-    paint: { color: 0x3d5f9e, emissive: 0x182848 },
+    summary: 'Origin of gluteus medius on the gluteal surface of the ilium.',
     prompts: [
       prompt(
         'muscle',
@@ -287,8 +289,7 @@ export const HIP_ATTACHMENTS: readonly HipAttachment[] = [
     meshNames: ['origin_glut_min_l', 'origin_glut_min_r'],
     muscleMeshes: ['glut_min_l', 'glut_min_r'],
     view: 'lateral',
-    summary: 'Gluteus minimus begins on the gluteal surface of the ilium, deep to gluteus medius.',
-    paint: { color: 0x2f8f9a, emissive: 0x124248 },
+    summary: 'Origin of gluteus minimus on the gluteal surface of the ilium, deep to gluteus medius.',
     prompts: [
       prompt(
         'muscle',
@@ -327,8 +328,9 @@ export function hipAttachmentForMesh(meshName: string): HipAttachment | undefine
   return BY_MESH.get(meshName)
 }
 
-export function originPaintForMesh(meshName: string): OriginPaint {
-  return BY_MESH.get(meshName)?.paint ?? { color: 0xd4c15a, emissive: 0x6e5e22 }
+/** Every footprint in this pack is an origin, so every mesh uses the origin hue. */
+export function originPaintForMesh(_meshName: string): OriginPaint {
+  return ORIGIN_PAINT
 }
 
 export function attachmentMeshNames(): string[] {

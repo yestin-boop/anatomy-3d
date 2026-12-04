@@ -460,6 +460,8 @@ export class ThoraxScene {
   private subject: 'bones' | 'muscles' | 'attachments' = 'bones'
   private spinning = true
   private look: MaterialLook = 'solid'
+  /** Drill look to restore when leaving View. View itself is always solid. */
+  private savedLook: MaterialLook | null = null
   private disposed = false
   private sideCanvasEls: HTMLCanvasElement[] = []
   private sideViews: Array<{
@@ -1022,15 +1024,17 @@ export class ThoraxScene {
     mat.emissiveIntensity = hot ? 0.62 : 0.16
     mat.roughness = 0.42
     mat.metalness = 0.04
-    mat.transparent = quiet
-    mat.opacity = quiet ? 0.28 : 1
-    mat.depthWrite = !quiet
+    // Tissue is slightly transparent, so it paints after opaque meshes and
+    // would hide a flush film. Stay in that later pass and draw on top of it.
+    mat.transparent = true
+    mat.opacity = quiet ? 0.62 : 0.995
+    mat.depthWrite = true
     mat.depthTest = true
     mat.side = THREE.DoubleSide
     mat.polygonOffset = true
-    mat.polygonOffsetFactor = -8
-    mat.polygonOffsetUnits = -12
-    mesh.renderOrder = selected ? 16 : 9
+    mat.polygonOffsetFactor = -12
+    mat.polygonOffsetUnits = -18
+    mesh.renderOrder = selected ? 24 : 20
     mat.needsUpdate = true
   }
 
@@ -1057,8 +1061,8 @@ export class ThoraxScene {
     mat.depthTest = true
     mat.side = THREE.DoubleSide
     mat.polygonOffset = true
-    mat.polygonOffsetFactor = -8
-    mat.polygonOffsetUnits = -12
+    mat.polygonOffsetFactor = -12
+    mat.polygonOffsetUnits = -18
     mesh.renderOrder = hot ? 14 : 8
     mat.needsUpdate = true
   }
@@ -1364,6 +1368,18 @@ export class ThoraxScene {
     return [...this.meshByName.keys()].sort()
   }
 
+  /** Names of one study kind that are currently drawn. Tissue includes ligament, tendon, and fascia. */
+  visibleKindNames(kind: 'cartilage' | 'tissue' | 'origin' | 'muscle' | 'bone'): string[] {
+    const names: string[] = []
+    for (const [name, mesh] of this.meshByName) {
+      if (!mesh.visible) continue
+      const got = this.kindByName.get(name) ?? 'bone'
+      const match = kind === 'tissue' ? isTissueKind(got) : got === kind
+      if (match) names.push(name)
+    }
+    return names.sort()
+  }
+
   /** Packed origin meshes currently drawn. Used by scene QA. */
   visibleOriginNames(): string[] {
     const names: string[] = []
@@ -1380,6 +1396,8 @@ export class ThoraxScene {
 
   async enterView(): Promise<void> {
     this.viewMode = true
+    if (this.savedLook === null) this.savedLook = this.look
+    this.look = 'solid'
     this.spinning = false
     this.spin.rotation.y = 0
     this.controls.minDistance = VIEW_MIN_DISTANCE
@@ -1387,7 +1405,7 @@ export class ThoraxScene {
     this.clearViewMarkers()
     this.controls.enablePan = true
     this.controls.screenSpacePanning = true
-    this.applyViewLighting(this.look === 'solid')
+    this.applyViewLighting(true)
     await this.ensureMusclesLoaded()
     if (!this.viewMode || this.disposed) return
     await this.ensureTissueLoaded()
@@ -1399,6 +1417,10 @@ export class ThoraxScene {
   exitView(): void {
     if (!this.viewMode) return
     this.viewMode = false
+    if (this.savedLook !== null) {
+      this.look = this.savedLook
+      this.savedLook = null
+    }
     this.framedBox = null
     this.framedExtents = null
     this.cancelViewFrame()
@@ -1582,8 +1604,9 @@ export class ThoraxScene {
   }
 
   setLook(look: MaterialLook): void {
-    this.look = look
-    this.applyViewLighting(look === 'solid')
+    // View has no X-ray control. A drill can still change look once View is closed.
+    this.look = this.viewMode ? 'solid' : look
+    this.applyViewLighting(this.look === 'solid')
     if (this.viewMode) this.applyViewPresentation()
     else this.applySubjectVisibility()
   }
@@ -1609,6 +1632,10 @@ export class ThoraxScene {
   }
 
   /** True if at least one currently selected mesh is still visible. */
+  hasViewSelection(): boolean {
+    return this.viewSelected.size > 0
+  }
+
   viewSelectionVisible(): boolean {
     if (this.viewSelected.size === 0) return true
     for (const name of this.viewSelected) {
@@ -1620,8 +1647,11 @@ export class ThoraxScene {
 
   private meshShownInView(name: string, kind: MeshKind): boolean {
     if (kind === 'origin') return false
-    if (kind === 'cartilage') return this.cartilageVisible && this.viewSubjectFilter !== 'attachments'
-    if (isTissueKind(kind)) return this.tissueVisible && this.viewSubjectFilter !== 'attachments'
+    // Attachments keeps cartilage and tissue when their chips are on.
+    // Muscles stay off in that filter so the origin films can be read on the bone.
+    // All / Mid / Deep still peel muscles in Both and Muscles.
+    if (kind === 'cartilage') return this.cartilageVisible
+    if (isTissueKind(kind)) return this.tissueVisible
     if (kind === 'bone') return this.viewSubjectFilter !== 'muscles'
     if (this.viewSubjectFilter === 'bones' || this.viewSubjectFilter === 'attachments') return false
     return muscleVisibleAtLayer(name, this.muscleLayerFilter)
@@ -1673,6 +1703,9 @@ export class ThoraxScene {
           mat.transparent = dim || pal.opacity < 1
           mat.opacity = dim ? this.fadedOpacity(name, 0.08) : pal.opacity
           mat.depthWrite = selected || !dim
+          // The tract lies over the gluteal surface. Keep it visible, but let
+          // the origin films (drawn later) stay readable on the bone.
+          if (this.viewSubjectFilter === 'attachments' && !selected) mat.depthWrite = false
         }
         mesh.renderOrder = selected ? 10 : 3
         mat.polygonOffset = true

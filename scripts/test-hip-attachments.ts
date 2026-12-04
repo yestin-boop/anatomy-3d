@@ -9,11 +9,13 @@ import { fileURLToPath } from 'node:url'
 import {
   ATTACHMENT_TYPE_MAX_CHARS,
   HIP_ATTACHMENTS,
+  ORIGIN_PAINT,
   attachmentAnswerMode,
   attachmentLearnerText,
   attachmentMeshNames,
   hipAttachmentById,
   matchAttachmentPrompt,
+  originPaintForMesh,
 } from '../src/data/hipAttachments.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -139,6 +141,16 @@ const main = readFileSync(join(root, 'src/main.ts'), 'utf8')
 assert(main.includes('data-subject="attachments"'), 'attachments drill card')
 assert(main.includes('data-view-subject="attachments"'), 'attachments view filter')
 assert(main.includes("scene.setSubject('attachments')"), 'drill uses the attachment subject')
+
+const viewFilters = main.slice(main.indexOf('id="view-filters"'), main.indexOf('id="view-panel"'))
+assert(!viewFilters.includes('data-look'), 'View has no X-ray / Solid toggle')
+assert(main.includes('id="quiz-look"'), 'drills keep the X-ray / Solid toggle')
+assert(main.includes('framePackedHipOrigins'), 'entering Attachments frames the hip origins')
+for (const row of HIP_ATTACHMENTS) {
+  assert(/^Origin of /i.test(row.summary), `${row.id} card says Origin`)
+  assert(originPaintForMesh(row.meshNames[0]!).color === ORIGIN_PAINT.color, `${row.id} uses the origin hue`)
+}
+assert(/Origin of semitendinosus on the ischial tuberosity/.test(hipAttachmentById('semitendinosus')!.summary), 'semitendinosus is marked as an origin')
 
 if (failed > 0) {
   console.error(`\n${failed} failed, ${passed} passed`)
