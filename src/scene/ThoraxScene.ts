@@ -7,6 +7,7 @@ import { forEachGlb, glbConcurrency, releaseGlbSessionCache } from './glbLoad'
 import type { ViewAttachmentSite, ViewPrefer } from '../data/viewInfo'
 import { directionFor, sideFromBox, type AnatomicalView } from '../data/anatomicalViews'
 import { muscleVisibleAtLayer, type MuscleLayerFilter } from '../data/muscles'
+import { originPaintForMesh } from '../data/hipAttachments'
 import {
   boxViewExtents,
   fitDistanceToExtents,
@@ -131,7 +132,7 @@ function raySegmentGap(ray: THREE.Ray, p: THREE.Vector3, q: THREE.Vector3): { ra
   return { radial: _segOnRay.distanceTo(_segOnEdge), along }
 }
 
-export type ViewSubjectFilter = 'both' | 'bones' | 'muscles'
+export type ViewSubjectFilter = 'both' | 'bones' | 'muscles' | 'attachments'
 export type MaterialLook = 'xray' | 'solid'
 
 const GHOST = {
@@ -328,6 +329,7 @@ const OCCLUDER_OPACITY = 0.03
 const PICK_MAX_DEPTH = 0.5
 /** Floor for tight framing of small parts (hand bones, cervical vertebrae). */
 const VIEW_MIN_DISTANCE = 0.28
+const LAB_GROUND = 0x12141a
 const DEFAULT_MIN_DISTANCE = 0.8
 /**
  * View selection samples a disc around the target. A thin curved muscle's
@@ -362,7 +364,7 @@ export type ThoraxSceneOptions = {
   sideCanvases?: HTMLCanvasElement[]
 }
 
-export type MeshKind = 'bone' | 'muscle' | 'cartilage' | 'ligament' | 'tendon' | 'fascia'
+export type MeshKind = 'bone' | 'muscle' | 'cartilage' | 'ligament' | 'tendon' | 'fascia' | 'origin'
 
 export function isTissueKind(kind: MeshKind): boolean {
   return kind === 'ligament' || kind === 'tendon' || kind === 'fascia'
@@ -455,10 +457,13 @@ export class ThoraxScene {
   private studyHide = new Set<string>()
   private studyContext = new Set<string>()
   private targetIds = new Set<string>()
-  private subject: 'bones' | 'muscles' = 'bones'
+  private subject: 'bones' | 'muscles' | 'attachments' = 'bones'
   private spinning = true
   private look: MaterialLook = 'solid'
+  /** Drill look to restore when leaving View. View itself is always solid. */
+  private savedLook: MaterialLook | null = null
   private disposed = false
+  private sideCanvasEls: HTMLCanvasElement[] = []
   private sideViews: Array<{
     canvas: HTMLCanvasElement
     renderer: THREE.WebGLRenderer
@@ -522,8 +527,8 @@ export class ThoraxScene {
   constructor(opts: ThoraxSceneOptions) {
     this.mainCanvas = opts.mainCanvas
     this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color(0x0b1220)
-    this.quizFog = new THREE.Fog(0x0b1220, 10, 36)
+    this.scene.background = new THREE.Color(LAB_GROUND)
+    this.quizFog = new THREE.Fog(LAB_GROUND, 10, 36)
     this.scene.fog = this.quizFog
 
     this.camera = new THREE.PerspectiveCamera(38, 1, 0.05, 200)
@@ -534,7 +539,7 @@ export class ThoraxScene {
       canvas: opts.mainCanvas,
       antialias: true,
       alpha: false,
-      powerPreference: 'high-performance',
+      powerPreference: this.isCoarsePointer() ? 'default' : 'high-performance',
       preserveDrawingBuffer: true,
     })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
@@ -598,26 +603,24 @@ export class ThoraxScene {
     this.labelRenderer.domElement.style.pointerEvents = 'none'
     this.mainCanvas.parentElement?.appendChild(this.labelRenderer.domElement)
 
-    if (opts.sideCanvases) {
-      for (const canvas of opts.sideCanvases) {
-        const r = new THREE.WebGLRenderer({
-          canvas,
-          antialias: true,
-          alpha: true,
-          powerPreference: 'low-power',
-        })
-        r.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
-        r.setClearColor(0x000000, 0)
-        r.outputColorSpace = THREE.SRGBColorSpace
-        const cam = new THREE.PerspectiveCamera(32, 1, 0.05, 200)
-        cam.up.set(0, 1, 0)
-        this.sideViews.push({ canvas, renderer: r, camera: cam })
-      }
-    }
+    this.sideCanvasEls = opts.sideCanvases ?? []
+    this.ensureSideViews()
 
     this.resize()
     window.addEventListener('resize', this.resize)
+    document.addEventListener('visibilitychange', this.onVisibility)
+    this.mainCanvas.addEventListener('webglcontextrestored', this.onContextRestored)
     this.animate()
+  }
+
+  /** Book-read hides the stage without display:none. Rebind the buffer when it returns. */
+  refreshSurface(): void {
+    this.resize()
+  }
+
+  private onContextRestored = (): void => {
+    if (this.disposed) return
+    this.resize()
   }
 
   /**
@@ -639,10 +642,11 @@ export class ThoraxScene {
     this.musclesLoaded = false
 
     // thorax.glb and spine-360.glb are not in these manifests and are not fetched.
-    const [boneUrls, muscleUrls, cartilageUrls] = await Promise.all([
+    const [boneUrls, muscleUrls, cartilageUrls, originUrls] = await Promise.all([
       fetchManifest('models/extra/manifest.json'),
       fetchManifest('models/extra/muscles/manifest.json'),
       fetchManifest('models/extra/cartilage/manifest.json'),
+      fetchManifest('models/extra/attachments/manifest.json'),
     ])
     this.muscleUrls = muscleUrls
     this.cartilageUrls = cartilageUrls
@@ -657,6 +661,9 @@ export class ThoraxScene {
     }
 
     this.applyDeterministicUpright()
+    if (originUrls.length > 0) {
+      await this.loadGroup(loader, originUrls, 'origin', 'attachments', 'bones')
+    }
     this.setSubject('bones')
     this.frameFullBody()
     this.updateSideCameras()
@@ -701,6 +708,11 @@ export class ThoraxScene {
     if (kind === 'muscle') {
       gltf.scene.traverse((o) => {
         if (o instanceof THREE.Mesh) o.visible = this.viewMode || this.subject === 'muscles'
+      })
+    }
+    if (kind === 'origin') {
+      gltf.scene.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.visible = false
       })
     }
   }
@@ -755,9 +767,12 @@ export class ThoraxScene {
 
       const isDiaphragm = name === 'diaphragm'
       const tagged = (obj.userData as { kind?: MeshKind }).kind
-      const taggedKind = tagged && (tagged === 'muscle' || tagged === 'cartilage' || isTissueKind(tagged)) ? tagged : null
+      const taggedKind =
+        tagged && (tagged === 'muscle' || tagged === 'cartilage' || tagged === 'origin' || isTissueKind(tagged))
+          ? tagged
+          : null
       const meshKind: MeshKind =
-        kind === 'muscle' || kind === 'cartilage' || isTissueKind(kind)
+        kind === 'muscle' || kind === 'cartilage' || kind === 'origin' || isTissueKind(kind)
           ? kind
           : (taggedKind ?? 'bone')
       const base =
@@ -790,11 +805,11 @@ export class ThoraxScene {
         this.meshByName.set(name, obj)
         this.materials.set(name, mat)
         this.kindByName.set(name, meshKind)
-        if (isTissueKind(meshKind)) {
+        if (isTissueKind(meshKind) || meshKind === 'origin') {
           obj.visible = false
           mat.polygonOffset = true
-          mat.polygonOffsetFactor = -2
-          mat.polygonOffsetUnits = -2
+          mat.polygonOffsetFactor = meshKind === 'origin' ? -6 : -2
+          mat.polygonOffsetUnits = meshKind === 'origin' ? -8 : -2
         }
       }
     })
@@ -852,7 +867,7 @@ export class ThoraxScene {
     this.controls.update()
   }
 
-  setSubject(subject: 'bones' | 'muscles'): void {
+  setSubject(subject: 'bones' | 'muscles' | 'attachments'): void {
     this.subject = subject
     if (subject === 'muscles') {
       void this.ensureMusclesLoaded().then(() => this.applySubjectVisibility())
@@ -860,7 +875,7 @@ export class ThoraxScene {
     this.applySubjectVisibility()
   }
 
-  async setSubjectAsync(subject: 'bones' | 'muscles'): Promise<void> {
+  async setSubjectAsync(subject: 'bones' | 'muscles' | 'attachments'): Promise<void> {
     this.subject = subject
     if (subject === 'muscles') await this.ensureMusclesLoaded()
     this.applySubjectVisibility()
@@ -917,9 +932,18 @@ export class ThoraxScene {
         mesh.visible = false
         continue
       }
-      if (this.subject === 'bones') {
-        // Hide muscles entirely in bone mode; keep cartilage as faint rib/disc context
-        mesh.visible = kind === 'bone' || kind === 'cartilage'
+      if (kind === 'origin') {
+        if (this.subject !== 'attachments') {
+          mesh.visible = false
+          continue
+        }
+        this.paintOrigin(mesh, mat, name, hasTarget)
+        continue
+      }
+      if (this.subject === 'bones' || this.subject === 'attachments') {
+        // Hide muscles in bone and attachment drills. Cartilage stays a faint
+        // rib context for bones only. Attachment drills show the origin patch.
+        mesh.visible = kind === 'bone' || (this.subject === 'bones' && kind === 'cartilage')
         if (!mesh.visible) continue
         if (kind === 'cartilage') {
           const pal = solid ? VIEW_CARTILAGE : CARTILAGE
@@ -974,6 +998,74 @@ export class ThoraxScene {
         }
       }
     }
+  }
+
+  /**
+   * Origin footprints draw on the bone. A strong polygon offset keeps a patch
+   * that sits just inside the coarse hip surface readable, without moving vertices.
+   */
+  /** Browse shows every footprint. A selection keeps that patch and dims the others. */
+  private paintOriginInView(
+    mesh: THREE.Mesh,
+    mat: THREE.MeshStandardMaterial,
+    name: string,
+    hasSel: boolean,
+  ): void {
+    const selected = this.viewSelected.has(name)
+    const browsing = this.viewSubjectFilter === 'attachments'
+    const show = selected || (browsing && !hasSel) || (browsing && hasSel)
+    mesh.visible = show
+    if (!show) return
+    const paint = originPaintForMesh(name)
+    const hot = selected || (browsing && !hasSel)
+    const quiet = browsing && hasSel && !selected
+    mat.color.setHex(paint.color)
+    mat.emissive.setHex(paint.emissive)
+    mat.emissiveIntensity = hot ? 0.62 : 0.16
+    mat.roughness = 0.42
+    mat.metalness = 0.04
+    // Faces wind out of the bone. FrontSide keeps the fossa readable from
+    // inside and the gluteal surface from outside, without the back of the
+    // film showing through the thin iliac blade.
+    mat.transparent = true
+    mat.opacity = quiet ? 0.62 : 0.995
+    mat.depthWrite = true
+    mat.depthTest = true
+    mat.side = THREE.FrontSide
+    mat.polygonOffset = true
+    mat.polygonOffsetFactor = -16
+    mat.polygonOffsetUnits = -24
+    mesh.renderOrder = selected ? 24 : 20
+    mat.needsUpdate = true
+  }
+
+  private paintOrigin(
+    mesh: THREE.Mesh,
+    mat: THREE.MeshStandardMaterial,
+    name: string,
+    isolate: boolean,
+  ): void {
+    const selected = this.targetIds.has(name)
+    const show = !isolate || selected
+    mesh.visible = show
+    if (!show) return
+    const paint = originPaintForMesh(name)
+    const hot = isolate && selected
+    mat.color.setHex(paint.color)
+    mat.emissive.setHex(paint.emissive)
+    mat.emissiveIntensity = hot ? 0.72 : 0.38
+    mat.roughness = 0.42
+    mat.metalness = 0.04
+    mat.transparent = !hot
+    mat.opacity = hot ? 1 : 0.92
+    mat.depthWrite = true
+    mat.depthTest = true
+    mat.side = THREE.FrontSide
+    mat.polygonOffset = true
+    mat.polygonOffsetFactor = -16
+    mat.polygonOffsetUnits = -24
+    mesh.renderOrder = hot ? 14 : 8
+    mat.needsUpdate = true
   }
 
   setTarget(meshNames: string[], view: AnatomicalView = 'anterior'): void {
@@ -1193,9 +1285,43 @@ export class ThoraxScene {
     }
   }
 
+  private isCoarsePointer(): boolean {
+    return window.matchMedia('(pointer: coarse)').matches
+  }
+
+  private sideCanvasVisible(canvas: HTMLCanvasElement): boolean {
+    return canvas.offsetParent !== null && canvas.clientWidth > 1
+  }
+
+  /** Phone hides the side canvases. Don’t pay for two extra WebGL contexts until they show. */
+  private ensureSideViews(): void {
+    if (this.sideViews.length || this.disposed) return
+    for (const canvas of this.sideCanvasEls) {
+      if (!this.sideCanvasVisible(canvas)) continue
+      const r = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: true,
+        powerPreference: 'low-power',
+      })
+      r.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
+      r.setClearColor(0x000000, 0)
+      r.outputColorSpace = THREE.SRGBColorSpace
+      const cam = new THREE.PerspectiveCamera(32, 1, 0.05, 200)
+      cam.up.set(0, 1, 0)
+      this.sideViews.push({ canvas, renderer: r, camera: cam })
+    }
+  }
+
+  private onVisibility = (): void => {
+    if (this.disposed) return
+    if (document.visibilityState === 'visible') this.clock.getDelta()
+  }
+
   private animate = (): void => {
     if (this.disposed) return
     requestAnimationFrame(this.animate)
+    if (document.visibilityState === 'hidden') return
     const dt = this.clock.getDelta()
     if (this.spinning) {
       // World Y only — body upright Euler stays on `body`
@@ -1207,9 +1333,11 @@ export class ThoraxScene {
     this.tickStudyMotion(dt)
     this.controls.update()
     this.applyFramingOffset()
+    this.ensureSideViews()
     this.renderer.render(this.scene, this.camera)
     this.labelRenderer.render(this.scene, this.camera)
     for (const side of this.sideViews) {
+      if (!this.sideCanvasVisible(side.canvas)) continue
       side.renderer.render(this.scene, side.camera)
     }
   }
@@ -1241,6 +1369,27 @@ export class ThoraxScene {
     return [...this.meshByName.keys()].sort()
   }
 
+  /** Names of one study kind that are currently drawn. Tissue includes ligament, tendon, and fascia. */
+  visibleKindNames(kind: 'cartilage' | 'tissue' | 'origin' | 'muscle' | 'bone'): string[] {
+    const names: string[] = []
+    for (const [name, mesh] of this.meshByName) {
+      if (!mesh.visible) continue
+      const got = this.kindByName.get(name) ?? 'bone'
+      const match = kind === 'tissue' ? isTissueKind(got) : got === kind
+      if (match) names.push(name)
+    }
+    return names.sort()
+  }
+
+  /** Packed origin meshes currently drawn. Used by scene QA. */
+  visibleOriginNames(): string[] {
+    const names: string[] = []
+    for (const [name, mesh] of this.meshByName) {
+      if (this.kindByName.get(name) === 'origin' && mesh.visible) names.push(name)
+    }
+    return names.sort()
+  }
+
 
   isViewMode(): boolean {
     return this.viewMode
@@ -1248,6 +1397,8 @@ export class ThoraxScene {
 
   async enterView(): Promise<void> {
     this.viewMode = true
+    if (this.savedLook === null) this.savedLook = this.look
+    this.look = 'solid'
     this.spinning = false
     this.spin.rotation.y = 0
     this.controls.minDistance = VIEW_MIN_DISTANCE
@@ -1255,7 +1406,7 @@ export class ThoraxScene {
     this.clearViewMarkers()
     this.controls.enablePan = true
     this.controls.screenSpacePanning = true
-    this.applyViewLighting(this.look === 'solid')
+    this.applyViewLighting(true)
     await this.ensureMusclesLoaded()
     if (!this.viewMode || this.disposed) return
     await this.ensureTissueLoaded()
@@ -1267,6 +1418,10 @@ export class ThoraxScene {
   exitView(): void {
     if (!this.viewMode) return
     this.viewMode = false
+    if (this.savedLook !== null) {
+      this.look = this.savedLook
+      this.savedLook = null
+    }
     this.framedBox = null
     this.framedExtents = null
     this.cancelViewFrame()
@@ -1290,15 +1445,23 @@ export class ThoraxScene {
   /**
    * Highlight the given meshes in View mode. Pass null (or []) to clear.
    * For a muscle, also pass authored attachment sites so origin/insertion
-   * pins can be placed at nearest points on the relevant meshes.
+   * labels can be placed at nearest points on the relevant meshes.
+   * A packed origin footprint passes its site name and is labelled on the patch.
    */
-  setViewSelection(meshNames: string[] | null, attachments?: ViewAttachmentSite[]): void {
+  setViewSelection(
+    meshNames: string[] | null,
+    attachments?: ViewAttachmentSite[],
+    footprintLabels?: { meshNames: string[]; text: string }[],
+  ): void {
     this.viewSelected = new Set(meshNames ?? [])
     this.clearViewMarkers()
     if (!this.viewMode) return
     this.applyViewPresentation()
     if (this.viewSelected.size > 0 && attachments && attachments.length > 0) {
       this.placeAttachmentMarkers(attachments)
+    }
+    if (this.viewSelected.size > 0 && footprintLabels) {
+      for (const label of footprintLabels) this.placeFootprintLabel(label.meshNames, label.text)
     }
   }
 
@@ -1343,7 +1506,7 @@ export class ThoraxScene {
       if (name === 'diaphragm') continue
       const kind = this.kindByName.get(name)
       if (!kind) continue
-      if (kind !== 'bone' && kind !== 'muscle' && kind !== 'cartilage' && !isTissueKind(kind)) continue
+      if (kind !== 'bone' && kind !== 'muscle' && kind !== 'cartilage' && kind !== 'origin' && !isTissueKind(kind)) continue
       seen.add(name)
       unique.push({ meshName: name, kind, distance: hit.distance })
     }
@@ -1392,7 +1555,7 @@ export class ThoraxScene {
 
   private applyViewLighting(on: boolean): void {
     if (on) {
-      this.scene.background = new THREE.Color(0x10141c)
+      this.scene.background = new THREE.Color(LAB_GROUND)
       this.scene.fog = null
       this.hemiLight.color.setHex(0xf2ece4)
       this.hemiLight.groundColor.setHex(0x2a241c)
@@ -1409,7 +1572,7 @@ export class ThoraxScene {
       this.bounceLight.intensity = 0.28
       this.renderer.toneMappingExposure = 1.05
     } else {
-      this.scene.background = new THREE.Color(0x0b1220)
+      this.scene.background = new THREE.Color(LAB_GROUND)
       this.scene.fog = this.quizFog
       this.hemiLight.color.setHex(0xcfe4ff)
       this.hemiLight.groundColor.setHex(0x1a2030)
@@ -1442,8 +1605,9 @@ export class ThoraxScene {
   }
 
   setLook(look: MaterialLook): void {
-    this.look = look
-    this.applyViewLighting(look === 'solid')
+    // View has no X-ray control. A drill can still change look once View is closed.
+    this.look = this.viewMode ? 'solid' : look
+    this.applyViewLighting(this.look === 'solid')
     if (this.viewMode) this.applyViewPresentation()
     else this.applySubjectVisibility()
   }
@@ -1469,6 +1633,10 @@ export class ThoraxScene {
   }
 
   /** True if at least one currently selected mesh is still visible. */
+  hasViewSelection(): boolean {
+    return this.viewSelected.size > 0
+  }
+
   viewSelectionVisible(): boolean {
     if (this.viewSelected.size === 0) return true
     for (const name of this.viewSelected) {
@@ -1479,10 +1647,14 @@ export class ThoraxScene {
   }
 
   private meshShownInView(name: string, kind: MeshKind): boolean {
+    if (kind === 'origin') return false
+    // Attachments keeps cartilage and tissue when their chips are on.
+    // Muscles stay off in that filter so the origin films can be read on the bone.
+    // All / Mid / Deep still peel muscles in Both and Muscles.
     if (kind === 'cartilage') return this.cartilageVisible
     if (isTissueKind(kind)) return this.tissueVisible
     if (kind === 'bone') return this.viewSubjectFilter !== 'muscles'
-    if (this.viewSubjectFilter === 'bones') return false
+    if (this.viewSubjectFilter === 'bones' || this.viewSubjectFilter === 'attachments') return false
     return muscleVisibleAtLayer(name, this.muscleLayerFilter)
   }
 
@@ -1532,6 +1704,13 @@ export class ThoraxScene {
           mat.transparent = dim || pal.opacity < 1
           mat.opacity = dim ? this.fadedOpacity(name, 0.08) : pal.opacity
           mat.depthWrite = selected || !dim
+          // Attachments browse keeps the IT band solid, so films behind it stay hidden.
+          const tract = name === 'it_tract_l' || name === 'it_tract_r'
+          if (tract && this.viewSubjectFilter === 'attachments' && !selected && !dim) {
+            mat.transparent = false
+            mat.opacity = 1
+            mat.depthWrite = true
+          }
         }
         mesh.renderOrder = selected ? 10 : 3
         mat.polygonOffset = true
@@ -1557,6 +1736,11 @@ export class ThoraxScene {
         continue
       }
 
+      if (kind === 'origin') {
+        this.paintOriginInView(mesh, mat, name, hasSel)
+        continue
+      }
+
       const shown = this.meshShownInView(name, kind)
       mesh.visible = shown
       if (!shown) {
@@ -1566,10 +1750,12 @@ export class ThoraxScene {
 
       if (this.look === 'xray') {
         if (kind === 'muscle') {
+          const footprintOn = [...this.viewSelected].some((id) => this.kindByName.get(id) === 'origin')
           this.applyPalette(mat, selected ? MUSCLE_TARGET : MUSCLE_XRAY, {
-            transparent: !selected,
-            depthWrite: selected,
+            transparent: !selected || footprintOn,
+            depthWrite: selected && !footprintOn,
           })
+          if (selected && footprintOn) mat.opacity = 0.22
           if (dim) {
             mat.opacity = this.fadedOpacity(name, VIEW_DIM_OPACITY_MUSCLE)
             mat.transparent = true
@@ -1601,14 +1787,18 @@ export class ThoraxScene {
 
       if (kind === 'muscle') {
         const pal = selected ? VIEW_MUSCLE_SELECTED : VIEW_MUSCLE
+        const footprintOn = [...this.viewSelected].some((id) => this.kindByName.get(id) === 'origin')
         mat.color.setHex(pal.color)
         mat.emissive.setHex(pal.emissive)
         mat.emissiveIntensity = pal.emissiveIntensity
         mat.roughness = pal.roughness
         mat.metalness = pal.metalness
-        mat.transparent = dim
-        mat.opacity = dim ? this.fadedOpacity(name, VIEW_DIM_OPACITY_MUSCLE) : 1
-        mat.depthWrite = !dim
+        // The origin patch sits on the bone. Keep the selected muscle readable
+        // without letting its belly cover the footprint.
+        const ghostForFootprint = selected && footprintOn
+        mat.transparent = dim || ghostForFootprint
+        mat.opacity = ghostForFootprint ? 0.22 : dim ? this.fadedOpacity(name, VIEW_DIM_OPACITY_MUSCLE) : 1
+        mat.depthWrite = !dim && !ghostForFootprint
         mesh.renderOrder = selected ? 10 : 2
       } else if (isCartilage) {
         const pal = selected ? VIEW_CARTILAGE_SELECTED : VIEW_CARTILAGE
@@ -1656,6 +1846,21 @@ export class ThoraxScene {
         else mat.dispose()
       }
     }
+  }
+
+  /** Site name on the real footprint, not a pin standing in for a missing area. */
+  private placeFootprintLabel(meshNames: string[], text: string): void {
+    const clean = text.trim()
+    if (!clean) return
+    const pts = this.sampleMeshes(meshNames, 600)
+    if (pts.length === 0) return
+    const acc = new THREE.Vector3()
+    for (const p of pts) acc.add(p)
+    acc.divideScalar(pts.length)
+    const outward = acc.clone()
+    if (outward.lengthSq() < 1e-8) outward.set(0, 1, 0)
+    else outward.normalize()
+    this.addMarker(acc, outward, 'origin', clean)
   }
 
   private placeAttachmentMarkers(sites: ViewAttachmentSite[]): void {
@@ -3274,8 +3479,9 @@ export class ThoraxScene {
    * and no tear gap. The packed vertices are not rewritten.
    */
   private applyKneeLook(): void {
-    const hot = new Set<string>(['acl_r'])
-    const quiet = new Set<string>([...ACL_QUIET_LIGAMENTS, 'acl_l'])
+    const neutral = this.kneeLight === 'neutral'
+    const hot = new Set<string>(neutral ? [] : ['acl_r'])
+    const quiet = new Set<string>([...ACL_QUIET_LIGAMENTS, 'acl_l', ...(neutral ? ['acl_r'] : [])])
     const meniscus = this.kneeLight === 'triad' ? new Set<string>(ACL_MEDIAL_MENISCUS) : new Set<string>()
     const context = new Set<string>(ACL_CONTEXT_BONES)
     const paintHot = (mat: THREE.MeshStandardMaterial, mesh: THREE.Mesh) => {
@@ -3298,7 +3504,7 @@ export class ThoraxScene {
       const mesh = this.meshByName.get(name)
       if (!mesh) continue
       const kind = this.kindByName.get(name) ?? 'bone'
-      if (kind === 'muscle' || kind === 'fascia' || kind === 'tendon' || name === 'diaphragm') {
+      if (kind === 'muscle' || kind === 'fascia' || kind === 'tendon' || kind === 'origin' || name === 'diaphragm') {
         mesh.visible = false
         continue
       }
@@ -3596,7 +3802,7 @@ export class ThoraxScene {
       const mesh = this.meshByName.get(name)
       if (!mesh) continue
       const kind = this.kindByName.get(name) ?? 'bone'
-      if (kind === 'muscle' || kind === 'cartilage' || name === 'diaphragm') {
+      if (kind === 'muscle' || kind === 'cartilage' || kind === 'origin' || name === 'diaphragm') {
         mesh.visible = false
         continue
       }
@@ -3692,7 +3898,7 @@ export class ThoraxScene {
       const mesh = this.meshByName.get(name)
       if (!mesh) continue
       const kind = this.kindByName.get(name) ?? 'bone'
-      if (kind === 'muscle' || kind === 'cartilage' || kind === 'fascia' || name === 'diaphragm') {
+      if (kind === 'muscle' || kind === 'cartilage' || kind === 'fascia' || kind === 'origin' || name === 'diaphragm') {
         mesh.visible = false
         continue
       }
@@ -3764,7 +3970,7 @@ export class ThoraxScene {
       const mesh = this.meshByName.get(name)
       if (!mesh) continue
       const kind = this.kindByName.get(name) ?? 'bone'
-      if (kind === 'cartilage' || name === 'diaphragm') {
+      if (kind === 'cartilage' || kind === 'origin' || name === 'diaphragm') {
         mesh.visible = false
         continue
       }
@@ -4436,7 +4642,7 @@ export class ThoraxScene {
       const mesh = this.meshByName.get(name)
       if (!mesh) continue
       const kind = this.kindByName.get(name) ?? 'bone'
-      if (isTissueKind(kind) || kind === 'cartilage' || name === 'diaphragm') {
+      if (isTissueKind(kind) || kind === 'cartilage' || kind === 'origin' || name === 'diaphragm') {
         mesh.visible = false
         continue
       }
@@ -4476,6 +4682,8 @@ export class ThoraxScene {
     this.disposed = true
     this.cancelViewFrame()
     window.removeEventListener('resize', this.resize)
+    document.removeEventListener('visibilitychange', this.onVisibility)
+    this.mainCanvas.removeEventListener('webglcontextrestored', this.onContextRestored)
     this.clearViewMarkers()
     this.clearStudyPivots()
     this.clearAnkleLabels()

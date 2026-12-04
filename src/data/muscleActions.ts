@@ -184,6 +184,7 @@ export const ACTION_LEARN: readonly ActionLearnCard[] = [
     focus: GLUT_MED,
     paragraphs: [
       'Gluteus medius abducts the hip.',
+      'Gluteus minimus lies deep to gluteus medius. It abducts the hip and internally rotates it.',
       'Gluteus maximus extends the thigh. It is the chief extensor of the flexed thigh, in rising, climbing, and sprinting.',
     ],
   },
@@ -206,7 +207,7 @@ export const ACTION_LEARN: readonly ActionLearnCard[] = [
     focus: RECTUS,
     paragraphs: [
       'Rectus femoris extends the leg at the knee and flexes the thigh at the hip.',
-      'Vastus lateralis extends the leg at the knee. Biceps femoris flexes the leg at the knee. Its long head also extends the thigh.',
+      'Vastus lateralis extends the leg at the knee. Vastus medialis is the inner-thigh quadriceps, and it extends the leg at the knee. Biceps femoris flexes the leg at the knee. Its long head also extends the thigh.',
     ],
   },
   {
@@ -289,7 +290,7 @@ export const ACTION_QUIZ: readonly ActionQuizStep[] = [
       'thigh abduction',
       'abduction',
     ],
-    hint: 'Gluteus medius. HPHS: abducts the hip.',
+    hint: 'Gluteus medius abducts the hip.',
     reveal: 'Gluteus medius abducts the hip.',
     focus: GLUT_MED,
   },

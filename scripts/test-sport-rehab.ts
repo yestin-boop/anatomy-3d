@@ -323,7 +323,7 @@ for (const step of ACTION_QUIZ) {
   assert(step.reveal === LOCKED_REVEAL[step.id], `${step.id} reveal stays notes-locked`)
 }
 assert(glutMed.reveal === 'Gluteus medius abducts the hip.', 'glute med reveal stays notes-locked')
-assert(glutMed.hint === 'Gluteus medius. HPHS: abducts the hip.', 'glute med hint stays notes-locked')
+assert(glutMed.hint === 'Gluteus medius abducts the hip.', 'glute med hint keeps the fact without a course code')
 assert(tapStep(ACTION_QUIZ, 'tap-glut-min').prompt.includes('abducts the hip'), 'tap prompt stays on the notes wording')
 assert(!actionTypeMatch(glutMed, 'initiates abduction'), 'glute med does not take the supraspinatus phrase')
 assert(!actionTypeMatch(supraShort, 'abducts the hip'), 'supraspinatus does not take the glute med phrase')
@@ -612,8 +612,14 @@ assert(ankleAt > 0 && thighAt > ankleAt, 'Ankle & foot is listed before Thigh')
 assert(mainSrc.indexOf('id="btn-ankle-case"') > ankleAt && mainSrc.indexOf('id="btn-ankle-case"') < thighAt, 'the ankle case row sits in its region')
 assert(mainSrc.indexOf('id="btn-hamstring-case"') > thighAt, 'the hamstring case row sits in its region')
 const sportBlock = mainSrc.slice(mainSrc.indexOf('id="sport-section"'), mainSrc.indexOf('id="rehab-section"'))
-assert(!sportBlock.includes('region-label'), 'Sport has no group label for its one module')
-assert(sportBlock.includes('Muscle actions'), 'muscle actions stays the Sport module')
+const movementAt = sportBlock.indexOf('data-region="anatomy-of-movement"')
+const performanceAt = sportBlock.indexOf('data-region="sport-performance"')
+const muscleRowAt = sportBlock.indexOf('id="btn-muscle-actions"')
+assert(movementAt >= 0 && performanceAt > movementAt, 'Anatomy of movement comes before Sport performance')
+assert(muscleRowAt > movementAt && muscleRowAt < performanceAt, 'Muscle actions stays under Anatomy of movement')
+assert(sportBlock.includes('>Anatomy of movement<'), 'the movement group label is present')
+assert(sportBlock.includes('>Muscle actions<'), 'muscle actions stays the movement module')
+assert(sportBlock.includes('lit muscle · joint motion with the muscle on the limb'), 'muscle actions subtitle is unchanged')
 const menuHeadings = [...mainSrc.slice(mainSrc.indexOf('id="menu-overlay"'), mainSrc.indexOf('id="view-panel"')).matchAll(/<h2>([^<]+)<\/h2>/g)].map((match) => match[1])
 assert(
   menuHeadings.join('|') === 'Explore|Sport|Rehab|Subject|Mode|Quick filters|Per session',
@@ -632,8 +638,8 @@ assert(
   'phone portrait quiz look chips can shrink',
 )
 assert(
-  skipButtonLabel({ touch: true, width: 390, height: 844, sportTypeIt: true }) === 'Skip',
-  'phone portrait Sport type-it Skip is Skip',
+  skipButtonLabel({ touch: true, width: 390, height: 844, sportTypeIt: true }) === 'Skip · show answer',
+  'phone portrait Sport type-it keeps Skip · show answer',
 )
 assert(
   skipButtonLabel({ touch: true, width: 390, height: 844, sportTypeIt: false }) === 'Skip · show answer',

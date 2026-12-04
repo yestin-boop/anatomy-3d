@@ -41,9 +41,14 @@ export function probeTouchQuiz(win: Window, nav: Navigator): TouchQuizProbe {
   }
 }
 
+/** Subscript digits (as in VO₂) fold to ASCII so a pasted abbreviation still matches. */
+function foldSubscriptDigits(raw: string): string {
+  return raw.replace(/[₀₁₂₃₄₅₆₇₈₉]/g, (ch) => String('₀₁₂₃₄₅₆₇₈₉'.indexOf(ch)))
+}
+
 /** Letters, spaces, hyphens, and numbers (C3, T1) — drop the rest. */
 export function sanitizeTypedInput(raw: string): string {
-  return raw.toLowerCase().replace(/[^a-z0-9 \-]/g, '')
+  return foldSubscriptDigits(raw).toLowerCase().replace(/[^a-z0-9 \-]/g, '')
 }
 
 /**

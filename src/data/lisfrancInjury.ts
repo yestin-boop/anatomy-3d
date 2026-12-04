@@ -167,10 +167,10 @@ export const LISFRANC_SOURCE_LINKS: readonly LisfrancSourceLink[] = [
 ]
 
 export const LISFRANC_SOURCE_LEAD =
-  'Course notes: HPHS4107 outline (“Lisfranc Fracture from Rugby Game”); Foot & Ankle summary row; MCQ 25. The lecture has no Lisfranc section.'
+  'Foot & Ankle summary. The lecture has no Lisfranc section.'
 
 export const LISFRANC_SOURCE_TAIL =
-  'Keiserman and colleagues, Foot & Ankle International, 2003, named the piano-key gesture. Course texts named but not quoted: Sports Medicine Australia 2007; Brukner & Khan.'
+  'Keiserman and colleagues, Foot & Ankle International, 2003, named the piano-key gesture. Also named, not quoted: Sports Medicine Australia 2007; Brukner & Khan.'
 
 export const LISFRANC_LEARN: readonly LisfrancLearnCard[] = [
   {
@@ -182,7 +182,7 @@ export const LISFRANC_LEARN: readonly LisfrancLearnCard[] = [
     motion: false,
     paragraphs: [
       'A Lisfranc injury is an injury of the tarsometatarsal joint complex — the midfoot, where the metatarsal bases meet the cuneiforms and the cuboid.',
-      'It is a spectrum. It can be ligamentous, bony, or both: a sprain or tear of the midfoot ligaments, a fracture, a dislocation, or a mixed injury. The course summary names it a Lisfranc injury. The course assignment titles the same case “Lisfranc Fracture from Rugby Game.” Do not treat every Lisfranc injury as a fracture, and do not treat a bony injury as if it were only a sprain.',
+      'It is a spectrum. It can be ligamentous, bony, or both: a sprain or tear of the midfoot ligaments, a fracture, a dislocation, or a mixed injury. The same case is also titled “Lisfranc Fracture from Rugby Game.” Do not treat every Lisfranc injury as a fracture, and do not treat a bony injury as if it were only a sprain.',
       'Even a subtle Lisfranc injury is not a simple sprain to walk off. Missed or unstable injuries can leave the midfoot unstable.',
     ],
   },
@@ -209,9 +209,9 @@ export const LISFRANC_LEARN: readonly LisfrancLearnCard[] = [
     span: 'dorsal',
     motion: false,
     paragraphs: [
-      'The mechanism in the course notes is an axial load on a plantarflexed foot.',
+      'The mechanism is an axial load on a plantarflexed foot.',
       'The same notes distinguish two energy patterns: low energy (athletes, ligamentous) versus high energy (car accidents). Low-energy injuries in sport are often mostly ligamentous. High-energy injuries, such as a motor-vehicle collision or a fall from a height, more often include fractures and dislocations. That is a typical pattern, not a rule that every athletic injury is ligament-only, or that every high-energy injury is bony.',
-      'Rugby is the setting of the course assignment. Low-energy Lisfranc injuries are reported in collision sports, including rugby, when a plantarflexed foot is axially loaded and twisted or forced sideways. That supports the setting. It does not create a match story.',
+      'Rugby is one setting named with this injury. Low-energy Lisfranc injuries are reported in collision sports, including rugby, when a plantarflexed foot is axially loaded and twisted or forced sideways. That supports the setting. It does not create a match story.',
       'This is not the inversion and plantarflexion mechanism of a common lateral sprain, and not the dorsiflexion, eversion, and tibial internal rotation mechanism of a high ankle sprain.',
     ],
   },
@@ -223,7 +223,7 @@ export const LISFRANC_LEARN: readonly LisfrancLearnCard[] = [
     span: 'dorsal',
     motion: false,
     paragraphs: [
-      'The course notes start the assessment with midfoot palpation, then the Piano key test and the Compression test. The lecture does not describe any of these.',
+      'Assessment starts with midfoot palpation, then the Piano key test and the Compression test. These notes do not describe how to perform them.',
       'Palpate the midfoot, over the tarsometatarsal joints, on the dorsum of the midfoot. Tenderness there supports a midfoot injury.',
       'Other sourced signs are general examination cues, not findings in a named patient: swelling over the midfoot; pain with weight-bearing or with push-off; and bruising on the bottom of the foot. Plantar bruising is highly suggestive of a Lisfranc injury and is sometimes called nearly pathognomonic. AAOS OrthoInfo links it to a complete midfoot-ligament tear or a midfoot fracture. Plantar bruising is not proof of a complete tear in this case.',
     ],
@@ -236,7 +236,7 @@ export const LISFRANC_LEARN: readonly LisfrancLearnCard[] = [
     span: 'dorsal',
     motion: false,
     paragraphs: [
-      'The course notes name the Piano key test. They do not say how to do it. Reputable sources describe it, and they do not all describe it the same way.',
+      'The notes name the Piano key test. They do not say how to do it. Reputable sources describe it, and they do not all describe it the same way.',
       'The shared idea is that the examiner moves the toes or the metatarsals up and down so the motion stresses the tarsometatarsal joints. Pain at the midfoot is a positive finding. RACGP 2017 also lists visible subluxation as a positive finding.',
       'Where the sources differ: RACGP 2017 has the examiner grasp the metatarsals and passively dorsiflex and plantarflex them at the tarsometatarsal joint. AAOS OrthoInfo has the examiner grasp the toes and move them up and down. An earlier description (Keiserman and colleagues, 2003) applied a plantar force to an individual metatarsal head, as if striking a piano key, and was written for subtle tarsometatarsal pathology, including chronic problems, not only an acute Lisfranc injury. A later survey of how clinicians perform the test found no consensus (DeHeer and colleagues, 2021).',
     ],
@@ -249,7 +249,7 @@ export const LISFRANC_LEARN: readonly LisfrancLearnCard[] = [
     span: 'dorsal',
     motion: false,
     paragraphs: [
-      'The course notes name a Compression test. They do not say how to do it. More than one midfoot compression manoeuvre exists in the literature.',
+      'The notes name a Compression test. They do not say how to do it. More than one midfoot compression manoeuvre exists in the literature.',
       'The description that best matches a named midfoot compression test is compression across the width of the foot, to stress the space between the first and second metatarsals. Pain or a palpable click is suggestive of a Lisfranc injury (RACGP 2017).',
       'The same article also lists a related midfoot-compression manoeuvre: moving the first metatarsal head up and down relative to the second. That is a different movement. AAOS OrthoInfo does not list a compression test by that name. It describes a midfoot stress examination in which the examiner grasps the heel and twists the front of the foot.',
     ],
@@ -276,7 +276,7 @@ export const LISFRANC_LEARN: readonly LisfrancLearnCard[] = [
     span: 'dorsal',
     motion: false,
     paragraphs: [
-      'This is not the lecture’s high-ankle table, and not the Achilles tendinopathy figure. It is not a generic sprain pathway.',
+      'This is not the high-ankle table, and not the Achilles tendinopathy figure. It is not a generic sprain pathway.',
       'Orthopaedic referral is indicated for a proven Lisfranc injury, or when clinical suspicion is high. Keep the athlete non-weight-bearing until that review. That is the safe first step this case can teach.',
       'If the injury is stable and undisplaced, with no diastasis on weight-bearing radiographs, non-operative treatment may be enough: immobilisation, follow-up films to make sure the midfoot has not shifted, then a gradual return of load. If the joint later displaces, surgery is needed.',
       'If the injury is unstable or displaced, treatment is usually operative: internal fixation, or in some patterns a midfoot fusion. The preferred operation is controversial.',
@@ -293,7 +293,7 @@ export const LISFRANC_LEARN: readonly LisfrancLearnCard[] = [
     motion: false,
     paragraphs: [
       'TOTAPS is a structured pitch-side assessment: Talk, Observe, Touch, Active movement, Passive movement, and Skill test. If any stage reveals a problem, stop testing. Do not immediately return the athlete to play.',
-      'Touch, with consent, starts away from the injury; bones first, then ligaments. For this injury, the course notes start with midfoot palpation. A midfoot injury with high suspicion stays a referral, not a walk-it-off sprain.',
+      'Touch, with consent, starts away from the injury; bones first, then ligaments. For this injury, assessment starts with midfoot palpation. A midfoot injury with high suspicion stays a referral, not a walk-it-off sprain.',
     ],
   },
 ]
@@ -400,7 +400,7 @@ export const LISFRANC_QUIZ: readonly LisfrancQuizStep[] = [
       {
         aliases: FRACTURE_NAMES,
         message:
-          'A Lisfranc injury can be ligamentous, bony, or both. The course assignment says “Lisfranc Fracture,” but the summary and the MCQ name a Lisfranc injury.',
+          'A Lisfranc injury can be ligamentous, bony, or both. “Lisfranc Fracture” names only the bony end of that spectrum.',
       },
     ],
   },
@@ -440,19 +440,19 @@ export const LISFRANC_QUIZ: readonly LisfrancQuizStep[] = [
     ],
     hint: 'A load goes down the foot while the foot is pointed down.',
     reveal:
-      'The course notes give the mechanism as an axial load on a plantarflexed foot. That is not the inversion and plantarflexion of a common lateral sprain, and not the high-ankle mechanism.',
+      'The mechanism is an axial load on a plantarflexed foot. That is not the inversion and plantarflexion of a common lateral sprain, and not the high-ankle mechanism.',
     light: 'dorsal',
     span: 'dorsal',
     rejects: [
       {
         aliases: LATERAL_MECHANISM,
         message:
-          'That mechanism is the common lateral sprain. A Lisfranc injury, in the course notes, is an axial load on a plantarflexed foot.',
+          'That mechanism is the common lateral sprain. A Lisfranc injury is an axial load on a plantarflexed foot.',
       },
       {
         aliases: HIGH_ANKLE_MECHANISM,
         message:
-          'That mechanism is the high-ankle sprain. A Lisfranc injury, in the course notes, is an axial load on a plantarflexed foot.',
+          'That mechanism is the high-ankle sprain. A Lisfranc injury is an axial load on a plantarflexed foot.',
       },
     ],
   },
@@ -539,7 +539,7 @@ export const LISFRANC_QUIZ: readonly LisfrancQuizStep[] = [
     ],
     hint: 'It is the midfoot, not the ATFL or the Achilles tendon.',
     reveal:
-      'The course notes start with midfoot palpation. Sourced descriptions put that over the tarsometatarsal joints, on the dorsum of the midfoot.',
+      'Assessment starts with midfoot palpation. Sourced descriptions put that over the tarsometatarsal joints, on the dorsum of the midfoot.',
     light: 'dorsal',
     span: 'dorsal',
   },
@@ -564,7 +564,7 @@ export const LISFRANC_QUIZ: readonly LisfrancQuizStep[] = [
     ],
     hint: 'One shares its name with a keyboard. The notes also name a compression test.',
     reveal:
-      'After midfoot palpation, the notes name the Piano key test and the Compression test. The lecture does not describe how to do them. The descriptions in the sources do not all agree, so this case stays conservative about the how-to.',
+      'After midfoot palpation, the notes name the Piano key test and the Compression test. These notes do not describe how to do them. The descriptions in the sources do not all agree, so this case stays conservative about the how-to.',
     light: 'dorsal',
     span: 'dorsal',
     rejects: [
