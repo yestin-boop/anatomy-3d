@@ -35,10 +35,10 @@ export type OriginPaint = {
 
 /**
  * One origin hue for every packed footprint. Matches the origin pill.
- * A selected patch is the same hue, drawn brighter. Insertion gold is not
- * used until insertion meshes are packed.
+ * A selected patch is the same hue, drawn brighter. Insertion teal stays
+ * reserved until insertion meshes are packed.
  */
-export const ORIGIN_PAINT: OriginPaint = { color: 0xf0c56e, emissive: 0x6a4210 }
+export const ORIGIN_PAINT: OriginPaint = { color: 0x7e7bff, emissive: 0x2a2870 }
 
 /** Reserved for a later insertion pack. This slice does not draw it. */
 export const INSERTION_PAINT: OriginPaint = { color: 0x6ed0c6, emissive: 0x145850 }

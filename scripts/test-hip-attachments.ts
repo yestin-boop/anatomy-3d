@@ -150,6 +150,14 @@ for (const row of HIP_ATTACHMENTS) {
   assert(/^Origin of /i.test(row.summary), `${row.id} card says Origin`)
   assert(originPaintForMesh(row.meshNames[0]!).color === ORIGIN_PAINT.color, `${row.id} uses the origin hue`)
 }
+assert(ORIGIN_PAINT.color === 0x7e7bff && ORIGIN_PAINT.emissive === 0x2a2870, 'origin hue is violet')
+const tokens = readFileSync(join(root, 'src/tokens.css'), 'utf8')
+assert(tokens.includes('--pin-origin: #7E7BFF;'), 'origin pill is violet')
+assert(tokens.includes('--pin-origin-ink: #12102A;'), 'origin ink is the violet dark')
+assert(tokens.includes('--pin-insertion: #6ED0C6;'), 'insertion teal stays')
+const scene = readFileSync(join(root, 'src/scene/ThoraxScene.ts'), 'utf8')
+assert(scene.includes('polygonOffsetFactor = -16') && scene.includes('polygonOffsetUnits = -24'), 'origin polygon offset is -16 / -24')
+assert(scene.includes('syncItDepthHelpers'), 'IT tract mid-thigh depth helper is wired')
 assert(/Origin of semitendinosus on the ischial tuberosity/.test(hipAttachmentById('semitendinosus')!.summary), 'semitendinosus is marked as an origin')
 
 if (failed > 0) {

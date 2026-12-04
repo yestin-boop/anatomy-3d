@@ -491,6 +491,12 @@ export class ThoraxScene {
   private muscleLayerFilter: MuscleLayerFilter = 'all'
   private cartilageVisible = true
   private tissueVisible = true
+  /** Depth-only copies of the IT tract. Not packed, not pickable. */
+  private itDepthHelpers: THREE.Mesh[] = []
+  private itDepthMat: THREE.MeshBasicMaterial | null = null
+  private itDepthPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0)
+  private itDepthCut: number | null = null
+  private itDepthCutFailed = false
   private raycaster = new THREE.Raycaster()
   private pointerNdc = new THREE.Vector2()
   private _scratchA = new THREE.Vector3()
@@ -546,6 +552,7 @@ export class ThoraxScene {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.15
+    this.renderer.localClippingEnabled = true
 
     this.controls = new OrbitControls(this.camera, this.mainCanvas)
     this.controls.enableDamping = true
@@ -906,6 +913,7 @@ export class ThoraxScene {
   }
 
   private applySubjectVisibility(): void {
+    this.hideItDepthHelpers()
     if (this.kneeCase) {
       this.applyKneeLook()
       return
@@ -1032,8 +1040,8 @@ export class ThoraxScene {
     mat.depthTest = true
     mat.side = THREE.DoubleSide
     mat.polygonOffset = true
-    mat.polygonOffsetFactor = -12
-    mat.polygonOffsetUnits = -18
+    mat.polygonOffsetFactor = -16
+    mat.polygonOffsetUnits = -24
     mesh.renderOrder = selected ? 24 : 20
     mat.needsUpdate = true
   }
@@ -1061,8 +1069,8 @@ export class ThoraxScene {
     mat.depthTest = true
     mat.side = THREE.DoubleSide
     mat.polygonOffset = true
-    mat.polygonOffsetFactor = -12
-    mat.polygonOffsetUnits = -18
+    mat.polygonOffsetFactor = -16
+    mat.polygonOffsetUnits = -24
     mesh.renderOrder = hot ? 14 : 8
     mat.needsUpdate = true
   }
@@ -1306,6 +1314,7 @@ export class ThoraxScene {
       r.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
       r.setClearColor(0x000000, 0)
       r.outputColorSpace = THREE.SRGBColorSpace
+      r.localClippingEnabled = true
       const cam = new THREE.PerspectiveCamera(32, 1, 0.05, 200)
       cam.up.set(0, 1, 0)
       this.sideViews.push({ canvas, renderer: r, camera: cam })
@@ -1659,10 +1668,12 @@ export class ThoraxScene {
 
   private applyViewPresentation(): void {
     if (this.kneeCase) {
+      this.hideItDepthHelpers()
       this.applyKneeLook()
       return
     }
     if (this.ankleCase) {
+      this.hideItDepthHelpers()
       this.applyAnkleLook()
       return
     }
@@ -1703,8 +1714,9 @@ export class ThoraxScene {
           mat.transparent = dim || pal.opacity < 1
           mat.opacity = dim ? this.fadedOpacity(name, 0.08) : pal.opacity
           mat.depthWrite = selected || !dim
-          // The tract lies over the gluteal surface. Keep it visible, but let
-          // the origin films (drawn later) stay readable on the bone.
+          // The tract lies over the gluteal surface. Keep the hip portion from
+          // writing depth so the films stay readable. A separate helper writes
+          // depth only on the mid-thigh, where ischial films would otherwise stamp.
           if (this.viewSubjectFilter === 'attachments' && !selected) mat.depthWrite = false
         }
         mesh.renderOrder = selected ? 10 : 3
@@ -1820,6 +1832,115 @@ export class ThoraxScene {
       }
       mat.needsUpdate = true
     }
+    this.syncItDepthHelpers()
+  }
+
+  private hideItDepthHelpers(): void {
+    for (const helper of this.itDepthHelpers) helper.visible = false
+  }
+
+  /**
+   * Depth-only copy of each IT tract, clipped to the mid-thigh.
+   * The visible tract stays tan and does not write depth over the hip, so the
+   * gluteal sheets stay readable. Below a cut just under the lowest gluteal
+   * film, this copy writes depth and the ischial films no longer stamp onto
+   * the band. The cut is not tightened to chase a hairline sliver.
+   */
+  private syncItDepthHelpers(): void {
+    const browse = this.viewMode && this.viewSubjectFilter === 'attachments' && this.tissueVisible
+    if (!browse) {
+      this.hideItDepthHelpers()
+      return
+    }
+    if (this.itDepthHelpers.length === 0) this.createItDepthHelpers()
+    if (this.itDepthCut === null && !this.itDepthCutFailed) this.measureItDepthCut()
+    if (this.itDepthCut === null) {
+      this.hideItDepthHelpers()
+      return
+    }
+    for (const helper of this.itDepthHelpers) {
+      const tract = helper.parent
+      helper.visible = tract instanceof THREE.Mesh && tract.visible
+    }
+  }
+
+  private createItDepthHelpers(): void {
+    const tracts = ['it_tract_l', 'it_tract_r']
+      .map((name) => this.meshByName.get(name))
+      .filter((mesh): mesh is THREE.Mesh => mesh instanceof THREE.Mesh)
+    if (tracts.length < 2) return
+    if (!this.itDepthMat) {
+      this.itDepthMat = new THREE.MeshBasicMaterial({
+        colorWrite: false,
+        depthWrite: true,
+        depthTest: true,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+        clippingPlanes: [this.itDepthPlane],
+      })
+    }
+    for (const tract of tracts) {
+      const helper = new THREE.Mesh(tract.geometry, this.itDepthMat)
+      helper.name = ''
+      helper.frustumCulled = tract.frustumCulled
+      helper.renderOrder = 0
+      helper.raycast = () => {}
+      helper.visible = false
+      tract.add(helper)
+      this.itDepthHelpers.push(helper)
+    }
+  }
+
+  private measureItDepthCut(): void {
+    const glute = this.worldYExtent([
+      'origin_glut_max_l',
+      'origin_glut_max_r',
+      'origin_glut_med_l',
+      'origin_glut_med_r',
+      'origin_glut_min_l',
+      'origin_glut_min_r',
+    ])
+    const ham = this.worldYExtent([
+      'origin_bf_long_l',
+      'origin_bf_long_r',
+      'origin_semimemb_l',
+      'origin_semimemb_r',
+      'origin_semitend_l',
+      'origin_semitend_r',
+    ])
+    if (!glute || !ham) return
+    const gap = glute.min - ham.max
+    if (!(gap > 1e-4)) {
+      this.itDepthCutFailed = true
+      return
+    }
+    const cut = glute.min - gap * 0.12
+    this.itDepthPlane.setFromNormalAndCoplanarPoint(
+      new THREE.Vector3(0, -1, 0),
+      new THREE.Vector3(0, cut, 0),
+    )
+    this.itDepthCut = cut
+  }
+
+  /** World-Y span of every named mesh. Null when any mesh is missing. */
+  private worldYExtent(names: readonly string[]): { min: number; max: number } | null {
+    let min = Infinity
+    let max = -Infinity
+    const v = this._scratchA
+    for (const name of names) {
+      const mesh = this.meshByName.get(name)
+      const pos = mesh?.geometry.getAttribute('position')
+      if (!mesh || !pos) return null
+      mesh.updateWorldMatrix(true, false)
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos as THREE.BufferAttribute, i)
+        mesh.localToWorld(v)
+        if (v.y < min) min = v.y
+        if (v.y > max) max = v.y
+      }
+    }
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return null
+    return { min, max }
   }
 
   private clearViewMarkers(): void {
@@ -4683,6 +4804,7 @@ export class ThoraxScene {
     this.clearStudyPivots()
     this.clearAnkleLabels()
     this.ankleLabelGroup.removeFromParent()
+    this.itDepthMat?.dispose()
     this.controls.dispose()
     this.renderer.dispose()
     this.labelRenderer.domElement.remove()
