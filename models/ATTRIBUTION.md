@@ -580,8 +580,11 @@ blend’s own world frame, converted metres × 1000 with the same axes (no Écor
 axis swap), then seated with a per-side rigid registration of Z-Anatomy `Hip bone`
 onto the packed BodyParts3D `hip_l` / `hip_r`. Scale stayed 1. Those seated
 patches were then closest-point projected onto the packed hip. The files
-packed here are the later single-sided smooth display films, offset 2.4 mm
-along the outward normal, with no vertices inside the packed bone.
+packed here are single-sided smooth display films. Fourteen are offset 2.4 mm
+along the outward normal. Sartorius is a small cap on the anterior superior
+iliac spine (~2.0 mm, the underside hook dropped). Gluteus minimus keeps the
+official outline, 1.80 mm in the interior tapering to 0.85 mm at the anterior
+border. No vertices sit inside the packed bone.
 Vertex positions in these GLBs are that millimetre frame, unchanged.
 Runtime still applies `rotation.x = −π/2` only. The hip stays one os coxae mesh
 per side. These are origin footprints on that bone, not split bone-part solids.
@@ -596,10 +599,10 @@ the ischial ramus, not the ischial tuberosity).
 | `extra/attachments/origin_bf_long_l/r` | long head of biceps femoris | ischial tuberosity |
 | `extra/attachments/origin_semimemb_l/r` | semimembranosus | ischial tuberosity |
 | `extra/attachments/origin_semitend_l/r` | semitendinosus | ischial tuberosity |
-| `extra/attachments/origin_sartorius_l/r` | sartorius | anterior superior iliac spine |
+| `extra/attachments/origin_sartorius_l/r` | sartorius | anterior superior iliac spine (small cap, not a ring around the spine) |
 | `extra/attachments/origin_glut_max_l/r` | gluteus maximus | posterior ilium (iliac part only; this patch has no sacral origin) |
 | `extra/attachments/origin_glut_med_l/r` | gluteus medius | gluteal surface of ilium |
-| `extra/attachments/origin_glut_min_l/r` | gluteus minimus | gluteal surface of ilium |
+| `extra/attachments/origin_glut_min_l/r` | gluteus minimus | gluteal surface of ilium (official outline; anterior edge seated closer to the bone) |
 
 Licence: CC BY-SA 4.0. Credit: BodyParts3D © DBCLS, CC BY 4.0; Z-Anatomy by
 Gauthier Kervyn, CC BY-SA 4.0; this derivative CC BY-SA 4.0.
