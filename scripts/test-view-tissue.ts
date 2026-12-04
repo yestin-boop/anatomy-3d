@@ -168,7 +168,7 @@ assert.ok(main.includes('id="btn-view-tissue"'), 'Tissue chip missing')
 assert.ok(main.includes('aria-label="Cartilage and tissue"'), 'Tissue should share the Cartilage group')
 const groups = main.match(/<div class="view-filter-group"/g) ?? []
 assert.equal(groups.length, 4, 'View should still have four filter groups so the phone 2×2 stays')
-assert.match(main, /Both \/ Bones \/ Muscles, All \/ Mid \/ Deep, and the Cartilage and Tissue chips/)
+assert.match(main, /Both \/ Bones \/ Muscles \/ Attachments, All \/ Mid \/ Deep, and the Cartilage and Tissue chips/)
 assert.ok(!main.includes('id="btn-view-tissue"') || main.includes('viewTissueVisible'))
 assert.ok(pack.includes("name: 'tendons'"))
 assert.ok(pack.includes("name: 'tissue'"))

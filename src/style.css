@@ -311,6 +311,11 @@ html.case-learn .chrome-center { display: none !important; }
   gap: var(--space-2);
 }
 .mode-grid--subjects { grid-template-columns: 1fr 1fr; }
+.mode-card--span { grid-column: 1 / -1; }
+.view-filter-group[aria-label='Show bones, muscles, or attachments'] {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
 .mode-grid--levels { grid-template-columns: 1fr 1fr 1fr; margin-top: var(--space-2); }
 
 .mode-card {
@@ -3042,6 +3047,22 @@ html.study-quiet .footer-attr { font-size: var(--type-caption); }
   }
 }
 
+/* A long drill name such as "Attachments · memory" must not cover
+   X-ray / Solid. Narrow phones give the context its own row. */
+@media (max-width: 560px) {
+  .chrome--top:not(.is-view) {
+    flex-wrap: wrap;
+  }
+  .chrome--top:not(.is-view) .chrome-context {
+    flex: 1 0 100%;
+    order: 3;
+    padding: 0;
+  }
+  .chrome--top:not(.is-view) .quiz-context {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
 @media (min-width: 700px) and (max-width: 900px) {
   .menu-overlay {
     background: transparent;

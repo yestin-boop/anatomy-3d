@@ -39,6 +39,15 @@ import {
   type ViewOnlyMuscleRegion,
 } from './data/muscles'
 import { viewForBoneId, viewForMuscleId, viewForTissueId, type AnatomicalView } from './data/anatomicalViews'
+import {
+  HIP_ATTACHMENTS,
+  hipAttachmentById,
+  hipAttachmentForMuscle,
+  matchAttachmentPrompt,
+  promptMode,
+  type AttachmentPrompt,
+  type HipAttachment,
+} from './data/hipAttachments'
 import { CARTILAGE, type CartilageRegion } from './data/cartilage'
 import { TISSUE, type TissueRegion } from './data/tissue'
 import { ThoraxScene, type FramingReport, type MaterialLook, type ViewSubjectFilter } from './scene/ThoraxScene'
@@ -264,7 +273,7 @@ const VIEW_MUSCLE_REGION_LABEL: Record<MuscleRegion | ViewOnlyMuscleRegion, stri
   head: 'HEAD',
 }
 
-type Subject = 'bones' | 'muscles'
+type Subject = 'bones' | 'muscles' | 'attachments'
 
 /** Unified quiz entry so HUD / match / highlight share one path. */
 type QuizEntry = {
@@ -275,6 +284,9 @@ type QuizEntry = {
   regionLabel: string
   aliases: string[]
   match: (typed: string, mode?: AnswerMatchMode) => boolean
+  /** Attachment drills ask the muscle name, then the site name. */
+  prompts?: readonly AttachmentPrompt[]
+  view?: AnatomicalView
 }
 
 const SESSION_COUNTS = [8, 12, 20, 0] as const // 0 = All
@@ -530,6 +542,11 @@ app.innerHTML = `
             <span class="mode-title">Muscles</span>
             <span class="mode-sub" id="muscle-count">0 · 5 regions</span>
           </button>
+          <button type="button" class="mode-card mode-card--span" data-subject="attachments" id="subject-attachments">
+            <span class="mode-key">A</span>
+            <span class="mode-title">Attachments</span>
+            <span class="mode-sub" id="attachment-count">8 · hip origins</span>
+          </button>
         </div>
       </section>
 
@@ -600,10 +617,11 @@ app.innerHTML = `
   </button>
   <div class="view-filters" id="view-filters" hidden>
     <div class="view-settings-grab" aria-hidden="true"></div>
-    <div class="view-filter-group" role="radiogroup" aria-label="Show bones or muscles">
+    <div class="view-filter-group" role="radiogroup" aria-label="Show bones, muscles, or attachments">
       <button type="button" class="view-filter-btn view-filter-btn--on" data-view-subject="both">Both</button>
       <button type="button" class="view-filter-btn" data-view-subject="bones">Bones</button>
       <button type="button" class="view-filter-btn" data-view-subject="muscles">Muscles</button>
+      <button type="button" class="view-filter-btn" data-view-subject="attachments">Attachments</button>
     </div>
     <div class="view-filter-group" id="view-layer-group" role="radiogroup" aria-label="Muscle layers">
       <button type="button" class="view-filter-btn view-filter-btn--on" data-view-layer="all">All</button>
@@ -635,7 +653,7 @@ app.innerHTML = `
           id="view-search"
           class="view-search"
           type="search"
-          placeholder="Search bones, muscles, tissue"
+          placeholder="Bones, muscles, attachments"
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
@@ -646,7 +664,7 @@ app.innerHTML = `
       <p class="view-empty" id="view-empty">Search or tap a structure for its name and a short description.</p>
       <details class="view-help">
         <summary>How to look around</summary>
-        <p>Tap again near the same spot to cycle through what is underneath, or pick from the also-here list. Drag to rotate. Two-finger or right-drag pans. Scroll zooms. Both / Bones / Muscles, All / Mid / Deep, and the Cartilage and Tissue chips peel layers. Tap empty space to clear.</p>
+        <p>Tap again near the same spot to cycle through what is underneath, or pick from the also-here list. Drag to rotate. Two-finger or right-drag pans. Scroll zooms. Both / Bones / Muscles / Attachments, All / Mid / Deep, and the Cartilage and Tissue chips peel layers. Tap empty space to clear.</p>
       </details>
       <div class="view-card" id="view-card" hidden>
         <div class="view-kicker">
@@ -918,6 +936,8 @@ type QuizState = {
   finished: boolean
   sessionCount: number // 0 = all
   subject: Subject
+  /** Which name an attachment item is asking: muscle, then site. */
+  promptIndex: number
 }
 
 const selectedRegions = new Set<BoneRegion>(BONE_REGIONS.map((r) => r.id))
@@ -955,6 +975,7 @@ const state: QuizState = {
   finished: false,
   sessionCount: 0,
   subject: 'bones',
+  promptIndex: 0,
 }
 
 function syncFooterTips(): void {
@@ -1009,7 +1030,74 @@ function muscleToEntry(m: Muscle): QuizEntry {
   }
 }
 
+function attachmentToEntry(row: HipAttachment): QuizEntry {
+  const first = row.prompts[0]!
+  return {
+    id: row.id,
+    displayName: row.muscleName,
+    hint: first.hint,
+    meshNames: [...row.meshNames],
+    regionLabel: 'HIP',
+    aliases: [...first.aliases],
+    view: row.view,
+    prompts: row.prompts,
+    match: (typed, mode = 'live') => matchAttachmentPrompt(first, typed, mode),
+  }
+}
+
+function activePrompt(entry: QuizEntry | null): AttachmentPrompt | null {
+  if (!entry?.prompts || entry.prompts.length === 0) return null
+  return entry.prompts[Math.min(state.promptIndex, entry.prompts.length - 1)] ?? null
+}
+
+function activeName(entry: QuizEntry): string {
+  return activePrompt(entry)?.official ?? entry.displayName
+}
+
+function activeAliases(entry: QuizEntry): string[] {
+  const item = activePrompt(entry)
+  if (!item) return [entry.displayName, ...entry.aliases]
+  return [item.official, ...item.aliases]
+}
+
+function activeHint(entry: QuizEntry): string {
+  return activePrompt(entry)?.hint ?? entry.hint
+}
+
+function entryMatchesTyped(entry: QuizEntry, typed: string, mode: AnswerMatchMode = 'live'): boolean {
+  const item = activePrompt(entry)
+  if (!item) return entry.match(typed, mode)
+  return matchAttachmentPrompt(item, typed, mode)
+}
+
+function drillAnswerMode(): QuizAnswerMode {
+  const item = activePrompt(current())
+  if (!item) return state.playing ? 'type' : 'idle'
+  return promptMode(item) === 'choice' ? 'choice' : 'type'
+}
+
+function nextDrillMode(): QuizAnswerMode {
+  const entry = current()
+  if (!entry) return 'idle'
+  const prompts = entry.prompts
+  if (prompts && state.promptIndex < prompts.length - 1) {
+    return promptMode(prompts[state.promptIndex + 1]!) === 'choice' ? 'choice' : 'type'
+  }
+  const nextIndex = state.index + 1
+  const nextEntry =
+    nextIndex < state.queue.length
+      ? state.queue[nextIndex]
+      : state.levelIndex < state.levels.length - 1
+        ? state.queue[0]
+        : null
+  if (!nextEntry) return 'idle'
+  const first = nextEntry.prompts?.[0]
+  if (!first) return 'type'
+  return promptMode(first) === 'choice' ? 'choice' : 'type'
+}
+
 function filteredPool(): QuizEntry[] {
+  if (state.subject === 'attachments') return HIP_ATTACHMENTS.map(attachmentToEntry)
   if (state.subject === 'muscles') return filteredMuscles().map(muscleToEntry)
   return filteredBones().map(boneToEntry)
 }
@@ -1027,7 +1115,7 @@ function escapeHtml(s: string): string {
 }
 
 function preferredAnswer(bone: QuizEntry): string {
-  return bone.displayName
+  return activeName(bone)
 }
 
 /** Letters only — spaces and punctuation do not move the caret. */
@@ -1055,7 +1143,7 @@ function firstWrongIndex(typed: string, aliases: string[]): number {
 }
 
 function acceptedNames(bone: QuizEntry): string[] {
-  return [bone.displayName, ...bone.aliases]
+  return activeAliases(bone)
 }
 
 function revealWordHtml(name: string): string {
@@ -1089,7 +1177,7 @@ function renderTargetWord(bone: QuizEntry | null): void {
   }
   if (state.revealing) {
     targetWord.classList.add('reveal')
-    targetWord.innerHTML = revealWordHtml(bone.displayName)
+    targetWord.innerHTML = revealWordHtml(activeName(bone))
     return
   }
   targetWord.classList.remove('reveal')
@@ -1110,14 +1198,20 @@ function updateGloss(bone: QuizEntry | null): void {
     return
   }
   if (state.revealing && state.missed) {
-    glossLine.textContent = `It was ${bone.displayName}`
+    glossLine.textContent = `It was ${activeName(bone)}`
+    glossLine.classList.add('show', 'is-wrong')
+    glossLine.classList.remove('is-correct')
+    return
+  }
+  if (state.missed && drillAnswerMode() === 'choice') {
+    glossLine.textContent = `It was ${activeName(bone)}`
     glossLine.classList.add('show', 'is-wrong')
     glossLine.classList.remove('is-correct')
     return
   }
   glossLine.classList.remove('is-wrong', 'is-correct')
   if (state.revealing || level === 'see' || level === 'hint') {
-    glossLine.textContent = bone.hint
+    glossLine.textContent = activeHint(bone)
     glossLine.classList.add('show')
   } else {
     glossLine.textContent = ''
@@ -1249,14 +1343,33 @@ function updateHud(): void {
   syncChromeContext()
 
   if (bone && !state.finished) {
-    typeLabel.textContent = `TYPE IT · ${bone.regionLabel}`
+    const item = activePrompt(bone)
+    if (item) {
+      const verb = promptMode(item) === 'choice' ? 'TAP IT' : 'TYPE IT'
+      const what = item.ask === 'muscle' ? 'MUSCLE' : 'ATTACHMENT'
+      typeLabel.textContent = `${verb} · ${what}`
+    } else {
+      typeLabel.textContent = `TYPE IT · ${bone.regionLabel}`
+    }
   } else if (state.finished) {
     typeLabel.textContent = 'COMPLETE · TAP OR ESC FOR MENU'
   }
 
   promptBlock.classList.remove('is-choice')
+  const memoryChoice = drillAnswerMode() === 'choice' && currentLevel() === 'memory' && !state.revealing
+  promptBlock.classList.toggle('is-choice', memoryChoice)
+  promptBlock.classList.toggle('is-revealing', state.revealing)
   updateGloss(bone)
   renderTargetWord(bone)
+  const field = visibleFieldMode()
+  if (field === 'choice') {
+    hiddenInput.readOnly = true
+    hiddenInput.inputMode = 'none'
+    if (document.activeElement === hiddenInput) hiddenInput.blur()
+  } else if (field === 'type') {
+    hiddenInput.readOnly = false
+    hiddenInput.inputMode = 'text'
+  }
   syncSkipButton()
 
   if (!state.revealing && document.activeElement === hiddenInput) {
@@ -1266,7 +1379,8 @@ function updateHud(): void {
   scheduleFramingSync()
 }
 
-function catalogViewFor(kind: 'bone' | 'muscle' | 'cartilage' | 'tissue', id: string): AnatomicalView {
+function catalogViewFor(kind: 'bone' | 'muscle' | 'cartilage' | 'tissue' | 'attachment', id: string): AnatomicalView {
+  if (kind === 'attachment') return hipAttachmentById(id)?.view ?? 'anterior'
   if (kind === 'muscle') return viewForMuscleId(id)
   if (kind === 'bone') return viewForBoneId(id)
   if (kind === 'tissue') return viewForTissueId(id)
@@ -1277,8 +1391,8 @@ function applyTarget(): void {
   const bone = current()
   if (!bone) return
   syncFramingInsetsNow()
-  const kind = state.subject === 'muscles' ? 'muscle' : 'bone'
-  scene.setTarget(bone.meshNames, catalogViewFor(kind, bone.id))
+  const kind = state.subject === 'muscles' ? 'muscle' : state.subject === 'attachments' ? 'attachment' : 'bone'
+  scene.setTarget(bone.meshNames, bone.view ?? catalogViewFor(kind, bone.id))
 }
 
 function quizInputShouldFocus(): boolean {
@@ -1294,6 +1408,15 @@ function quizInputShouldFocus(): boolean {
 
 function focusInputNow(): void {
   if (!quizInputShouldFocus()) return
+  if (visibleFieldMode() !== 'type') {
+    hiddenInput.readOnly = true
+    hiddenInput.inputMode = 'none'
+    if (document.activeElement === hiddenInput) hiddenInput.blur()
+    syncTapHint()
+    return
+  }
+  hiddenInput.readOnly = false
+  hiddenInput.inputMode = 'text'
   viewSearch.disabled = true
   if (document.activeElement === hiddenInput) return
   try {
@@ -1319,7 +1442,7 @@ function focusInput(): void {
 /** Show the tap cue on touch only when the system keyboard is not up. */
 function syncTapHint(): void {
   const step = state.caseActive && state.casePhase === 'quiz' ? currentCaseStep() : null
-  const mode = step ? quizAnswerMode(step) : 'type'
+  const mode = step ? quizAnswerMode(step) : drillAnswerMode()
   tapHint.textContent = tapCueFor(mode === 'tap' ? 'tap' : 'type')
   const show =
     touchQuiz &&
@@ -1419,7 +1542,7 @@ function caseStepAt(index: number): { kind: string; choices?: readonly string[] 
 
 /** The question a correct tap, a typed success, or Skip will land on. */
 function landingAnswerMode(): QuizAnswerMode {
-  if (!state.caseActive) return 'type'
+  if (!state.caseActive) return state.playing ? nextDrillMode() : 'type'
   if (state.caseQuizIndex + 1 >= caseQuizTotal()) return 'idle'
   return quizAnswerMode(caseStepAt(state.caseQuizIndex + 1))
 }
@@ -1430,7 +1553,10 @@ function landingAnswerMode(): QuizAnswerMode {
  */
 function visibleFieldMode(): QuizAnswerMode {
   if (!state.playing || state.finished || playHud.hidden) return 'idle'
-  if (!state.caseActive) return 'type'
+  if (!state.caseActive) {
+    if (state.revealing) return nextDrillMode()
+    return drillAnswerMode()
+  }
   if (state.casePhase !== 'quiz') return 'idle'
   if (state.revealing) return landingAnswerMode()
   return quizAnswerMode(currentCaseStep())
@@ -1623,7 +1749,7 @@ function openCase(kind: CaseKind, phase: 'learn' | 'quiz'): void {
 }
 
 
-type StructureKind = 'bone' | 'muscle' | 'cartilage' | 'tissue'
+type StructureKind = 'bone' | 'muscle' | 'cartilage' | 'tissue' | 'attachment'
 
 type PickEntry = {
   kind: StructureKind
@@ -1689,6 +1815,15 @@ function buildPickIndex(): Map<string, PickEntry> {
       displayName: row.displayName,
       regionLabel: TISSUE_REGION_LABEL[row.region],
       meshNames: row.meshNames,
+    })
+  }
+  for (const row of HIP_ATTACHMENTS) {
+    add({
+      kind: 'attachment',
+      id: row.id,
+      displayName: `${row.muscleName} — ${row.siteName}`,
+      regionLabel: 'HIP',
+      meshNames: [...row.meshNames],
     })
   }
   return map
@@ -1772,6 +1907,20 @@ function buildListEntries(): ListEntry[] {
       row.aliases,
     )
   }
+  for (const row of HIP_ATTACHMENTS) {
+    const aliases = [row.muscleName, row.siteName]
+    for (const item of row.prompts) aliases.push(...item.aliases)
+    add(
+      {
+        kind: 'attachment',
+        id: row.id,
+        displayName: `${row.muscleName} — ${row.siteName}`,
+        regionLabel: 'HIP',
+        meshNames: [...row.meshNames],
+      },
+      aliases,
+    )
+  }
   return out
 }
 
@@ -1781,6 +1930,7 @@ const listEntryByKey = new Map(listEntries.map((e) => [`${e.kind}:${e.id}`, e]))
 const LIST_GROUPS: { kind: StructureKind; label: string }[] = [
   { kind: 'bone', label: 'Bones' },
   { kind: 'muscle', label: 'Muscles' },
+  { kind: 'attachment', label: 'Attachments' },
   { kind: 'cartilage', label: 'Cartilage' },
   { kind: 'tissue', label: 'Tissue' },
 ]
@@ -1798,7 +1948,11 @@ function renderViewList(): void {
   const groups = LIST_GROUPS.map((g) => ({
     ...g,
     items: listEntries.filter((e) => e.kind === g.kind && entryMatches(e, q)),
-  })).filter((g) => g.items.length > 0)
+  })).filter((g) => {
+    if (g.items.length === 0) return false
+    if (g.kind === 'attachment') return viewSubjectFilter === 'attachments' || q.length > 0
+    return !(viewSubjectFilter === 'attachments' && q.length === 0)
+  })
 
   if (groups.length === 0) {
     viewList.innerHTML = '<p class="view-list-empty">No matches</p>'
@@ -1826,6 +1980,14 @@ function highlightViewList(sel: ViewSelection | null): void {
 
 function revealStructureFromList(entry: ListEntry): void {
   let filtersChanged = false
+  if (entry.kind === 'attachment' && viewSubjectFilter !== 'attachments') {
+    viewSubjectFilter = 'attachments'
+    filtersChanged = true
+  }
+  if (entry.kind !== 'attachment' && viewSubjectFilter === 'attachments') {
+    viewSubjectFilter = 'both'
+    filtersChanged = true
+  }
   if (entry.kind === 'muscle' && viewSubjectFilter === 'bones') {
     viewSubjectFilter = 'both'
     filtersChanged = true
@@ -1907,11 +2069,13 @@ function renderViewPanel(sel: ViewSelection | null): void {
   viewKind.textContent =
     sel.kind === 'muscle'
       ? 'Muscle'
-      : sel.kind === 'cartilage'
-        ? 'Cartilage'
-        : sel.kind === 'tissue'
-          ? tissueKindLabel(sel.id)
-          : 'Bone'
+      : sel.kind === 'attachment'
+        ? 'Attachment'
+        : sel.kind === 'cartilage'
+          ? 'Cartilage'
+          : sel.kind === 'tissue'
+            ? tissueKindLabel(sel.id)
+            : 'Bone'
   viewRegion.textContent = sel.regionLabel
   if (sel.side) {
     viewSide.hidden = false
@@ -1926,14 +2090,26 @@ function renderViewPanel(sel: ViewSelection | null): void {
 
   if (sel.kind === 'muscle') {
     const info = getMuscleView(sel.id)
+    const footprint = hipAttachmentForMuscle(sel.id)
     viewDesc.textContent = info?.description ?? sel.displayName
     const parts: string[] = []
+    if (footprint) parts.push(factRow('Origin on this model', footprint.summary))
+    if (footprint?.limit) parts.push(factRow('Packed patch', footprint.limit))
     if (info?.origin) parts.push(factRow('Origin', info.origin))
     if (info?.insertion) parts.push(factRow('Insertion', info.insertion))
     if (info?.action) parts.push(factRow('Action', info.action))
     if (info?.innervation) parts.push(factRow('Innervation', info.innervation))
     viewFacts.innerHTML = parts.join('')
     viewNote.hidden = !info
+  } else if (sel.kind === 'attachment') {
+    const row = hipAttachmentById(sel.id)
+    viewDesc.textContent = row?.summary ?? sel.displayName
+    const parts: string[] = []
+    if (row) parts.push(factRow('Muscle', row.muscleName))
+    if (row) parts.push(factRow('Attachment', row.siteName))
+    if (row?.limit) parts.push(factRow('Packed patch', row.limit))
+    viewFacts.innerHTML = parts.join('')
+    viewNote.hidden = true
   } else if (sel.kind === 'cartilage') {
     const info = getCartilageView(sel.id)
     viewDesc.textContent = info?.description ?? sel.displayName
@@ -1967,7 +2143,26 @@ function attachmentsFor(sel: ViewSelection): ViewAttachmentSite[] {
   const info = getMuscleView(sel.id)
   if (!info) return []
   const side: ViewSide = sel.side ?? 'r'
-  return info.sitesForSide(side)
+  const sites = info.sitesForSide(side)
+  if (!hipAttachmentForMuscle(sel.id)) return sites
+  return sites.filter((site) => {
+    if (site.kind !== 'origin') return true
+    const replaced = site.boneMeshes.every((name) => name === 'sacrum' || name.startsWith('hip_'))
+    return !replaced
+  })
+}
+
+function footprintLabelsFor(sel: ViewSelection): { meshNames: string[]; text: string }[] {
+  if (sel.kind === 'attachment') {
+    const row = hipAttachmentById(sel.id)
+    if (!row) return []
+    return [{ meshNames: meshesToFrame(sel), text: row.siteName }]
+  }
+  if (sel.kind !== 'muscle') return []
+  const row = hipAttachmentForMuscle(sel.id)
+  if (!row) return []
+  const names = row.meshNames.filter((name) => !sel.side || meshSide(name) === sel.side)
+  return [{ meshNames: names.length > 0 ? [...names] : [...row.meshNames], text: row.siteName }]
 }
 
 function applyViewSelection(sel: ViewSelection | null): void {
@@ -1976,7 +2171,13 @@ function applyViewSelection(sel: ViewSelection | null): void {
     scene.clearViewSelection()
     return
   }
-  scene.setViewSelection(meshesToFrame(sel), attachmentsFor(sel))
+  const frame = meshesToFrame(sel)
+  const labels = footprintLabelsFor(sel)
+  const withFootprints =
+    sel.kind === 'muscle'
+      ? [...frame, ...labels.flatMap((label) => label.meshNames)]
+      : frame
+  scene.setViewSelection(withFootprints, attachmentsFor(sel), labels)
 }
 
 function selectionKey(sel: { id: string; side: ViewSide | null }): string {
@@ -1985,8 +2186,13 @@ function selectionKey(sel: { id: string; side: ViewSide | null }): string {
 
 /** Frame the clicked side only, so a bilateral muscle does not pull the camera out to both thighs. */
 function meshesToFrame(sel: ViewSelection): string[] {
-  if (!sel.side) return sel.meshNames
-  const same = sel.meshNames.filter((n) => meshSide(n) === sel.side || meshSide(n) === null)
+  let names = sel.meshNames
+  if (sel.kind === 'muscle') {
+    const row = hipAttachmentForMuscle(sel.id)
+    if (row) names = [...names, ...row.meshNames]
+  }
+  if (!sel.side) return names
+  const same = names.filter((n) => meshSide(n) === sel.side || meshSide(n) === null)
   return same.length > 0 ? same : [sel.clickedMesh]
 }
 
@@ -2061,7 +2267,7 @@ function syncViewFilterButtons(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-view-layer]').forEach((btn) => {
     btn.classList.toggle('view-filter-btn--on', btn.dataset.viewLayer === muscleLayerFilter)
   })
-  const musclesOn = viewSubjectFilter !== 'bones'
+  const musclesOn = viewSubjectFilter === 'both' || viewSubjectFilter === 'muscles'
   viewLayerGroup.classList.toggle('is-disabled', !musclesOn)
   viewLayerGroup.setAttribute('aria-disabled', musclesOn ? 'false' : 'true')
   btnViewCartilage.classList.toggle('view-filter-btn--on', viewCartilageVisible)
@@ -2241,6 +2447,7 @@ async function startSession(): Promise<void> {
   state.levelIndex = 0
   state.queue = queue
   state.index = 0
+  state.promptIndex = 0
   state.typed = ''
   state.revealing = false
   state.missed = false
@@ -2269,6 +2476,9 @@ async function startSession(): Promise<void> {
     statusEl.textContent = 'Loading muscles…'
     await scene.setSubjectAsync('muscles')
     statusEl.style.display = 'none'
+  } else if (state.subject === 'attachments') {
+    scene.setSubject('attachments')
+    statusEl.style.display = 'none'
   } else {
     scene.setSubject('bones')
     statusEl.style.display = 'none'
@@ -2295,12 +2505,22 @@ async function onCorrect(): Promise<void> {
   state.missed = false
   state.typed = ''
   hiddenInput.value = ''
+  const answered = current()
+  if (answered?.prompts && state.promptIndex < answered.prompts.length - 1) {
+    state.promptIndex += 1
+    applyTarget()
+    updateHud()
+    focusInput()
+    return
+  }
+  state.promptIndex = 0
   state.index += 1
 
   if (state.index >= state.queue.length) {
     if (state.levelIndex < state.levels.length - 1) {
       state.levelIndex += 1
       state.index = 0
+      state.promptIndex = 0
       applyTarget()
       updateHud()
       focusInput()
@@ -2330,11 +2550,12 @@ function onChar(ch: string): void {
   if (state.revealing) return
   const bone = current()
   if (!bone) return
+  if (drillAnswerMode() === 'choice') return
   state.typed += ch
   if (firstWrongIndex(state.typed, acceptedNames(bone)) >= 0) playWrongTick()
   else playKeyTap()
   updateHud()
-  if (bone.match(state.typed)) void onCorrect()
+  if (entryMatchesTyped(bone, state.typed)) void onCorrect()
 }
 
 function advanceBone(): void {
@@ -2342,11 +2563,21 @@ function advanceBone(): void {
   state.missed = false
   state.typed = ''
   hiddenInput.value = ''
+  const answered = current()
+  if (answered?.prompts && state.promptIndex < answered.prompts.length - 1) {
+    state.promptIndex += 1
+    applyTarget()
+    updateHud()
+    focusInput()
+    return
+  }
+  state.promptIndex = 0
   state.index += 1
   if (state.index >= state.queue.length) {
     if (state.levelIndex < state.levels.length - 1) {
       state.levelIndex += 1
       state.index = 0
+      state.promptIndex = 0
       applyTarget()
       updateHud()
       focusInput()
@@ -2378,10 +2609,14 @@ function onConfirmAnswer(): void {
     showMenu()
     return
   }
+  if (drillAnswerMode() === 'choice') {
+    if (state.missed) advanceBone()
+    return
+  }
   if (state.revealing) return
   const bone = current()
   if (!bone) return
-  if (bone.match(state.typed, 'confirm')) {
+  if (entryMatchesTyped(bone, state.typed, 'confirm')) {
     void onCorrect()
     return
   }
@@ -2485,7 +2720,7 @@ let shookForMiss = false
 function syncCheckButton(): void {
   const waiting = state.missed && state.playing && !state.finished
   const step = state.caseActive && state.casePhase === 'quiz' ? currentCaseStep() : null
-  const mode = step ? quizAnswerMode(step) : 'type'
+  const mode = step ? quizAnswerMode(step) : drillAnswerMode()
   const desktopType = !touchQuiz && mode === 'type' && state.playing && !state.finished && !(state.caseActive && state.casePhase === 'learn')
   const bone = current()
   const answer = step && step.kind === 'type' ? step.official : bone ? preferredAnswer(bone) : ''
@@ -2512,6 +2747,12 @@ let choiceStepKey = ''
 let choiceMarkupKey = ''
 
 function currentTypeChoiceStep(): { id: string; official: string; choices?: readonly string[] } | null {
+  if (!state.caseActive && state.playing && !state.finished) {
+    const entry = current()
+    const item = activePrompt(entry)
+    if (!entry || !item || promptMode(item) !== 'choice') return null
+    return { id: `${entry.id}:${item.ask}`, official: item.official, choices: item.choices }
+  }
   if (!state.caseActive || state.casePhase !== 'quiz' || state.finished) return null
   const step = currentCaseStep()
   if (!step || step.kind !== 'type' || !step.choices || step.choices.length === 0) return null
@@ -2560,23 +2801,35 @@ function syncTypeChoices(): void {
 
 function onTypeChoice(choice: string): void {
   if (state.finished || state.revealing) return
-  const step = caseTypeStep()
-  if (!step || quizAnswerMode(step) !== 'choice') return
-  if (wrongChoice && !choiceIsOfficial(choice, step.official)) return
+  const attachment = !state.caseActive ? activePrompt(current()) : null
+  const step = attachment ? null : caseTypeStep()
+  const official = attachment?.official ?? step?.official
+  if (!official) return
+  if (attachment) {
+    if (promptMode(attachment) !== 'choice') return
+  } else if (!step || quizAnswerMode(step) !== 'choice') {
+    return
+  }
+  if (wrongChoice && !choiceIsOfficial(choice, official)) return
   void unlockAudio()
-  const graded = gradeTypeChoice(choice, step.official, caseTypeContrast(choice, 'confirm'))
+  const graded = gradeTypeChoice(
+    choice,
+    official,
+    attachment ? null : caseTypeContrast(choice, 'confirm'),
+  )
   if (graded.ok) {
     wrongChoice = ''
     state.typed = graded.fill
     hiddenInput.value = ''
-    void onCaseCorrect()
+    if (attachment) void onCorrect()
+    else void onCaseCorrect()
     return
   }
   wrongChoice = choice
   playWrongTick()
   state.missed = true
   updateHud()
-  glossLine.textContent = ensureItWas(graded.message, step.official)
+  glossLine.textContent = ensureItWas(graded.message, official)
   glossLine.classList.add('show', 'is-wrong')
   syncCheckButton()
 }
@@ -2609,12 +2862,19 @@ function revealAnswer(): void {
 }
 
 function updatePoolCount(): void {
+  const attachmentCountEl = document.querySelector<HTMLElement>('#attachment-count')
+  if (attachmentCountEl) attachmentCountEl.textContent = `${HIP_ATTACHMENTS.length} · hip origins`
   if (state.subject === 'muscles') {
     const n = filteredMuscles().length
     const total = MUSCLES.length
     poolCount.textContent = `${n} of ${total} muscles`
     muscleCountEl.textContent = `${total} · ${MUSCLE_REGIONS.length} regions`
     subjectCount.textContent = `${AXIAL_BONES.length} · ${BONE_REGIONS.length} regions`
+  } else if (state.subject === 'attachments') {
+    const n = HIP_ATTACHMENTS.length
+    poolCount.textContent = `${n} of ${n} attachments`
+    subjectCount.textContent = `${AXIAL_BONES.length} · ${BONE_REGIONS.length} regions`
+    muscleCountEl.textContent = `${MUSCLES.length} · ${MUSCLE_REGIONS.length} regions`
   } else {
     const n = filteredBones().length
     const total = AXIAL_BONES.length
@@ -2653,8 +2913,9 @@ function setPreset(preset: FilterPreset): void {
 
 function renderMenuFilters(): void {
   const isBones = state.subject === 'bones'
+  const isMuscles = state.subject === 'muscles'
   menuPresets.hidden = !isBones
-  menuMuscleRegions.hidden = isBones
+  menuMuscleRegions.hidden = !isMuscles
   moreFiltersToggle.hidden = !isBones
   moreFilters.hidden = !isBones || !moreFiltersOpen
   moreFiltersToggle.textContent = moreFiltersOpen ? 'Hide filters' : 'More filters'
@@ -2703,7 +2964,7 @@ function renderMenuFilters(): void {
 
   // Muscle regions
   menuMuscleRegions.innerHTML = ''
-  if (!isBones) {
+  if (isMuscles) {
     const allBtn = document.createElement('button')
     allBtn.type = 'button'
     const allOn = !commonMusclesOnly && selectedMuscleRegions.size === MUSCLE_REGIONS.length
@@ -3084,7 +3345,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-view-layer]').forEach((btn) 
   btn.addEventListener('pointerdown', (e) => {
     e.preventDefault()
     e.stopPropagation()
-    if (viewSubjectFilter === 'bones') return
+    if (viewSubjectFilter === 'bones' || viewSubjectFilter === 'attachments') return
     const next = btn.dataset.viewLayer as MuscleLayerFilter | undefined
     if (!next || next === muscleLayerFilter) return
     muscleLayerFilter = next
@@ -3394,6 +3655,10 @@ hiddenInput.addEventListener('input', () => {
     hiddenInput.value = ''
     return
   }
+  if (drillAnswerMode() === 'choice') {
+    hiddenInput.value = ''
+    return
+  }
   const raw = hiddenInput.value
   const cleaned = sanitizeTypedInput(raw)
   if (cleaned !== raw) hiddenInput.value = cleaned
@@ -3404,7 +3669,7 @@ hiddenInput.addEventListener('input', () => {
   if (added && bone && firstWrongIndex(state.typed, acceptedNames(bone)) >= 0) playWrongTick()
   else if (cleaned.length !== prev.length) playKeyTap()
   updateHud()
-  if (bone && bone.match(state.typed)) void onCorrect()
+  if (bone && entryMatchesTyped(bone, state.typed)) void onCorrect()
 })
 
 hiddenInput.addEventListener('keydown', (e) => {
@@ -5403,7 +5668,21 @@ caseReplay.addEventListener('click', () => {
   else scene.replayAnkleMotion()
 })
 
-function qaEntry(subject: 'bones' | 'muscles' | 'tissue' | 'cartilage', id: string): ViewSelection {
+function qaEntry(subject: 'bones' | 'muscles' | 'tissue' | 'cartilage' | 'attachments', id: string): ViewSelection {
+  if (subject === 'attachments') {
+    const row = hipAttachmentById(id)
+    if (!row) throw new Error(`unknown attachment ${id}`)
+    const clicked = row.meshNames.find((n) => meshSide(n) === 'l') ?? row.meshNames[0]!
+    return {
+      kind: 'attachment',
+      id,
+      displayName: `${row.muscleName} — ${row.siteName}`,
+      regionLabel: 'HIP',
+      meshNames: [...row.meshNames],
+      side: meshSide(clicked),
+      clickedMesh: clicked,
+    }
+  }
   if (subject === 'cartilage') {
     const row = CARTILAGE.find((c) => c.id === id)
     if (!row) throw new Error(`unknown cartilage ${id}`)
@@ -5468,10 +5747,11 @@ function pinForcedKeyboard(px: number): void {
 }
 
 async function qaShowQuiz(
-  subject: 'bones' | 'muscles',
+  subject: 'bones' | 'muscles' | 'attachments',
   id: string,
   keyboardPx: number,
   level: Level = 'memory',
+  promptIndex = 0,
 ): Promise<FramingReport> {
   pinForcedKeyboard(keyboardPx)
   if (state.caseActive || scene.isAnkleCase() || scene.isStudyCase() || scene.isKneeCase()) {
@@ -5513,15 +5793,20 @@ async function qaShowQuiz(
   scene.setLook('solid')
   syncLookButtons()
   if (subject === 'muscles') await scene.setSubjectAsync('muscles')
+  else if (subject === 'attachments') scene.setSubject('attachments')
   else scene.setSubject('bones')
   if (!state.playing) return scene.getFramingReport()
-  const sel = qaEntry(subject, id)
+  const sel = qaEntry(subject === 'attachments' ? 'attachments' : subject, id)
+  const attachment = subject === 'attachments' ? hipAttachmentById(id) : undefined
   state.queue = [
     subject === 'muscles'
       ? muscleToEntry(MUSCLES.find((m) => m.id === id)!)
-      : boneToEntry(AXIAL_BONES.find((b) => b.id === id)!),
+      : subject === 'attachments'
+        ? attachmentToEntry(attachment!)
+        : boneToEntry(AXIAL_BONES.find((b) => b.id === id)!),
   ]
   state.index = 0
+  state.promptIndex = attachment ? Math.min(promptIndex, attachment.prompts.length - 1) : 0
   updateHud()
   syncFramingInsetsNow()
   scene.setTarget(sel.meshNames, catalogViewFor(sel.kind, sel.id))
@@ -5531,7 +5816,7 @@ async function qaShowQuiz(
   return scene.getFramingReport()
 }
 
-async function qaShowView(subject: 'bones' | 'muscles' | 'tissue' | 'cartilage', id: string): Promise<FramingReport> {
+async function qaShowView(subject: 'bones' | 'muscles' | 'tissue' | 'cartilage' | 'attachments', id: string): Promise<FramingReport> {
   pinForcedKeyboard(0)
   scene.setLook('solid')
   if (!state.viewing) await startView()
@@ -5544,6 +5829,21 @@ async function qaShowView(subject: 'bones' | 'muscles' | 'tissue' | 'cartilage',
   if (subject === 'cartilage') {
     viewCartilageVisible = true
     applyViewDisplay()
+  }
+  if (subject === 'attachments') {
+    viewSubjectFilter = 'attachments'
+    applyViewDisplay()
+    if (id === 'browse' || id.startsWith('browse-')) {
+      applyViewSelection(null)
+      const names = HIP_ATTACHMENTS.flatMap((row) => [...row.meshNames])
+      const face = id === 'browse-anterior' ? 'anterior' : id === 'browse-lateral' ? 'lateral' : 'posterior'
+      syncFramingInsetsNow()
+      scene.frameViewSelection(names, face)
+      await scene.whenPoseSettled()
+      syncFramingInsetsNow()
+      await scene.whenPoseSettled()
+      return scene.getFramingReport()
+    }
   }
   const sel = qaEntry(subject, id)
   viewPanel.classList.add('is-expanded')
@@ -7384,6 +7684,10 @@ async function qaShowAcl(
 function installQaHooks(): void {
   const api = {
     showQuiz: qaShowQuiz,
+    showMenu: () => {
+      showMenu()
+      return true
+    },
     menuSnapshot: qaMenuSnapshot,
     setRevision: qaSetRevision,
     showActionStep: qaShowActionStep,
@@ -7421,6 +7725,7 @@ function installQaHooks(): void {
     typeBar: qaTypeBar,
     setKeyboardViewport: qaSetKeyboardViewport,
     report: () => scene.getFramingReport(),
+    visibleOrigins: () => scene.visibleOriginNames(),
     ankleReport: () => scene.getAnkleReport(),
     simulateControlsEnd: () => {
       scene.simulateControlsEnd()

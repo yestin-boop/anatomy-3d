@@ -571,3 +571,32 @@ They are View-only (not quiz or Sport lessons).
 
 Licence: CC BY-SA 4.0. Credit: BodyParts3D © DBCLS, CC BY 4.0; Z-Anatomy by
 Gauthier Kervyn, CC BY-SA 4.0; this derivative CC BY-SA 4.0.
+
+## Hip origin footprints (2026-12-04)
+
+Eight hip-muscle origins, both sides (16 meshes), were taken from Z-Anatomy
+`Startup.blend` (CC BY-SA 4.0). Evaluated origin patches were exported in the
+blend’s own world frame, converted metres × 1000 with the same axes (no Écorché
+axis swap), then seated with a per-side rigid registration of Z-Anatomy `Hip bone`
+onto the packed BodyParts3D `hip_l` / `hip_r`. Scale stayed 1. Vertex positions
+in these GLBs are that seated millimetre frame, unchanged. Runtime still applies
+`rotation.x = −π/2` only. The hip stays one os coxae mesh per side. These are
+origin footprints on that bone, not split bone-part solids.
+
+Not packed from the same seat check: rectus femoris and tensor fasciae latae
+(right place, buried under the packed surface), and adductor magnus (it sits on
+the ischial ramus, not the ischial tuberosity).
+
+| GLB (left / right) | Muscle | Site highlighted |
+| --- | --- | --- |
+| `extra/attachments/origin_iliacus_l/r` | iliacus | iliac fossa |
+| `extra/attachments/origin_bf_long_l/r` | long head of biceps femoris | ischial tuberosity |
+| `extra/attachments/origin_semimemb_l/r` | semimembranosus | ischial tuberosity |
+| `extra/attachments/origin_semitend_l/r` | semitendinosus | ischial tuberosity |
+| `extra/attachments/origin_sartorius_l/r` | sartorius | anterior superior iliac spine |
+| `extra/attachments/origin_glut_max_l/r` | gluteus maximus | posterior ilium (iliac part only; this patch has no sacral origin) |
+| `extra/attachments/origin_glut_med_l/r` | gluteus medius | gluteal surface of ilium |
+| `extra/attachments/origin_glut_min_l/r` | gluteus minimus | gluteal surface of ilium |
+
+Licence: CC BY-SA 4.0. Credit: BodyParts3D © DBCLS, CC BY 4.0; Z-Anatomy by
+Gauthier Kervyn, CC BY-SA 4.0; this derivative CC BY-SA 4.0.
