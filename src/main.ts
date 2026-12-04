@@ -3872,7 +3872,12 @@ function measureOcclusionInsets(): FramingInsets {
   if (!chromeTop.hidden) takeTop(chromeTop)
   if (!viewFilters.hidden) {
     const rect = viewFilters.getBoundingClientRect()
-    if (rect.top < canvas.top + height * 0.4) takeTop(viewFilters)
+    // Phone View puts this bar on the bottom sheet. A tall sheet starts above
+    // the old 40% line, and treating it as top chrome plus the dock as bottom
+    // chrome collapses the band and zooms out to the skull.
+    const bottomSheet = rect.height > 8 && rect.bottom > canvas.top + height * 0.5
+    if (bottomSheet) bottom = Math.max(bottom, canvas.bottom - rect.top)
+    else if (rect.top < canvas.top + height * 0.4) takeTop(viewFilters)
     else if (rect.height > 8 && rect.top > canvas.top + height * 0.35) {
       bottom = Math.max(bottom, canvas.bottom - rect.top)
     }
