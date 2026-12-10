@@ -1750,12 +1750,10 @@ export class ThoraxScene {
 
       if (this.look === 'xray') {
         if (kind === 'muscle') {
-          const footprintOn = [...this.viewSelected].some((id) => this.kindByName.get(id) === 'origin')
           this.applyPalette(mat, selected ? MUSCLE_TARGET : MUSCLE_XRAY, {
-            transparent: !selected || footprintOn,
-            depthWrite: selected && !footprintOn,
+            transparent: !selected,
+            depthWrite: selected,
           })
-          if (selected && footprintOn) mat.opacity = 0.22
           if (dim) {
             mat.opacity = this.fadedOpacity(name, VIEW_DIM_OPACITY_MUSCLE)
             mat.transparent = true
@@ -1787,18 +1785,16 @@ export class ThoraxScene {
 
       if (kind === 'muscle') {
         const pal = selected ? VIEW_MUSCLE_SELECTED : VIEW_MUSCLE
-        const footprintOn = [...this.viewSelected].some((id) => this.kindByName.get(id) === 'origin')
         mat.color.setHex(pal.color)
         mat.emissive.setHex(pal.emissive)
         mat.emissiveIntensity = pal.emissiveIntensity
         mat.roughness = pal.roughness
         mat.metalness = pal.metalness
-        // The origin patch sits on the bone. Keep the selected muscle readable
-        // without letting its belly cover the footprint.
-        const ghostForFootprint = selected && footprintOn
-        mat.transparent = dim || ghostForFootprint
-        mat.opacity = ghostForFootprint ? 0.22 : dim ? this.fadedOpacity(name, VIEW_DIM_OPACITY_MUSCLE) : 1
-        mat.depthWrite = !dim && !ghostForFootprint
+        // A packed origin stays in the selection for its label and film.
+        // The belly still highlights, the same as a muscle with no footprint.
+        mat.transparent = dim
+        mat.opacity = dim ? this.fadedOpacity(name, VIEW_DIM_OPACITY_MUSCLE) : 1
+        mat.depthWrite = !dim
         mesh.renderOrder = selected ? 10 : 2
       } else if (isCartilage) {
         const pal = selected ? VIEW_CARTILAGE_SELECTED : VIEW_CARTILAGE

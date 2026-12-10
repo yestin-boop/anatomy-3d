@@ -159,6 +159,7 @@ const scene = readFileSync(join(root, 'src/scene/ThoraxScene.ts'), 'utf8')
 assert(scene.includes('polygonOffsetFactor = -16') && scene.includes('polygonOffsetUnits = -24'), 'origin polygon offset is -16 / -24')
 assert(scene.includes('mat.side = THREE.FrontSide'), 'origin films are front faces only')
 assert(!scene.includes('syncItDepthHelpers'), 'the mid-thigh depth helper is gone')
+assert(!scene.includes('ghostForFootprint'), 'a selected muscle with a footprint stays highlighted')
 assert(scene.includes("name === 'it_tract_l'") && scene.includes('mat.opacity = 1'), 'the IT tract is solid in Attachments browse')
 assert(/Origin of semitendinosus on the ischial tuberosity/.test(hipAttachmentById('semitendinosus')!.summary), 'semitendinosus is marked as an origin')
 
