@@ -606,3 +606,25 @@ the ischial ramus, not the ischial tuberosity).
 
 Licence: CC BY-SA 4.0. Credit: BodyParts3D © DBCLS, CC BY 4.0; Z-Anatomy by
 Gauthier Kervyn, CC BY-SA 4.0; this derivative CC BY-SA 4.0.
+
+## Patellar ligament insertion (2026-12-10)
+
+The patellar ligament insertion on the tibial tuberosity, both sides, is a
+Z-Anatomy film (CC BY-SA 4.0) already seated on the packed BodyParts3D tibia
+in the app millimetre frame. The packed GLBs keep those vertices. They were
+not moved, smoothed, lifted, or recut. Runtime still applies `rotation.x = −π/2`
+only. This is an insertion on the tibia, not a split of the tibia and not an
+origin.
+
+Not packed: pes anserinus, gastrocnemius, popliteus, plantaris, the
+semimembranosus insertion, the quadriceps insertion on the base of the patella,
+the patellar ligament origin on the patella apex, the biceps femoris insertion
+on the fibular head, the iliotibial tract at Gerdy’s tubercle, and the medial
+collateral ligament.
+
+| GLB (left / right) | Structure | Site highlighted |
+| --- | --- | --- |
+| `extra/attachments/patellar_ligament_i_l/r` | patellar ligament | tibial tuberosity (insertion) |
+
+Licence: CC BY-SA 4.0. Credit: BodyParts3D © DBCLS, CC BY 4.0; Z-Anatomy by
+Gauthier Kervyn, CC BY-SA 4.0; this derivative CC BY-SA 4.0.
