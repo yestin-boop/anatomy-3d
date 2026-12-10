@@ -17,6 +17,7 @@ import {
   attachmentMenuLabel,
   attachmentMeshNames,
   attachmentRole,
+  hideOppositePatellar,
   hipAttachmentById,
   matchAttachmentPrompt,
   originPaintForMesh,
@@ -226,6 +227,17 @@ assert(attachmentRole(patellar) === 'insertion', 'patellar ligament is an insert
 assert(patellar.prompts[0]?.ask === 'ligament' && patellar.prompts[0].choices == null, 'patellar ligament stays type-it')
 assert(patellar.prompts[1]?.official === 'tibial tuberosity' && patellar.prompts[1].choices == null, 'tibial tuberosity stays type-it')
 assert(!/pes anserinus|gastrocnemius|popliteus|plantaris|gerdy|collateral/i.test(learner), 'no other knee patch is taught')
+const leftOnly = new Set(['patellar_ligament_i_l'])
+const rightOnly = new Set(['patellar_ligament_i_r'])
+const bothKnees = new Set(['patellar_ligament_i_l', 'patellar_ligament_i_r'])
+const none = new Set<string>()
+assert(hideOppositePatellar('patellar_ligament_i_r', leftOnly), 'a selected left knee hides the right film')
+assert(!hideOppositePatellar('patellar_ligament_i_l', leftOnly), 'the selected left film stays')
+assert(hideOppositePatellar('patellar_ligament_i_l', rightOnly), 'a selected right knee hides the left film')
+assert(!hideOppositePatellar('patellar_ligament_i_r', rightOnly), 'the selected right film stays')
+assert(!hideOppositePatellar('patellar_ligament_i_l', none) && !hideOppositePatellar('patellar_ligament_i_r', none), 'browse draws both knees')
+assert(!hideOppositePatellar('patellar_ligament_i_l', bothKnees) && !hideOppositePatellar('patellar_ligament_i_r', bothKnees), 'both selected knees stay')
+assert(!hideOppositePatellar('origin_glut_max_l', leftOnly) && !hideOppositePatellar('origin_glut_max_r', new Set(['origin_glut_max_l'])), 'hip origins are not hidden by the knee rule')
 assert(main.includes('attachmentMenuLabel()'), 'the menu counts the insertion')
 assert(main.includes("item.ask === 'ligament' ? 'LIGAMENT'"), 'the drill names a ligament')
 const tokens = readFileSync(join(root, 'src/tokens.css'), 'utf8')
@@ -233,6 +245,7 @@ assert(tokens.includes('--pin-origin: #7E7BFF;'), 'origin pill is violet')
 assert(tokens.includes('--pin-origin-ink: #12102A;'), 'origin ink is the violet dark')
 assert(tokens.includes('--pin-insertion: #6ED0C6;'), 'insertion teal stays')
 const scene = readFileSync(join(root, 'src/scene/ThoraxScene.ts'), 'utf8')
+assert(scene.includes('hideOppositePatellar'), 'the side view uses the opposite-knee hide')
 assert(scene.includes('polygonOffsetFactor = -16') && scene.includes('polygonOffsetUnits = -24'), 'origin polygon offset is -16 / -24')
 assert(scene.includes('mat.side = THREE.FrontSide'), 'origin films are front faces only')
 assert(!scene.includes('syncItDepthHelpers'), 'the mid-thigh depth helper is gone')

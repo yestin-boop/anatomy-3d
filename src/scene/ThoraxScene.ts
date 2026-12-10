@@ -7,7 +7,7 @@ import { forEachGlb, glbConcurrency, releaseGlbSessionCache } from './glbLoad'
 import type { ViewAttachmentSite, ViewPrefer } from '../data/viewInfo'
 import { directionFor, sideFromBox, type AnatomicalView } from '../data/anatomicalViews'
 import { muscleVisibleAtLayer, type MuscleLayerFilter } from '../data/muscles'
-import { originPaintForMesh } from '../data/hipAttachments'
+import { hideOppositePatellar, originPaintForMesh } from '../data/hipAttachments'
 import {
   boxViewExtents,
   fitDistanceToExtents,
@@ -1013,7 +1013,9 @@ export class ThoraxScene {
   ): void {
     const selected = this.viewSelected.has(name)
     const browsing = this.viewSubjectFilter === 'attachments'
-    const show = selected || (browsing && !hasSel) || (browsing && hasSel)
+    const show =
+      (selected || (browsing && !hasSel) || (browsing && hasSel)) &&
+      !hideOppositePatellar(name, this.viewSelected)
     mesh.visible = show
     if (!show) return
     const paint = originPaintForMesh(name)

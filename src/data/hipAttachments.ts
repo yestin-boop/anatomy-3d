@@ -375,6 +375,17 @@ export function attachmentMenuLabel(): string {
   return `${origins} origins · ${insertions} ${word}`
 }
 
+/**
+ * The other knee's film, seen from the side, reads as a thin strip outside
+ * the silhouette. Hide it only when its partner is the selection. Browse,
+ * with nothing selected, still draws both. Hip origins are not affected.
+ */
+export function hideOppositePatellar(name: string, selected: ReadonlySet<string>): boolean {
+  if (name !== 'patellar_ligament_i_l' && name !== 'patellar_ligament_i_r') return false
+  const other = name.endsWith('_l') ? 'patellar_ligament_i_r' : 'patellar_ligament_i_l'
+  return selected.has(other) && !selected.has(name)
+}
+
 /** Origins stay violet. A packed insertion uses the insertion teal. */
 export function originPaintForMesh(meshName: string): OriginPaint {
   const row = BY_MESH.get(meshName)
