@@ -1451,7 +1451,7 @@ export class ThoraxScene {
   setViewSelection(
     meshNames: string[] | null,
     attachments?: ViewAttachmentSite[],
-    footprintLabels?: { meshNames: string[]; text: string }[],
+    footprintLabels?: { meshNames: string[]; text: string; kind?: 'origin' | 'insertion' }[],
   ): void {
     this.viewSelected = new Set(meshNames ?? [])
     this.clearViewMarkers()
@@ -1461,7 +1461,7 @@ export class ThoraxScene {
       this.placeAttachmentMarkers(attachments)
     }
     if (this.viewSelected.size > 0 && footprintLabels) {
-      for (const label of footprintLabels) this.placeFootprintLabel(label.meshNames, label.text)
+      for (const label of footprintLabels) this.placeFootprintLabel(label.meshNames, label.text, label.kind ?? 'origin')
     }
   }
 
@@ -1845,7 +1845,7 @@ export class ThoraxScene {
   }
 
   /** Site name on the real footprint, not a pin standing in for a missing area. */
-  private placeFootprintLabel(meshNames: string[], text: string): void {
+  private placeFootprintLabel(meshNames: string[], text: string, kind: 'origin' | 'insertion' = 'origin'): void {
     const clean = text.trim()
     if (!clean) return
     const pts = this.sampleMeshes(meshNames, 600)
@@ -1856,7 +1856,7 @@ export class ThoraxScene {
     const outward = acc.clone()
     if (outward.lengthSq() < 1e-8) outward.set(0, 1, 0)
     else outward.normalize()
-    this.addMarker(acc, outward, 'origin', clean)
+    this.addMarker(acc, outward, kind, clean)
   }
 
   private placeAttachmentMarkers(sites: ViewAttachmentSite[]): void {

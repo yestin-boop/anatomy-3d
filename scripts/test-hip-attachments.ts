@@ -6,13 +6,17 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createHash } from 'node:crypto'
 import {
   ATTACHMENT_TYPE_MAX_CHARS,
   HIP_ATTACHMENTS,
+  INSERTION_PAINT,
   ORIGIN_PAINT,
   attachmentAnswerMode,
   attachmentLearnerText,
+  attachmentMenuLabel,
   attachmentMeshNames,
+  attachmentRole,
   hipAttachmentById,
   matchAttachmentPrompt,
   originPaintForMesh,
@@ -46,6 +50,23 @@ function positionBounds(path: string): { min: number[]; max: number[] } {
   return { min: acc.min, max: acc.max }
 }
 
+function positionHash(path: string): { hash: string; vertices: number; indices: number } {
+  const buf = readFileSync(path)
+  const jsonLen = buf.readUInt32LE(12)
+  const json = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8')) as {
+    accessors: { bufferView: number; count: number; type: string }[]
+    bufferViews: { byteOffset?: number; byteLength: number }[]
+  }
+  const binStart = 20 + jsonLen + 8
+  const pos = json.accessors.find((item) => item.type === 'VEC3')
+  const idx = json.accessors.find((item) => item.type === 'SCALAR')
+  if (!pos || !idx) throw new Error(`missing accessors in ${path}`)
+  const view = json.bufferViews[pos.bufferView]!
+  const offset = binStart + (view.byteOffset ?? 0)
+  const raw = buf.subarray(offset, offset + view.byteLength)
+  return { hash: createHash('sha256').update(raw).digest('hex'), vertices: pos.count, indices: idx.count }
+}
+
 const EXPECTED: Record<string, { muscle: string; site: string }> = {
   iliacus: { muscle: 'iliacus', site: 'iliac fossa' },
   biceps_femoris_long: { muscle: 'long head of biceps femoris', site: 'ischial tuberosity' },
@@ -57,8 +78,10 @@ const EXPECTED: Record<string, { muscle: string; site: string }> = {
   gluteus_minimus: { muscle: 'gluteus minimus', site: 'gluteal surface of ilium' },
 }
 
-assert(HIP_ATTACHMENTS.length === 8, `expected 8 attachments, got ${HIP_ATTACHMENTS.length}`)
-assert(attachmentMeshNames().length === 16, 'expected 16 origin meshes')
+assert(HIP_ATTACHMENTS.length === 9, `expected 9 attachments, got ${HIP_ATTACHMENTS.length}`)
+assert(attachmentMeshNames().length === 18, 'expected 18 attachment meshes')
+assert(HIP_ATTACHMENTS.filter((row) => attachmentRole(row) === 'origin').length === 8, 'the 8 hip origins stay')
+assert(attachmentMenuLabel() === '8 origins · 1 insertion', 'menu counts origins and the insertion')
 
 const meshNames = attachmentMeshNames()
 assert(new Set(meshNames).size === meshNames.length, 'origin mesh names must be unique')
@@ -104,7 +127,7 @@ const learner = attachmentLearnerText()
 assert(!/fossa iliaca|tuber ischiadicum|musculus|HPHS|AIIS|ASIS/i.test(learner), 'no Latin, course codes, or abbreviations')
 
 const manifest = JSON.parse(readFileSync(join(root, 'public/models/extra/attachments/manifest.json'), 'utf8')) as string[]
-assert(manifest.length === 16, 'manifest lists 16 files')
+assert(manifest.length === 18, 'manifest lists 18 files')
 const manifestBases = manifest.map((path) => path.split('/').pop()?.replace(/\.glb$/, '') ?? '')
 assert(
   manifestBases.every((name) => meshNames.includes(name)) && meshNames.every((name) => manifestBases.includes(name)),
@@ -116,7 +139,9 @@ const hips = {
   r: positionBounds(join(root, 'public/models/extra/hip_r.glb')),
 }
 const margin = 20
-for (const name of meshNames) {
+const originNames = meshNames.filter((name) => name.startsWith('origin_'))
+assert(originNames.length === 16, '16 origin meshes')
+for (const name of originNames) {
   const side = name.endsWith('_r') ? 'r' : 'l'
   const box = positionBounds(join(root, `public/models/extra/attachments/${name}.glb`))
   const hip = hips[side]
@@ -132,8 +157,46 @@ for (const name of meshNames) {
   assert(json.nodes?.[0]?.name === name, `${name} glb node name`)
 }
 
+const tibia = {
+  l: positionBounds(join(root, 'public/models/extra/tibia_l.glb')),
+  r: positionBounds(join(root, 'public/models/extra/tibia_r.glb')),
+}
+const insertionHashes: Record<string, string> = {
+  patellar_ligament_i_l: '3462467888b8b1aa728add04d9bd959bf3df8712887779eeebe03c6d481fc0c5',
+  patellar_ligament_i_r: '9821342b09a4a5462dcc8d5bfa3e214ee05c60b2bd52323ddb9667e5562c6c92',
+}
+for (const name of Object.keys(insertionHashes)) {
+  const side = name.endsWith('_r') ? 'r' : 'l'
+  const box = positionBounds(join(root, `public/models/extra/attachments/${name}.glb`))
+  const bone = tibia[side]
+  const seat = 8
+  const overlaps =
+    box.min[0] <= bone.max[0] + seat &&
+    box.max[0] >= bone.min[0] - seat &&
+    box.min[1] <= bone.max[1] + seat &&
+    box.max[1] >= bone.min[1] - seat &&
+    box.min[2] <= bone.max[2] + seat &&
+    box.max[2] >= bone.min[2] - seat
+  assert(overlaps, `${name} sits on the packed ${side} tibia ${JSON.stringify(box)}`)
+  const hip = hips[side]
+  const onHip =
+    box.min[0] <= hip.max[0] + margin &&
+    box.max[0] >= hip.min[0] - margin &&
+    box.min[1] <= hip.max[1] + margin &&
+    box.max[1] >= hip.min[1] - margin &&
+    box.min[2] <= hip.max[2] + margin &&
+    box.max[2] >= hip.min[2] - margin
+  assert(!onHip, `${name} is not a hip footprint`)
+  const packed = positionHash(join(root, `public/models/extra/attachments/${name}.glb`))
+  assert(packed.vertices === 1461 && packed.indices === 8256, `${name} keeps the seated triangle count`)
+  assert(packed.hash === insertionHashes[name], `${name} vertices are the seated film, unchanged`)
+  const json = glbJson(join(root, `public/models/extra/attachments/${name}.glb`))
+  assert(json.nodes?.[0]?.name === name, `${name} glb node name`)
+}
+
 const attribution = readFileSync(join(root, 'public/models/ATTRIBUTION.md'), 'utf8')
 assert(attribution.includes('Hip origin footprints'), 'attribution section')
+assert(attribution.includes('Patellar ligament insertion'), 'insertion attribution section')
 assert(/CC BY-SA 4\.0/.test(attribution), 'CC BY-SA credit')
 assert(/adductor magnus/i.test(attribution) && /rectus femoris/i.test(attribution), 'exclusions are recorded')
 
@@ -147,10 +210,24 @@ assert(!viewFilters.includes('data-look'), 'View has no X-ray / Solid toggle')
 assert(main.includes('id="quiz-look"'), 'drills keep the X-ray / Solid toggle')
 assert(main.includes('framePackedHipOrigins'), 'entering Attachments frames the hip origins')
 for (const row of HIP_ATTACHMENTS) {
-  assert(/^Origin of /i.test(row.summary), `${row.id} card says Origin`)
-  assert(originPaintForMesh(row.meshNames[0]!).color === ORIGIN_PAINT.color, `${row.id} uses the origin hue`)
+  if (attachmentRole(row) === 'insertion') {
+    assert(/^Insertion of /i.test(row.summary), `${row.id} card says Insertion`)
+    assert(originPaintForMesh(row.meshNames[0]!).color === INSERTION_PAINT.color, `${row.id} uses the insertion hue`)
+  } else {
+    assert(/^Origin of /i.test(row.summary), `${row.id} card says Origin`)
+    assert(originPaintForMesh(row.meshNames[0]!).color === ORIGIN_PAINT.color, `${row.id} uses the origin hue`)
+  }
 }
 assert(ORIGIN_PAINT.color === 0x7e7bff && ORIGIN_PAINT.emissive === 0x2a2870, 'origin hue is violet')
+assert(INSERTION_PAINT.color === 0x6ed0c6 && INSERTION_PAINT.emissive === 0x145850, 'insertion hue is teal')
+const patellar = hipAttachmentById('patellar_ligament')!
+assert(patellar.siteName === 'tibial tuberosity' && patellar.muscleName === 'patellar ligament', 'patellar names')
+assert(attachmentRole(patellar) === 'insertion', 'patellar ligament is an insertion')
+assert(patellar.prompts[0]?.ask === 'ligament' && patellar.prompts[0].choices == null, 'patellar ligament stays type-it')
+assert(patellar.prompts[1]?.official === 'tibial tuberosity' && patellar.prompts[1].choices == null, 'tibial tuberosity stays type-it')
+assert(!/pes anserinus|gastrocnemius|popliteus|plantaris|gerdy|collateral/i.test(learner), 'no other knee patch is taught')
+assert(main.includes('attachmentMenuLabel()'), 'the menu counts the insertion')
+assert(main.includes("item.ask === 'ligament' ? 'LIGAMENT'"), 'the drill names a ligament')
 const tokens = readFileSync(join(root, 'src/tokens.css'), 'utf8')
 assert(tokens.includes('--pin-origin: #7E7BFF;'), 'origin pill is violet')
 assert(tokens.includes('--pin-origin-ink: #12102A;'), 'origin ink is the violet dark')

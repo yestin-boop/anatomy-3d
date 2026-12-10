@@ -41,7 +41,10 @@ import {
 import { viewForBoneId, viewForMuscleId, viewForTissueId, type AnatomicalView } from './data/anatomicalViews'
 import {
   HIP_ATTACHMENTS,
+  attachmentMenuLabel,
   attachmentMeshNames,
+  attachmentRegionLabel,
+  attachmentRole,
   hipAttachmentById,
   hipAttachmentForMuscle,
   matchAttachmentPrompt,
@@ -546,7 +549,7 @@ app.innerHTML = `
           <button type="button" class="mode-card mode-card--span" data-subject="attachments" id="subject-attachments">
             <span class="mode-key">A</span>
             <span class="mode-title">Attachments</span>
-            <span class="mode-sub" id="attachment-count">8 · hip origins</span>
+            <span class="mode-sub" id="attachment-count">8 origins · 1 insertion</span>
           </button>
         </div>
       </section>
@@ -1034,7 +1037,7 @@ function attachmentToEntry(row: HipAttachment): QuizEntry {
     displayName: row.muscleName,
     hint: first.hint,
     meshNames: [...row.meshNames],
-    regionLabel: 'HIP',
+    regionLabel: attachmentRegionLabel(row),
     aliases: [...first.aliases],
     view: row.view,
     prompts: row.prompts,
@@ -1343,7 +1346,7 @@ function updateHud(): void {
     const item = activePrompt(bone)
     if (item) {
       const verb = promptMode(item) === 'choice' ? 'TAP IT' : 'TYPE IT'
-      const what = item.ask === 'muscle' ? 'MUSCLE' : 'ATTACHMENT'
+      const what = item.ask === 'muscle' ? 'MUSCLE' : item.ask === 'ligament' ? 'LIGAMENT' : 'ATTACHMENT'
       typeLabel.textContent = `${verb} · ${what}`
     } else {
       typeLabel.textContent = `TYPE IT · ${bone.regionLabel}`
@@ -1819,7 +1822,7 @@ function buildPickIndex(): Map<string, PickEntry> {
       kind: 'attachment',
       id: row.id,
       displayName: `${row.muscleName} — ${row.siteName}`,
-      regionLabel: 'HIP',
+      regionLabel: attachmentRegionLabel(row),
       meshNames: [...row.meshNames],
     })
   }
@@ -1912,7 +1915,7 @@ function buildListEntries(): ListEntry[] {
         kind: 'attachment',
         id: row.id,
         displayName: `${row.muscleName} — ${row.siteName}`,
-        regionLabel: 'HIP',
+        regionLabel: attachmentRegionLabel(row),
         meshNames: [...row.meshNames],
       },
       aliases,
@@ -2063,11 +2066,13 @@ function renderViewPanel(sel: ViewSelection | null): void {
   viewEmpty.hidden = true
   viewCard.hidden = false
   viewPanel.classList.add('has-selection')
+  const attachmentRow = sel.kind === 'attachment' ? hipAttachmentById(sel.id) : undefined
+  const attachmentKind = attachmentRow && attachmentRole(attachmentRow) === 'insertion' ? 'Insertion' : 'Origin'
   viewKind.textContent =
     sel.kind === 'muscle'
       ? 'Muscle'
       : sel.kind === 'attachment'
-        ? 'Origin'
+        ? attachmentKind
         : sel.kind === 'cartilage'
           ? 'Cartilage'
           : sel.kind === 'tissue'
@@ -2090,8 +2095,10 @@ function renderViewPanel(sel: ViewSelection | null): void {
     const footprint = hipAttachmentForMuscle(sel.id)
     viewDesc.textContent = info?.description ?? sel.displayName
     const parts: string[] = []
-    if (footprint) parts.push(factRow('Origin on this model', footprint.summary))
-    if (footprint?.limit) parts.push(factRow('Packed patch', footprint.limit))
+    if (footprint && attachmentRole(footprint) === 'origin') {
+      parts.push(factRow('Origin on this model', footprint.summary))
+      if (footprint.limit) parts.push(factRow('Packed patch', footprint.limit))
+    }
     if (info?.origin) parts.push(factRow('Origin', info.origin))
     if (info?.insertion) parts.push(factRow('Insertion', info.insertion))
     if (info?.action) parts.push(factRow('Action', info.action))
@@ -2099,11 +2106,12 @@ function renderViewPanel(sel: ViewSelection | null): void {
     viewFacts.innerHTML = parts.join('')
     viewNote.hidden = !info
   } else if (sel.kind === 'attachment') {
-    const row = hipAttachmentById(sel.id)
+    const row = attachmentRow
+    const insertion = row ? attachmentRole(row) === 'insertion' : false
     viewDesc.textContent = row?.summary ?? sel.displayName
     const parts: string[] = []
-    if (row) parts.push(factRow('Muscle', row.muscleName))
-    if (row) parts.push(factRow('Origin', row.siteName))
+    if (row) parts.push(factRow(insertion ? 'Ligament' : 'Muscle', row.muscleName))
+    if (row) parts.push(factRow(insertion ? 'Insertion' : 'Origin', row.siteName))
     if (row?.limit) parts.push(factRow('Packed patch', row.limit))
     viewFacts.innerHTML = parts.join('')
     viewNote.hidden = true
@@ -2149,17 +2157,22 @@ function attachmentsFor(sel: ViewSelection): ViewAttachmentSite[] {
   })
 }
 
-function footprintLabelsFor(sel: ViewSelection): { meshNames: string[]; text: string }[] {
+function footprintLabelsFor(sel: ViewSelection): { meshNames: string[]; text: string; kind: 'origin' | 'insertion' }[] {
+  const labelFor = (row: HipAttachment, meshNames: string[]) => {
+    const kind: 'origin' | 'insertion' = attachmentRole(row) === 'insertion' ? 'insertion' : 'origin'
+    const word = kind === 'insertion' ? 'Insertion' : 'Origin'
+    return { meshNames, text: `${word} · ${row.siteName}`, kind }
+  }
   if (sel.kind === 'attachment') {
     const row = hipAttachmentById(sel.id)
     if (!row) return []
-    return [{ meshNames: meshesToFrame(sel), text: `Origin · ${row.siteName}` }]
+    return [labelFor(row, meshesToFrame(sel))]
   }
   if (sel.kind !== 'muscle') return []
   const row = hipAttachmentForMuscle(sel.id)
-  if (!row) return []
+  if (!row || attachmentRole(row) !== 'origin') return []
   const names = row.meshNames.filter((name) => !sel.side || meshSide(name) === sel.side)
-  return [{ meshNames: names.length > 0 ? [...names] : [...row.meshNames], text: `Origin · ${row.siteName}` }]
+  return [labelFor(row, names.length > 0 ? [...names] : [...row.meshNames])]
 }
 
 function applyViewSelection(sel: ViewSelection | null): void {
@@ -2186,7 +2199,7 @@ function meshesToFrame(sel: ViewSelection): string[] {
   let names = sel.meshNames
   if (sel.kind === 'muscle') {
     const row = hipAttachmentForMuscle(sel.id)
-    if (row) names = [...names, ...row.meshNames]
+    if (row && attachmentRole(row) === 'origin') names = [...names, ...row.meshNames]
   }
   if (!sel.side) return names
   const same = names.filter((n) => meshSide(n) === sel.side || meshSide(n) === null)
@@ -2866,7 +2879,7 @@ function revealAnswer(): void {
 
 function updatePoolCount(): void {
   const attachmentCountEl = document.querySelector<HTMLElement>('#attachment-count')
-  if (attachmentCountEl) attachmentCountEl.textContent = `${HIP_ATTACHMENTS.length} · hip origins`
+  if (attachmentCountEl) attachmentCountEl.textContent = attachmentMenuLabel()
   if (state.subject === 'muscles') {
     const n = filteredMuscles().length
     const total = MUSCLES.length
@@ -5678,16 +5691,20 @@ caseReplay.addEventListener('click', () => {
   else scene.replayAnkleMotion()
 })
 
-function qaEntry(subject: 'bones' | 'muscles' | 'tissue' | 'cartilage' | 'attachments', id: string): ViewSelection {
+function qaEntry(
+  subject: 'bones' | 'muscles' | 'tissue' | 'cartilage' | 'attachments',
+  id: string,
+  side?: 'l' | 'r',
+): ViewSelection {
   if (subject === 'attachments') {
     const row = hipAttachmentById(id)
     if (!row) throw new Error(`unknown attachment ${id}`)
-    const clicked = row.meshNames.find((n) => meshSide(n) === 'l') ?? row.meshNames[0]!
+    const clicked = row.meshNames.find((n) => meshSide(n) === (side ?? 'l')) ?? row.meshNames[0]!
     return {
       kind: 'attachment',
       id,
       displayName: `${row.muscleName} — ${row.siteName}`,
-      regionLabel: 'HIP',
+      regionLabel: attachmentRegionLabel(row),
       meshNames: [...row.meshNames],
       side: meshSide(clicked),
       clickedMesh: clicked,
@@ -5826,7 +5843,11 @@ async function qaShowQuiz(
   return scene.getFramingReport()
 }
 
-async function qaShowView(subject: 'bones' | 'muscles' | 'tissue' | 'cartilage' | 'attachments', id: string): Promise<FramingReport> {
+async function qaShowView(
+  subject: 'bones' | 'muscles' | 'tissue' | 'cartilage' | 'attachments',
+  id: string,
+  side?: 'l' | 'r',
+): Promise<FramingReport> {
   pinForcedKeyboard(0)
   scene.setLook('solid')
   if (!state.viewing) await startView()
@@ -5855,7 +5876,7 @@ async function qaShowView(subject: 'bones' | 'muscles' | 'tissue' | 'cartilage' 
       return scene.getFramingReport()
     }
   }
-  const sel = qaEntry(subject, id)
+  const sel = qaEntry(subject, id, side)
   viewPanel.classList.add('is-expanded')
   viewPanelToggle.setAttribute('aria-expanded', 'true')
   applyViewSelection(sel)

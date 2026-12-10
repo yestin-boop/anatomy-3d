@@ -2,12 +2,13 @@ import { matchAliases, type AnswerMatchMode } from './answerMatch'
 import type { AnatomicalView } from './anatomicalViews'
 
 /**
- * First hip origin-footprint set.
+ * Packed attachment footprints.
  *
- * Meshes are evaluated Z-Anatomy origin patches (Startup.blend, CC BY-SA 4.0),
- * already seated on the packed BodyParts3D hip. This file does not invent
- * bone-part solids and does not include rectus femoris, tensor fasciae latae,
- * or adductor magnus.
+ * The hip set is eight Z-Anatomy origin patches (Startup.blend, CC BY-SA 4.0),
+ * already seated on the packed BodyParts3D hip. The knee set is the patellar
+ * ligament insertion on the tibial tuberosity, both sides, already seated on
+ * the packed tibia. This file does not invent bone-part solids. Rectus femoris,
+ * tensor fasciae latae, adductor magnus, and the other knee patches stay out.
  *
  * Type-it stays inside the bone-name band. The longest bone name the bone
  * drill already asks a learner to type is "intermediate cuneiform" (22
@@ -17,7 +18,8 @@ import type { AnatomicalView } from './anatomicalViews'
 
 export const ATTACHMENT_TYPE_MAX_CHARS = 22
 
-export type AttachmentAsk = 'muscle' | 'site'
+export type AttachmentAsk = 'muscle' | 'ligament' | 'site'
+export type AttachmentRole = 'origin' | 'insertion'
 
 export type AttachmentPrompt = {
   ask: AttachmentAsk
@@ -34,22 +36,25 @@ export type OriginPaint = {
 }
 
 /**
- * One origin hue for every packed footprint. Matches the origin pill.
- * A selected patch is the same hue, drawn brighter. Insertion teal stays
- * reserved until insertion meshes are packed.
+ * Origins use the origin pill. Insertions use the insertion pill.
+ * A selected patch is the same hue, drawn brighter.
  */
 export const ORIGIN_PAINT: OriginPaint = { color: 0x7e7bff, emissive: 0x2a2870 }
 
-/** Reserved for a later insertion pack. This slice does not draw it. */
+/** Insertion teal. Matches the insertion pill. */
 export const INSERTION_PAINT: OriginPaint = { color: 0x6ed0c6, emissive: 0x145850 }
 
 export type HipAttachment = {
   id: string
-  /** Playable muscle this footprint belongs to. Biceps femoris is the long head only. */
+  /** Playable structure this footprint belongs to. Biceps femoris is the long head only. */
   muscleId: string
   muscleName: string
   siteName: string
-  /** Packed origin meshes, left then right. */
+  /** Origin unless this row is a packed insertion. */
+  role?: AttachmentRole
+  /** Card and list region. Hip origins stay HIP. */
+  regionLabel?: string
+  /** Packed meshes, left then right. */
   meshNames: readonly string[]
   /** Existing muscle meshes shown with the footprint in View. */
   muscleMeshes: readonly string[]
@@ -306,6 +311,32 @@ export const HIP_ATTACHMENTS: readonly HipAttachment[] = [
       ),
     ],
   },
+  {
+    id: 'patellar_ligament',
+    muscleId: 'patellar_ligament',
+    muscleName: 'patellar ligament',
+    siteName: 'tibial tuberosity',
+    role: 'insertion',
+    regionLabel: 'KNEE',
+    meshNames: ['patellar_ligament_i_l', 'patellar_ligament_i_r'],
+    muscleMeshes: [],
+    view: 'anterior',
+    summary: 'Insertion of the patellar ligament on the tibial tuberosity.',
+    prompts: [
+      prompt(
+        'ligament',
+        'patellar ligament',
+        ['patellar ligament', 'the patellar ligament'],
+        'patellar ligament · from the patella to the tibial tuberosity',
+      ),
+      prompt(
+        'site',
+        'tibial tuberosity',
+        ['tibial tuberosity', 'tuberosity of the tibia'],
+        'tibial tuberosity · bump on the front of the tibia',
+      ),
+    ],
+  },
 ]
 
 const BY_ID = new Map(HIP_ATTACHMENTS.map((row) => [row.id, row]))
@@ -328,9 +359,26 @@ export function hipAttachmentForMesh(meshName: string): HipAttachment | undefine
   return BY_MESH.get(meshName)
 }
 
-/** Every footprint in this pack is an origin, so every mesh uses the origin hue. */
-export function originPaintForMesh(_meshName: string): OriginPaint {
-  return ORIGIN_PAINT
+export function attachmentRole(row: HipAttachment): AttachmentRole {
+  return row.role ?? 'origin'
+}
+
+export function attachmentRegionLabel(row: HipAttachment): string {
+  return row.regionLabel ?? 'HIP'
+}
+
+/** Menu line for the Attachments subject. */
+export function attachmentMenuLabel(): string {
+  const insertions = HIP_ATTACHMENTS.filter((row) => row.role === 'insertion').length
+  const origins = HIP_ATTACHMENTS.length - insertions
+  const word = insertions === 1 ? 'insertion' : 'insertions'
+  return `${origins} origins · ${insertions} ${word}`
+}
+
+/** Origins stay violet. A packed insertion uses the insertion teal. */
+export function originPaintForMesh(meshName: string): OriginPaint {
+  const row = BY_MESH.get(meshName)
+  return row?.role === 'insertion' ? INSERTION_PAINT : ORIGIN_PAINT
 }
 
 export function attachmentMeshNames(): string[] {
