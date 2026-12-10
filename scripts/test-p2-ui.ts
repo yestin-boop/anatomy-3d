@@ -41,7 +41,7 @@ function block(selector: string): string {
   return exact.join('\n')
 }
 
-const menu = main.slice(main.indexOf('id="menu-overlay"'), main.indexOf('id="view-panel"'))
+const menu = main.slice(main.indexOf('id="menu-overlay"'), main.indexOf('id="screen-dock"'))
 const chrome = main.slice(main.indexOf('id="chrome-top"'), main.indexOf('id="view-filters"'))
 const hud = main.slice(main.indexOf('id="play-hud"'), main.indexOf('class="footer-bar"'))
 
@@ -82,10 +82,10 @@ assert(!block('.prompt-block').includes('border-radius'), 'the type-it prompt is
 assert(block('.panel').includes('background: var(--surface-raised)'), 'panels use the raised surface')
 assert(block('.panel').includes('backdrop-filter: none'), 'panels are opaque')
 assert(
-  css.includes('top: calc(max(var(--space-3), env(safe-area-inset-top)) + var(--target-desktop) + var(--space-2) + var(--space-3))'),
+  css.includes('top: calc(max(var(--space-3), var(--safe-top)) + var(--target-desktop) + var(--space-2) + var(--space-3))'),
   'desktop lesson column starts below the quiz bar',
 )
-assert(!cssBare.includes('top: max(var(--space-4), env(safe-area-inset-top))'), 'lesson card no longer sits on the quiz bar')
+assert(!cssBare.includes('top: max(var(--space-4), var(--safe-top))'), 'lesson card no longer sits on the quiz bar')
 assert(css.includes('.chrome--top.is-view .chrome-context'), 'study view hides the context bar')
 assert(css.includes('--study-panel'), 'the study list width is shared with the filter band')
 assert(css.includes('var(--chrome-menu-clearance, 136px)'), 'study chips start after the menu button')
@@ -106,8 +106,8 @@ assert(block('.skip-btn').includes('min-height: var(--target-min)'), 'Skip is at
 assert(main.includes('enterkeyhint="go"'), 'phone Go / Enter still confirms a short alias')
 assert(main.includes("e.key === 'Enter'"), 'Enter still confirms a short alias')
 assert(main.includes('onConfirmAnswer()'), 'Enter still runs the confirm path')
-assert(main.includes('bone.match(state.typed)'), 'live typing still auto-succeeds on a complete name')
-assert(main.includes("bone.match(state.typed, 'confirm')"), 'Enter still accepts a short alias')
+assert(main.includes('entryMatchesTyped(bone, state.typed)'), 'live typing still auto-succeeds on a complete name')
+assert(main.includes("entryMatchesTyped(bone, state.typed, 'confirm')"), 'Enter still accepts a short alias')
 assert(main.includes('caseTypeMatches(cleaned)'), 'case type-it still auto-succeeds as you type')
 assert(main.includes("caseTypeMatches(state.typed, 'confirm')"), 'case Enter still accepts a short alias')
 assert(main.includes("closest('#skip-btn, #check-btn, .type-choice')"), 'Skip, Check, and a choice do not steal the type-it tap')

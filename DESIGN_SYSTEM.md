@@ -85,7 +85,7 @@ Motion is 150ms and 250ms, ease `cubic-bezier(0.2, 0.8, 0.2, 1)`. `prefers-reduc
 
 ## Surfaces
 
-Text sits on opaque paper or opaque `--lab-panel`. There is no glass on the catalog, the reading sheet, or the lab panels. A short fade at the foot of the model is allowed when the keyboard lifts the word into the mesh. The type-it word stays on the open charcoal well, not on a card.
+Text sits on opaque paper or opaque `--lab-panel`. There is no glass on the catalog, the reading sheet, or the lab panels. Quiz and type-it have no fade or veil over the model. The type-it word stays on the open charcoal well, not on a card.
 
 ## One primary
 
@@ -93,9 +93,38 @@ Text sits on opaque paper or opaque `--lab-panel`. There is no glass on the cata
 |---|---|---|
 | Lessons | The row opens Learn | Quiz is trailing text |
 | Drill | Start · N bones or muscles | Filters, modes, the Run all three levels switch |
-| View | Tap the model | Search, the filter tray, Menu |
+| View | Tap the model | Search, the settings button, Menu |
 | Learn | Next, or Start quiz on the last card | Back |
 | Type-it, phone | The word and keyboard Go / Enter | Skip · show answer. Next appears after a wrong answer |
 | Type-it, desktop | Check | Skip · show answer |
 
 Start is not on the Lessons segment. It is disabled at 0 with the existing reason. A finished Learn is a small check beside the title.
+
+## Type-it word
+
+The answer is a typographic word: 28–34px, weight 700, landscape floor 24px, floating on the open charcoal well so the model shows through, with no fade layer. Memory’s empty and remaining letters are typographic underscore marks, one per letter, with a caret at the first untyped letter — not a filled pill, a box grid, or a connected hangman line. Typing paints large letters. See-it and hint letters, and anything the learner has typed, wrap as text. A wrong answer is still the large word plus “It was \<name\>.” The prompt is not a card. On a phone the progress line sits in the top chrome with Menu and the look control, not in a second pill over the model. Phone Go / Enter checks. Desktop keeps a filled Check. Skip stays “Skip · show answer.”
+
+## Chrome follows the room
+
+`theme-color` and `apple-mobile-web-app-status-bar-style` update when the room changes. A static light/dark pair is not enough: View, Quiz, type-it, and the Learn model well are `#12141A` even when the system appearance is light.
+
+| Room | theme-color | Status bar | Page and safe-area ground |
+|---|---|---|---|
+| Catalog, light | `#F3EFE6` | `default` (dark icons, opaque) | paper `#F3EFE6` |
+| Catalog, dark | `#1B1A17` | light icons | `#1B1A17` |
+| Lab, including Learn’s model well | `#12141A` | light icons | `#12141A` |
+| Lab, View sheet open | `#1C1F28` | light icons | `#1C1F28` |
+
+`black-translucent` blurs the installed Web App title when the colour behind the status bar is not the page colour. The light catalog uses `default`. The title is ink `#1C1A16` and starts below the status-bar inset, on an opaque paper strip, so a translucent bar cannot frost it. Dark rooms may use `black-translucent` only because the page background is the same flat colour as `theme-color`.
+
+The manifest `background_color` stays `#0B0D12` for the splash. The Home Screen icon stays `#0B0D12` + `#7CC4FF`.
+
+The catalog column uses the same 22px inset on the left and the right. Start sits in a bottom dock whose padding includes `safe-area-inset-bottom`. Both Quick filter rows stay above that dock.
+
+View does not keep the filter dock on screen. A 44×44 settings button sits at the bottom right, on the lab ground, just above the home indicator. It opens a full-width `#1C1F28` sheet of the grouped filters. Dismiss it with the button, a downward swipe, or a tap on the model. A selected structure still raises its own sheet, and the button moves up above that sheet. Filters are not placed inside the selection sheet.
+
+iOS paints the home-indicator band from `theme-color`, outside the layout box. An idle lab keeps `#12141A`. An open View sheet sets `theme-color` and the page background to `#1C1F28`, and the sheet itself is `position: fixed` with padding through `safe-area-inset-bottom`. The home indicator sits on that surface. Emulated stills that draw the home pill inside the layout box are not installed-Web-App proof.
+
+## Scroll and tap
+
+In a scrolling list, a touch that moves more than 12px does not fire the control. Quiz, Continue, the lesson row, drill filters, and the View search list use that slop. A real tap still has a 44px target.

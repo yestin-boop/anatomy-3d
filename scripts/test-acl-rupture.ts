@@ -88,7 +88,8 @@ assert(ACL_LEARN.length === 8, `learn has eight cards, got ${ACL_LEARN.length}`)
 assert(ACL_QUIZ.length === 10, `quiz has ten items, got ${ACL_QUIZ.length}`)
 assert(ACL_LEARN.every((card) => card.motion === false), 'every card stays still')
 assert(ACL_LEARN[0]?.kicker === 'Rehab · Knee' && ACL_LEARN[0].title === 'ACL rupture', 'card 1 names the injury')
-assert(ACL_LEARN[0]?.paragraphs[0]?.includes('Lesson 5, Injury 1'), 'card 1 names the lecture slot')
+assert(ACL_LEARN[0]?.paragraphs[0]?.includes('Anterior cruciate ligament (ACL) rupture'), 'card 1 names the injury')
+assert(!ACL_LEARN[0]?.paragraphs[0]?.includes('Lesson 5'), 'card 1 does not name the lecture slot')
 const learnIds = ACL_LEARN.map((card) => card.id).join(',')
 assert(
   learnIds === 'scenario,anatomy,mechanism,risks,assessment,tests,prehab,triad',

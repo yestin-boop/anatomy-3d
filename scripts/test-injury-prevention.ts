@@ -54,7 +54,8 @@ assert(!mainSrc.slice(ankleAt, thighAt).includes('btn-prevention-case'), 'the pr
 assert(!mainSrc.slice(thighAt).includes('id="btn-prevention-case"'), 'the prevention row is not under Thigh')
 assert(mainSrc.includes('>Prevention<'), 'the group title is Prevention')
 assert(mainSrc.includes('>Injury prevention<'), 'menu title is Injury prevention')
-assert(mainSrc.includes('Lesson 2 · Toolkit #3'), 'menu subtitle names Lesson 2 and Toolkit #3')
+assert(mainSrc.includes('warm-up, load, rest is training'), 'menu subtitle is the locked teaching line')
+assert(!mainSrc.includes('Lesson 2 · Toolkit #3'), 'menu subtitle does not name the course slot')
 assert(mainSrc.includes('id="btn-prevention-case-learn"') && mainSrc.includes('id="btn-prevention-case-quiz"'), 'Prevention has Learn and Quiz')
 assert(mainSrc.includes("openCase('prevention', 'learn')") && mainSrc.includes("openCase('prevention', 'quiz')"), 'Learn and Quiz open the new case kind')
 assert(mainSrc.includes('data-revision="prevention-learn"') && mainSrc.includes('data-revision="prevention-quiz"'), 'revision marks use the new ids')
@@ -100,24 +101,23 @@ assert(
 )
 
 const joined = PREVENTION_LEARN.map((card) => `${card.title} ${card.paragraphs.join(' ')}`).join(' ')
-assert(joined.includes('Toolkit #1 is the SOAP note, for the clinic'), 'SOAP is only located as the clinic toolkit')
-assert(joined.includes('Toolkit #2 is the TOTAPS method, for the field'), 'TOTAPS is only located as the field toolkit')
-assert(joined.includes('Toolkit #3 is Prevention'), 'this module is Toolkit #3')
-assert(joined.includes('Stopping Crime Before It Happens'), 'the slide title is mentioned once')
-assert(joined.includes('does not reteach SOAP or TOTAPS'), 'the module does not reteach the other toolkits')
-assert(joined.includes('the most important job is prevention and safety'), 'the closing takeaway stays')
+assert(joined.includes('A clinic note (SOAP)'), 'SOAP stays a clinic note')
+assert(joined.includes('pitch-side assessment (TOTAPS)'), 'TOTAPS stays a pitch-side assessment')
+assert(joined.includes('does not reteach them'), 'the module does not reteach the other jobs')
+assert(joined.includes('The most important job is prevention and safety'), 'the closing takeaway stays')
 assert(joined.includes('foundational for prevention'), 'mechanism of injury stays foundational')
 assert(joined.includes('proper warm-up and cool-down'), 'warm-up and cool-down stay paired')
-assert(joined.includes('glutes for knees, and shoulders for stability'), 'strength and conditioning keeps the lecture emphasis')
+assert(joined.includes('glutes for the knees, and the shoulders for stability'), 'strength and conditioning keeps the emphasis')
 assert(joined.includes('learning to land and pivot properly'), 'neuromuscular training keeps pivoting')
-assert(joined.includes('rest is training'), 'listen to your body keeps the lecture gloss')
-assert(joined.includes('good shoes, and protective gear'), 'equipment stays with the lecture pair')
-assert(joined.includes('not a separate bullet on the Toolkit #3 slide'), 'load and recovery stay off the toolkit list')
-assert(joined.includes('repetitive sub-maximal loading'), 'overuse stays the lecture definition')
+assert(joined.includes('Rest is training'), 'listen to your body keeps the gloss')
+assert(joined.includes('good shoes, and protective gear'), 'equipment stays the pair')
+assert(joined.includes('not one of the five habits'), 'load and recovery stay off the five habits')
+assert(joined.includes('repetitive sub-maximal loading'), 'overuse stays the definition')
 assert(joined.includes('volume, intensity, frequency'), 'training load analysis keeps the three words')
 assert(!/fifa|11\+|knäkontroll|knakontroll|nordic|clam shell|valgus|acute:chronic|atfl|orthotic/i.test(joined), 'the lesson does not invent a programme, a drill, or another case')
 assert(!joined.toLowerCase().includes('these meshes'), 'the lesson does not talk about packing')
-assert((joined.match(/Stopping Crime Before It Happens/g) ?? []).length === 1, 'the slide title is not the module name')
+assert(!joined.includes('Stopping Crime Before It Happens'), 'the slide title is not learner copy')
+assert(!/Toolkit|Lesson 2|Detective/.test(joined), 'learn copy does not name the course slot')
 
 assert(PREVENTION_SOURCES.includes('Clinical Sports Medicine by Brukner & Khan'), 'sources name the book by title')
 assert(PREVENTION_SOURCES.includes('Sports Medicine Australia'), 'sources name Sports Medicine Australia')
@@ -127,17 +127,16 @@ assert(mainSrc.includes('PREVENTION_SOURCES'), 'the sources line is wired into L
 
 assert(PREVENTION_QUIZ.length === 10, `quiz is ten steps, got ${PREVENTION_QUIZ.length}`)
 assert(PREVENTION_QUIZ.every((step) => step.kind === 'type'), 'there is no structure-tap question')
+assert(quizAnswerMode(PREVENTION_QUIZ[3]!) === 'type', 'landing and pivoting stays type-it')
 assert(
-  PREVENTION_QUIZ.slice(0, 4).every((step) => !step.choices || step.choices.length === 0),
-  'Q1–Q4 are type-it only',
-)
-assert(
-  PREVENTION_QUIZ.slice(4).every((step) => quizAnswerMode(step) === 'choice' && (step.choices?.length ?? 0) === 3),
-  'Q5–Q10 are tap-only choice questions',
+  PREVENTION_QUIZ.filter((step) => step.id !== 'type-neuromuscular').every(
+    (step) => quizAnswerMode(step) === 'choice' && (step.choices?.length ?? 0) === 3,
+  ),
+  'the other nine questions are tap-only choices',
 )
 
 const OFFICIAL: Record<string, string> = {
-  'type-toolkit': 'injury prevention',
+  'type-safety': 'prevention',
   'type-warmup': 'warm-up and cool-down',
   'type-conditioning': 'strength and conditioning',
   'type-neuromuscular': 'neuromuscular training',
@@ -149,16 +148,16 @@ const OFFICIAL: Record<string, string> = {
   'type-overuse': 'repetitive loading without sufficient recovery',
 }
 const PROMPTS: Record<string, string> = {
-  'type-toolkit': 'Type the Lesson 2 toolkit this module is about.',
-  'type-warmup': 'Type the first Toolkit #3 habit, the one that prepares for activity and finishes it.',
-  'type-conditioning': 'Type the Toolkit #3 training that especially targets the glutes and the shoulders.',
-  'type-neuromuscular': 'Type the Toolkit #3 training that teaches landing and pivoting.',
-  'type-emphasis': 'What should strength and conditioning especially train, according to the lecture?',
+  'type-safety': 'What is the most important job, together with safety?',
+  'type-warmup': 'Which habit prepares for activity and finishes it?',
+  'type-conditioning': 'Which training especially targets the glutes and the shoulders?',
+  'type-neuromuscular': 'Type the training that teaches landing and pivoting.',
+  'type-emphasis': 'What should strength and conditioning especially train?',
   'type-landing': 'What does neuromuscular training teach the athlete?',
-  'type-rest': 'What does the lecture say about rest?',
-  'type-equipment': 'What does the lecture name as proper equipment?',
+  'type-rest': 'What is rest, when you listen to your body?',
+  'type-equipment': 'What counts as proper equipment?',
   'type-load': 'What does training load analysis focus on, in gradual-onset overuse cases?',
-  'type-overuse': 'What is the overuse pattern the lecture describes?',
+  'type-overuse': 'What is the overuse pattern?',
 }
 for (const step of PREVENTION_QUIZ) {
   assert(step.official === OFFICIAL[step.id], `${step.id} official is the mid-length lecture wording, got ${step.official}`)
@@ -167,18 +166,16 @@ for (const step of PREVENTION_QUIZ) {
   assert(preventionTypeMatch(step, step.official), `${step.id} live-matches its official`)
 }
 
-const toolkit = typeStep('type-toolkit')
-assert(preventionTypeMatch(toolkit, 'prevention'), 'prevention is an alias')
-assert(preventionTypeMatch(toolkit, 'toolkit #3'), 'toolkit #3 is an alias')
-assert(preventionTypeMatch(toolkit, 'toolkit 3'), 'toolkit 3 is an alias')
-assert(preventionTypeMatch(toolkit, 'toolkit three'), 'toolkit three is an alias')
-assert(!preventionTypeMatch(toolkit, 'SOAP', 'confirm'), 'SOAP is not this toolkit')
-assert(!preventionTypeMatch(toolkit, 'TOTAPS', 'confirm'), 'TOTAPS is not this toolkit')
-assert(!preventionTypeMatch(toolkit, 'STOP', 'confirm'), 'STOP is not this toolkit')
-assert(preventionTypeReject(toolkit, 'SOAP')?.includes('clinic note'), 'SOAP reveals the other tools')
-assert(preventionTypeReject(toolkit, 'TOTAPS')?.includes('pitch-side'), 'TOTAPS reveals the other tools')
-assert(preventionTypeReject(toolkit, 'STOP')?.includes('on-field safety'), 'STOP reveals the other tools')
-assert(preventionTypeReject(toolkit, 'injury prevention') === null, 'the official name is not a reject')
+const safety = typeStep('type-safety')
+assert(preventionTypeMatch(safety, 'prevention'), 'prevention is the answer')
+assert(!preventionTypeMatch(safety, 'toolkit #3', 'confirm'), 'a toolkit name is not the answer')
+assert(!preventionTypeMatch(safety, 'SOAP', 'confirm'), 'SOAP is not this answer')
+assert(!preventionTypeMatch(safety, 'TOTAPS', 'confirm'), 'TOTAPS is not this answer')
+assert(!preventionTypeMatch(safety, 'STOP', 'confirm'), 'STOP is not this answer')
+assert(preventionTypeReject(safety, 'SOAP')?.includes('clinic note'), 'SOAP reveals the other jobs')
+assert(preventionTypeReject(safety, 'TOTAPS')?.includes('pitch-side'), 'TOTAPS reveals the other jobs')
+assert(preventionTypeReject(safety, 'STOP')?.includes('on-field safety'), 'STOP reveals the other jobs')
+assert(preventionTypeReject(safety, 'prevention') === null, 'the official name is not a reject')
 
 const warmup = typeStep('type-warmup')
 assert(preventionTypeMatch(warmup, 'warmup and cooldown'), 'warmup and cooldown live-matches')
@@ -187,9 +184,9 @@ assert(preventionTypeMatch(warmup, 'proper warm-up and cool-down'), 'the lecture
 assert(preventionTypeMatch(warmup, 'proper warm-up / cool-down'), 'the slash form live-matches')
 assert(!preventionTypeMatch(warmup, 'warm-up', 'confirm'), 'warm-up alone is not enough')
 assert(!preventionTypeMatch(warmup, 'cool-down', 'confirm'), 'cool-down alone is not enough')
-assert(preventionTypeReject(warmup, 'warm-up', 'confirm')?.includes('pairs'), 'warm-up alone reveals the pair')
+assert(preventionTypeReject(warmup, 'warm-up', 'confirm')?.includes('one habit'), 'warm-up alone reveals the pair')
 assert(preventionTypeReject(warmup, 'warm-up', 'live') === null, 'typing warm-up does not flash wrong before cool-down')
-assert(preventionTypeReject(warmup, 'cool-down')?.includes('pairs'), 'cool-down alone reveals the pair')
+assert(preventionTypeReject(warmup, 'cool-down')?.includes('one habit'), 'cool-down alone reveals the pair')
 
 const conditioningStep = typeStep('type-conditioning')
 assert(preventionTypeMatch(conditioningStep, 'strength & conditioning'), 'the ampersand form live-matches')

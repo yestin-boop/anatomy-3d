@@ -63,6 +63,12 @@ export function orderTypeChoices(id: string, choices: readonly string[], officia
   return list
 }
 
+export function choiceIsOfficial(choice: string, official: string): boolean {
+  const picked = normalizeAnswerText(choice)
+  const name = normalizeAnswerText(official)
+  return picked.length > 0 && picked === name
+}
+
 export function gradeTypeChoice(
   choice: string,
   official: string,
