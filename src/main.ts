@@ -42,11 +42,10 @@ import { viewForBoneId, viewForMuscleId, viewForTissueId, type AnatomicalView } 
 import {
   HIP_ATTACHMENTS,
   attachmentMenuLabel,
-  attachmentMeshNames,
   attachmentRegionLabel,
   attachmentRole,
   hipAttachmentById,
-  hipAttachmentForMuscle,
+  hipAttachmentsForMuscle,
   matchAttachmentPrompt,
   promptMode,
   type AttachmentPrompt,
@@ -549,7 +548,7 @@ app.innerHTML = `
           <button type="button" class="mode-card mode-card--span" data-subject="attachments" id="subject-attachments">
             <span class="mode-key">A</span>
             <span class="mode-title">Attachments</span>
-            <span class="mode-sub" id="attachment-count">8 origins · 1 insertion</span>
+            <span class="mode-sub" id="attachment-count">17 origins · 9 insertions</span>
           </button>
         </div>
       </section>
@@ -2092,11 +2091,11 @@ function renderViewPanel(sel: ViewSelection | null): void {
 
   if (sel.kind === 'muscle') {
     const info = getMuscleView(sel.id)
-    const footprint = hipAttachmentForMuscle(sel.id)
     viewDesc.textContent = info?.description ?? sel.displayName
     const parts: string[] = []
-    if (footprint && attachmentRole(footprint) === 'origin') {
-      parts.push(factRow('Origin on this model', footprint.summary))
+    for (const footprint of hipAttachmentsForMuscle(sel.id)) {
+      const kind = attachmentRole(footprint) === 'insertion' ? 'Insertion' : 'Origin'
+      parts.push(factRow(`${kind} on this model`, footprint.summary))
       if (footprint.limit) parts.push(factRow('Packed patch', footprint.limit))
     }
     if (info?.origin) parts.push(factRow('Origin', info.origin))
@@ -2110,7 +2109,7 @@ function renderViewPanel(sel: ViewSelection | null): void {
     const insertion = row ? attachmentRole(row) === 'insertion' : false
     viewDesc.textContent = row?.summary ?? sel.displayName
     const parts: string[] = []
-    if (row) parts.push(factRow(insertion ? 'Ligament' : 'Muscle', row.muscleName))
+    if (row) parts.push(factRow(row.prompts[0]?.ask === 'ligament' ? 'Ligament' : 'Muscle', row.muscleName))
     if (row) parts.push(factRow(insertion ? 'Insertion' : 'Origin', row.siteName))
     if (row?.limit) parts.push(factRow('Packed patch', row.limit))
     viewFacts.innerHTML = parts.join('')
@@ -2149,11 +2148,22 @@ function attachmentsFor(sel: ViewSelection): ViewAttachmentSite[] {
   if (!info) return []
   const side: ViewSide = sel.side ?? 'r'
   const sites = info.sitesForSide(side)
-  if (!hipAttachmentForMuscle(sel.id)) return sites
+  const footprints = hipAttachmentsForMuscle(sel.id)
+  if (footprints.length === 0) return sites
   return sites.filter((site) => {
-    if (site.kind !== 'origin') return true
-    const replaced = site.boneMeshes.every((name) => name === 'sacrum' || name.startsWith('hip_'))
-    return !replaced
+    // The hip slice replaces the ischial/iliac origin marker only; a second
+    // origin on another bone (short head of biceps femoris) keeps its marker.
+    if (site.kind === 'origin' && site.boneMeshes.every((name) => name === 'sacrum' || name.startsWith('hip_'))) {
+      return false
+    }
+    // A packed footprint replaces the marker sites of its kind when it covers
+    // every site of that kind (both gastrocnemius heads, one supraspinatus
+    // origin). A single part footprint (acromial deltoid) leaves the other
+    // parts' markers in place.
+    const rows = footprints.filter((row) => attachmentRole(row) === site.kind)
+    if (rows.length === 0) return true
+    const sitesOfKind = sites.filter((item) => item.kind === site.kind)
+    return rows.length < sitesOfKind.length
   })
 }
 
@@ -2169,10 +2179,10 @@ function footprintLabelsFor(sel: ViewSelection): { meshNames: string[]; text: st
     return [labelFor(row, meshesToFrame(sel))]
   }
   if (sel.kind !== 'muscle') return []
-  const row = hipAttachmentForMuscle(sel.id)
-  if (!row || attachmentRole(row) !== 'origin') return []
-  const names = row.meshNames.filter((name) => !sel.side || meshSide(name) === sel.side)
-  return [labelFor(row, names.length > 0 ? [...names] : [...row.meshNames])]
+  return hipAttachmentsForMuscle(sel.id).map((row) => {
+    const names = row.meshNames.filter((name) => !sel.side || meshSide(name) === sel.side)
+    return labelFor(row, names.length > 0 ? [...names] : [...row.meshNames])
+  })
 }
 
 function applyViewSelection(sel: ViewSelection | null): void {
@@ -2198,8 +2208,7 @@ function selectionKey(sel: { id: string; side: ViewSide | null }): string {
 function meshesToFrame(sel: ViewSelection): string[] {
   let names = sel.meshNames
   if (sel.kind === 'muscle') {
-    const row = hipAttachmentForMuscle(sel.id)
-    if (row && attachmentRole(row) === 'origin') names = [...names, ...row.meshNames]
+    for (const row of hipAttachmentsForMuscle(sel.id)) names = [...names, ...row.meshNames]
   }
   if (!sel.side) return names
   const same = names.filter((n) => meshSide(n) === sel.side || meshSide(n) === null)
@@ -2303,7 +2312,10 @@ function applyViewDisplay(): void {
 /** Attachments with nothing picked frames the packed hip origins, one side. */
 function framePackedHipOrigins(face: AnatomicalView = 'lateral'): void {
   syncFramingInsetsNow()
-  scene.frameViewSelection(attachmentMeshNames(), face)
+  const hipMeshes = HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'HIP').flatMap((row) => [
+    ...row.meshNames,
+  ])
+  scene.frameViewSelection(hipMeshes, face)
   scheduleFramingSync()
 }
 
