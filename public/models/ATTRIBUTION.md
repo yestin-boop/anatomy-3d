@@ -657,8 +657,11 @@ clear gap or shelf in profile — lateral head of gastrocnemius origin, biceps
 femoris insertion, and supraspinatus insertion — were then re-seated with a
 local rigid registration of the patch itself onto its packed bone (mean
 patch-to-bone distance after: 0.2, 0.6, and 0.3 mm) and a 0.8 mm offset.
-Quadriceps femoris and semitendinosus insertions checked at 0.8 and 1.2 mm
-and were left as they were.
+Quadriceps femoris insertion (base of patella) and semimembranosus insertion
+(medial condyle of tibia) were then re-seated the same way after their side
+views still showed a projecting slab / sticking-out islands (mean after:
+0.2 and 0.1 mm, 0.8 mm offset). Semitendinosus insertion checked at 1.2 mm,
+only slightly off at its lower end, and was left as it was.
 
 Not packed: sartorius and gracilis insertions (their pes anserinus strips
 overlap the semitendinosus strip), soleus origin (the Z-Anatomy patch is the
