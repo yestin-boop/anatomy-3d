@@ -652,7 +652,13 @@ insertion 1.2 mm, semimembranosus insertion 1.2 mm, biceps femoris insertion
 infraspinatus origin 0.5 mm, teres minor origin 0.3 mm, subscapularis origin
 0.4 mm, acromial deltoid origin 0.9 mm, supraspinatus insertion 5.4 mm,
 subscapularis insertion 4.0 mm, deltoid insertion 0.2 mm. After projection
-every film sits about 1.6 mm off its bone.
+every film sits about 1.6 mm off its bone. Three films that still showed a
+clear gap or shelf in profile — lateral head of gastrocnemius origin, biceps
+femoris insertion, and supraspinatus insertion — were then re-seated with a
+local rigid registration of the patch itself onto its packed bone (mean
+patch-to-bone distance after: 0.2, 0.6, and 0.3 mm) and a 0.8 mm offset.
+Quadriceps femoris and semitendinosus insertions checked at 0.8 and 1.2 mm
+and were left as they were.
 
 Not packed: sartorius and gracilis insertions (their pes anserinus strips
 overlap the semitendinosus strip), soleus origin (the Z-Anatomy patch is the
