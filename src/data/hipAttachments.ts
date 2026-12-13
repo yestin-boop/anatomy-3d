@@ -5,10 +5,16 @@ import type { AnatomicalView } from './anatomicalViews'
  * Packed attachment footprints.
  *
  * The hip set is eight Z-Anatomy origin patches (Startup.blend, CC BY-SA 4.0),
- * already seated on the packed BodyParts3D hip. The knee set is the patellar
- * ligament insertion on the tibial tuberosity, both sides, already seated on
- * the packed tibia. This file does not invent bone-part solids. Rectus femoris,
- * tensor fasciae latae, adductor magnus, and the other knee patches stay out.
+ * seated on the packed BodyParts3D hip, plus the patellar ligament insertion
+ * on the tibial tuberosity. The knee and shoulder sets below are the same
+ * honest source: Z-Anatomy origin (.ol/.or) and insertion (.el/.er) patches,
+ * seated flush on the packed femur, tibia, fibula, patella, scapula, and
+ * humerus. This file does not invent bone-part solids. Rectus femoris,
+ * tensor fasciae latae, and adductor magnus stay out, as do the sartorius and
+ * gracilis pes anserinus strips (they overlap the semitendinosus strip), the
+ * soleus origin (the patch is the fibular part only), and the infraspinatus
+ * and teres minor insertions (their greater-tubercle facets sit under the
+ * supraspinatus patch).
  *
  * Type-it stays inside the bone-name band. The longest bone name the bone
  * drill already asks a learner to type is "intermediate cuneiform" (22
@@ -58,6 +64,8 @@ export type HipAttachment = {
   meshNames: readonly string[]
   /** Existing muscle meshes shown with the footprint in View. */
   muscleMeshes: readonly string[]
+  /** Packed bone meshes this footprint sits on, left then right. */
+  boneMeshes?: readonly string[]
   view: AnatomicalView
   /** One study sentence. English only. */
   summary: string
@@ -107,6 +115,73 @@ const ASIS_CHOICES = [
   'anterior superior iliac spine',
   'iliac fossa',
   'posterior ilium',
+] as const
+
+
+const GASTROC_HEAD_CHOICES = [
+  'medial head of gastrocnemius',
+  'lateral head of gastrocnemius',
+  'plantaris',
+] as const
+
+const GASTROC_LAT_CHOICES = [
+  'lateral head of gastrocnemius',
+  'medial head of gastrocnemius',
+  'plantaris',
+] as const
+
+const FEMORAL_CONDYLE_CHOICES = [
+  'medial condyle of femur',
+  'lateral condyle of femur',
+  'lateral supracondylar line',
+] as const
+
+const FEMORAL_CONDYLE_LAT_CHOICES = [
+  'lateral condyle of femur',
+  'medial condyle of femur',
+  'lateral supracondylar line',
+] as const
+
+const SUPRACONDYLAR_CHOICES = [
+  'lateral supracondylar line',
+  'lateral condyle of femur',
+  'medial condyle of femur',
+] as const
+
+const TIBIAL_CONDYLE_CHOICES = [
+  'medial condyle of tibia',
+  'pes anserinus',
+  'posterior surface of tibia',
+] as const
+
+const POSTERIOR_TIBIA_CHOICES = [
+  'posterior surface of tibia',
+  'medial condyle of tibia',
+  'pes anserinus',
+] as const
+
+const SCAPULAR_BORDER_CHOICES = [
+  'lateral border of scapula',
+  'supraspinous fossa',
+  'infraspinous fossa',
+] as const
+
+const DELTOID_PART_CHOICES = [
+  'acromial part of deltoid',
+  'clavicular part of deltoid',
+  'spinal part of deltoid',
+] as const
+
+const GREATER_TUBERCLE_CHOICES = [
+  'greater tubercle of humerus',
+  'lesser tubercle of humerus',
+  'deltoid tuberosity',
+] as const
+
+const LESSER_TUBERCLE_CHOICES = [
+  'lesser tubercle of humerus',
+  'greater tubercle of humerus',
+  'deltoid tuberosity',
 ] as const
 
 export const HIP_ATTACHMENTS: readonly HipAttachment[] = [
@@ -337,10 +412,300 @@ export const HIP_ATTACHMENTS: readonly HipAttachment[] = [
       ),
     ],
   },
+
+  // ——— knee ———
+  {
+    id: 'gastrocnemius_medial',
+    muscleId: 'gastrocnemius',
+    muscleName: 'medial head of gastrocnemius',
+    siteName: 'medial condyle of femur',
+    regionLabel: 'KNEE',
+    meshNames: ['origin_gastroc_med_l', 'origin_gastroc_med_r'],
+    muscleMeshes: ['gastroc_med_l', 'gastroc_med_r'],
+    boneMeshes: ['femur_l', 'femur_r'],
+    view: 'posterior',
+    summary: 'Origin of the medial head of gastrocnemius on the medial condyle of the femur.',
+    prompts: [
+      prompt('muscle', 'medial head of gastrocnemius', ['medial head of gastrocnemius', 'medial head of the gastrocnemius'], 'medial head of gastrocnemius · inner calf head behind the knee', GASTROC_HEAD_CHOICES),
+      prompt('site', 'medial condyle of femur', ['medial condyle of femur', 'medial condyle of the femur', 'medial femoral condyle'], 'medial condyle of femur · back of the inner knee', FEMORAL_CONDYLE_CHOICES),
+    ],
+  },
+  {
+    id: 'gastrocnemius_lateral',
+    muscleId: 'gastrocnemius',
+    muscleName: 'lateral head of gastrocnemius',
+    siteName: 'lateral condyle of femur',
+    regionLabel: 'KNEE',
+    meshNames: ['origin_gastroc_lat_l', 'origin_gastroc_lat_r'],
+    muscleMeshes: ['gastroc_lat_l', 'gastroc_lat_r'],
+    boneMeshes: ['femur_l', 'femur_r'],
+    view: 'posterior',
+    summary: 'Origin of the lateral head of gastrocnemius on the lateral condyle of the femur.',
+    prompts: [
+      prompt('muscle', 'lateral head of gastrocnemius', ['lateral head of gastrocnemius', 'lateral head of the gastrocnemius'], 'lateral head of gastrocnemius · outer calf head behind the knee', GASTROC_LAT_CHOICES),
+      prompt('site', 'lateral condyle of femur', ['lateral condyle of femur', 'lateral condyle of the femur', 'lateral femoral condyle'], 'lateral condyle of femur · back of the outer knee', FEMORAL_CONDYLE_LAT_CHOICES),
+    ],
+  },
+  {
+    id: 'plantaris',
+    muscleId: 'plantaris',
+    muscleName: 'plantaris',
+    siteName: 'lateral supracondylar line',
+    regionLabel: 'KNEE',
+    meshNames: ['origin_plantaris_l', 'origin_plantaris_r'],
+    muscleMeshes: ['plantaris_l', 'plantaris_r'],
+    boneMeshes: ['femur_l', 'femur_r'],
+    view: 'posterior',
+    summary: 'Origin of plantaris on the lateral supracondylar line of the femur.',
+    prompts: [
+      prompt('muscle', 'plantaris', ['plantaris', 'plantaris muscle'], 'plantaris · small muscle above the lateral calf head'),
+      prompt('site', 'lateral supracondylar line', ['lateral supracondylar line', 'lateral supracondylar ridge'], 'lateral supracondylar line · ridge above the lateral condyle', SUPRACONDYLAR_CHOICES),
+    ],
+  },
+  {
+    id: 'patellar_ligament_origin',
+    muscleId: 'patellar_ligament',
+    muscleName: 'patellar ligament',
+    siteName: 'apex of patella',
+    regionLabel: 'KNEE',
+    meshNames: ['origin_patellar_ligament_l', 'origin_patellar_ligament_r'],
+    muscleMeshes: [],
+    boneMeshes: ['patella_l', 'patella_r'],
+    view: 'anterior',
+    summary: 'Origin of the patellar ligament on the apex of the patella.',
+    prompts: [
+      prompt('ligament', 'patellar ligament', ['patellar ligament', 'the patellar ligament'], 'patellar ligament · from the patella to the tibial tuberosity'),
+      prompt('site', 'apex of patella', ['apex of patella', 'apex of the patella', 'patellar apex'], 'apex of patella · pointed lower end of the kneecap'),
+    ],
+  },
+  {
+    id: 'quadriceps_femoris_insertion',
+    muscleId: 'quadriceps_femoris',
+    muscleName: 'quadriceps femoris',
+    siteName: 'base of patella',
+    role: 'insertion',
+    regionLabel: 'KNEE',
+    meshNames: ['insertion_quadriceps_l', 'insertion_quadriceps_r'],
+    muscleMeshes: ['rectus_fem_l', 'rectus_fem_r'],
+    boneMeshes: ['patella_l', 'patella_r'],
+    view: 'anterior',
+    summary: 'Insertion of quadriceps femoris on the base of the patella.',
+    prompts: [
+      prompt('muscle', 'quadriceps femoris', ['quadriceps femoris', 'quadriceps', 'quadriceps femoris muscle'], 'quadriceps femoris · four-headed front thigh muscle'),
+      prompt('site', 'base of patella', ['base of patella', 'base of the patella', 'patellar base'], 'base of patella · broad upper end of the kneecap'),
+    ],
+  },
+  {
+    id: 'semitendinosus_insertion',
+    muscleId: 'semitendinosus',
+    muscleName: 'semitendinosus',
+    siteName: 'pes anserinus',
+    role: 'insertion',
+    regionLabel: 'KNEE',
+    meshNames: ['insertion_semitend_l', 'insertion_semitend_r'],
+    muscleMeshes: ['semitend_l', 'semitend_r'],
+    boneMeshes: ['tibia_l', 'tibia_r'],
+    view: 'anterior-medial',
+    summary: 'Insertion of semitendinosus on the pes anserinus of the tibia.',
+    limit: 'Sartorius and gracilis insert on the same pes anserinus area. Their strips are not packed.',
+    prompts: [
+      prompt('muscle', 'semitendinosus', ['semitendinosus', 'semitendinosus muscle'], 'semitendinosus · medial hamstring with a long tendon'),
+      prompt('site', 'pes anserinus', ['pes anserinus', 'pes anserine'], 'pes anserinus · goose-foot tendons on the inner tibia'),
+    ],
+  },
+  {
+    id: 'semimembranosus_insertion',
+    muscleId: 'semimembranosus',
+    muscleName: 'semimembranosus',
+    siteName: 'medial condyle of tibia',
+    role: 'insertion',
+    regionLabel: 'KNEE',
+    meshNames: ['insertion_semimemb_l', 'insertion_semimemb_r'],
+    muscleMeshes: ['semimemb_l', 'semimemb_r'],
+    boneMeshes: ['tibia_l', 'tibia_r'],
+    view: 'posterior',
+    summary: 'Insertion of semimembranosus on the medial condyle of the tibia.',
+    prompts: [
+      prompt('muscle', 'semimembranosus', ['semimembranosus', 'semimembranosus muscle'], 'semimembranosus · deep medial hamstring'),
+      prompt('site', 'medial condyle of tibia', ['medial condyle of tibia', 'medial condyle of the tibia', 'medial tibial condyle'], 'medial condyle of tibia · back of the inner tibial plateau', TIBIAL_CONDYLE_CHOICES),
+    ],
+  },
+  {
+    id: 'biceps_femoris_insertion',
+    muscleId: 'biceps_femoris',
+    muscleName: 'biceps femoris',
+    siteName: 'head of fibula',
+    role: 'insertion',
+    regionLabel: 'KNEE',
+    meshNames: ['insertion_bf_l', 'insertion_bf_r'],
+    muscleMeshes: ['bf_long_l', 'bf_long_r', 'bf_short_l', 'bf_short_r'],
+    boneMeshes: ['fibula_l', 'fibula_r'],
+    view: 'posterior-lateral',
+    summary: 'Insertion of biceps femoris on the head of the fibula.',
+    prompts: [
+      prompt('muscle', 'biceps femoris', ['biceps femoris', 'biceps femoris muscle'], 'biceps femoris · lateral hamstring'),
+      prompt('site', 'head of fibula', ['head of fibula', 'head of the fibula', 'fibular head'], 'head of fibula · top of the thin outer leg bone'),
+    ],
+  },
+  {
+    id: 'popliteus_insertion',
+    muscleId: 'popliteus',
+    muscleName: 'popliteus',
+    siteName: 'posterior surface of tibia',
+    role: 'insertion',
+    regionLabel: 'KNEE',
+    meshNames: ['insertion_popliteus_l', 'insertion_popliteus_r'],
+    muscleMeshes: ['popliteus_l', 'popliteus_r'],
+    boneMeshes: ['tibia_l', 'tibia_r'],
+    view: 'posterior',
+    summary: 'Insertion of popliteus on the posterior surface of the tibia, above the soleal line.',
+    prompts: [
+      prompt('muscle', 'popliteus', ['popliteus', 'popliteus muscle'], 'popliteus · unlocks the extended knee'),
+      prompt('site', 'posterior surface of tibia', ['posterior surface of tibia', 'posterior surface of the tibia', 'posterior tibia'], 'posterior surface of tibia · back of the upper tibia', POSTERIOR_TIBIA_CHOICES),
+    ],
+  },
+  // ——— shoulder ———
+  {
+    id: 'supraspinatus_origin',
+    muscleId: 'supraspinatus',
+    muscleName: 'supraspinatus',
+    siteName: 'supraspinous fossa',
+    regionLabel: 'SHOULDER',
+    meshNames: ['origin_supraspinatus_l', 'origin_supraspinatus_r'],
+    muscleMeshes: ['supra_l', 'supra_r'],
+    boneMeshes: ['scapula_l', 'scapula_r'],
+    view: 'posterior',
+    summary: 'Origin of supraspinatus on the supraspinous fossa of the scapula.',
+    prompts: [
+      prompt('muscle', 'supraspinatus', ['supraspinatus', 'supraspinatus muscle'], 'supraspinatus · rotator cuff above the scapular spine'),
+      prompt('site', 'supraspinous fossa', ['supraspinous fossa', 'supraspinous fossa of scapula'], 'supraspinous fossa · hollow above the scapular spine'),
+    ],
+  },
+  {
+    id: 'infraspinatus_origin',
+    muscleId: 'infraspinatus',
+    muscleName: 'infraspinatus',
+    siteName: 'infraspinous fossa',
+    regionLabel: 'SHOULDER',
+    meshNames: ['origin_infraspinatus_l', 'origin_infraspinatus_r'],
+    muscleMeshes: ['infra_l', 'infra_r'],
+    boneMeshes: ['scapula_l', 'scapula_r'],
+    view: 'posterior',
+    summary: 'Origin of infraspinatus on the infraspinous fossa of the scapula.',
+    prompts: [
+      prompt('muscle', 'infraspinatus', ['infraspinatus', 'infraspinatus muscle'], 'infraspinatus · rotator cuff below the scapular spine'),
+      prompt('site', 'infraspinous fossa', ['infraspinous fossa', 'infraspinous fossa of scapula'], 'infraspinous fossa · hollow below the scapular spine'),
+    ],
+  },
+  {
+    id: 'teres_minor_origin',
+    muscleId: 'teres_minor',
+    muscleName: 'teres minor',
+    siteName: 'lateral border of scapula',
+    regionLabel: 'SHOULDER',
+    meshNames: ['origin_teres_minor_l', 'origin_teres_minor_r'],
+    muscleMeshes: ['teres_min_l', 'teres_min_r'],
+    boneMeshes: ['scapula_l', 'scapula_r'],
+    view: 'posterior',
+    summary: 'Origin of teres minor on the lateral border of the scapula.',
+    prompts: [
+      prompt('muscle', 'teres minor', ['teres minor', 'teres minor muscle'], 'teres minor · narrow rotator-cuff muscle'),
+      prompt('site', 'lateral border of scapula', ['lateral border of scapula', 'lateral border of the scapula', 'lateral scapular border'], 'lateral border of scapula · outer edge of the shoulder blade', SCAPULAR_BORDER_CHOICES),
+    ],
+  },
+  {
+    id: 'subscapularis_origin',
+    muscleId: 'subscapularis',
+    muscleName: 'subscapularis',
+    siteName: 'subscapular fossa',
+    regionLabel: 'SHOULDER',
+    meshNames: ['origin_subscapularis_l', 'origin_subscapularis_r'],
+    muscleMeshes: ['subscap_l', 'subscap_r'],
+    boneMeshes: ['scapula_l', 'scapula_r'],
+    view: 'anterior',
+    summary: 'Origin of subscapularis on the subscapular fossa of the scapula.',
+    prompts: [
+      prompt('muscle', 'subscapularis', ['subscapularis', 'subscapularis muscle'], 'subscapularis · rotator cuff on the rib side of the scapula'),
+      prompt('site', 'subscapular fossa', ['subscapular fossa', 'subscapular fossa of scapula'], 'subscapular fossa · rib-side surface of the shoulder blade'),
+    ],
+  },
+  {
+    id: 'deltoid_acromial_origin',
+    muscleId: 'deltoid',
+    muscleName: 'acromial part of deltoid',
+    siteName: 'acromion',
+    regionLabel: 'SHOULDER',
+    meshNames: ['origin_deltoid_acromial_l', 'origin_deltoid_acromial_r'],
+    muscleMeshes: ['delt_acro_l', 'delt_acro_r'],
+    boneMeshes: ['scapula_l', 'scapula_r'],
+    view: 'lateral',
+    summary: 'Origin of the acromial part of deltoid on the acromion.',
+    limit: 'This highlight is the acromial part only. The clavicular and spinal parts are not packed.',
+    prompts: [
+      prompt('muscle', 'acromial part of deltoid', ['acromial part of deltoid', 'acromial part of the deltoid', 'middle deltoid'], 'acromial part of deltoid · middle shoulder cap', DELTOID_PART_CHOICES),
+      prompt('site', 'acromion', ['acromion'], 'acromion · bony tip of the shoulder'),
+    ],
+  },
+  {
+    id: 'supraspinatus_insertion',
+    muscleId: 'supraspinatus',
+    muscleName: 'supraspinatus',
+    siteName: 'greater tubercle of humerus',
+    role: 'insertion',
+    regionLabel: 'SHOULDER',
+    meshNames: ['insertion_supraspinatus_l', 'insertion_supraspinatus_r'],
+    muscleMeshes: ['supra_l', 'supra_r'],
+    boneMeshes: ['humerus_l', 'humerus_r'],
+    view: 'lateral',
+    summary: 'Insertion of supraspinatus on the greater tubercle of the humerus.',
+    prompts: [
+      prompt('muscle', 'supraspinatus', ['supraspinatus', 'supraspinatus muscle'], 'supraspinatus · rotator cuff above the scapular spine'),
+      prompt('site', 'greater tubercle of humerus', ['greater tubercle of humerus', 'greater tubercle of the humerus', 'greater tuberosity'], 'greater tubercle of humerus · outer top of the arm bone', GREATER_TUBERCLE_CHOICES),
+    ],
+  },
+  {
+    id: 'subscapularis_insertion',
+    muscleId: 'subscapularis',
+    muscleName: 'subscapularis',
+    siteName: 'lesser tubercle of humerus',
+    role: 'insertion',
+    regionLabel: 'SHOULDER',
+    meshNames: ['insertion_subscapularis_l', 'insertion_subscapularis_r'],
+    muscleMeshes: ['subscap_l', 'subscap_r'],
+    boneMeshes: ['humerus_l', 'humerus_r'],
+    view: 'anterior',
+    summary: 'Insertion of subscapularis on the lesser tubercle of the humerus.',
+    prompts: [
+      prompt('muscle', 'subscapularis', ['subscapularis', 'subscapularis muscle'], 'subscapularis · rotator cuff on the rib side of the scapula'),
+      prompt('site', 'lesser tubercle of humerus', ['lesser tubercle of humerus', 'lesser tubercle of the humerus', 'lesser tuberosity'], 'lesser tubercle of humerus · front top of the arm bone', LESSER_TUBERCLE_CHOICES),
+    ],
+  },
+  {
+    id: 'deltoid_insertion',
+    muscleId: 'deltoid',
+    muscleName: 'deltoid',
+    siteName: 'deltoid tuberosity',
+    role: 'insertion',
+    regionLabel: 'SHOULDER',
+    meshNames: ['insertion_deltoid_l', 'insertion_deltoid_r'],
+    muscleMeshes: ['delt_clav_l', 'delt_clav_r', 'delt_acro_l', 'delt_acro_r', 'delt_spin_l', 'delt_spin_r'],
+    boneMeshes: ['humerus_l', 'humerus_r'],
+    view: 'lateral',
+    summary: 'Insertion of deltoid on the deltoid tuberosity of the humerus.',
+    prompts: [
+      prompt('muscle', 'deltoid', ['deltoid', 'deltoid muscle'], 'deltoid · shoulder cap'),
+      prompt('site', 'deltoid tuberosity', ['deltoid tuberosity', 'deltoid tubercle'], 'deltoid tuberosity · rough patch mid-arm'),
+    ],
+  },
 ]
 
 const BY_ID = new Map(HIP_ATTACHMENTS.map((row) => [row.id, row]))
-const BY_MUSCLE = new Map(HIP_ATTACHMENTS.map((row) => [row.muscleId, row]))
+const BY_MUSCLE = new Map<string, HipAttachment[]>()
+for (const row of HIP_ATTACHMENTS) {
+  const rows = BY_MUSCLE.get(row.muscleId) ?? []
+  rows.push(row)
+  BY_MUSCLE.set(row.muscleId, rows)
+}
 const BY_MESH = new Map<string, HipAttachment>()
 for (const row of HIP_ATTACHMENTS) {
   for (const name of row.meshNames) BY_MESH.set(name, row)
@@ -350,9 +715,15 @@ export function hipAttachmentById(id: string): HipAttachment | undefined {
   return BY_ID.get(id)
 }
 
-/** The packed origin for a playable muscle, when this slice has one. */
+/** Every packed footprint for a playable muscle: origin and insertion rows. */
+export function hipAttachmentsForMuscle(muscleId: string): readonly HipAttachment[] {
+  return BY_MUSCLE.get(muscleId) ?? []
+}
+
+/** The first packed footprint for a playable muscle, origin rows first. */
 export function hipAttachmentForMuscle(muscleId: string): HipAttachment | undefined {
-  return BY_MUSCLE.get(muscleId)
+  const rows = hipAttachmentsForMuscle(muscleId)
+  return rows.find((row) => attachmentRole(row) === 'origin') ?? rows[0]
 }
 
 export function hipAttachmentForMesh(meshName: string): HipAttachment | undefined {

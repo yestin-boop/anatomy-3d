@@ -628,3 +628,70 @@ collateral ligament.
 
 Licence: CC BY-SA 4.0. Credit: BodyParts3D © DBCLS, CC BY 4.0; Z-Anatomy by
 Gauthier Kervyn, CC BY-SA 4.0; this derivative CC BY-SA 4.0.
+
+## Knee and shoulder footprints (2026-12-13)
+
+Seventeen more attachment footprints, both sides (34 meshes), from the same
+Z-Anatomy `Startup.blend` (CC BY-SA 4.0) origin (`.ol`/`.or`) and insertion
+(`.el`/`.er`) patches as the hip slice. Each patch was exported in the blend's
+own world frame, converted metres × 1000 with the same axes, then seated with
+a per-bone rigid registration (scale stayed 1) of the Z-Anatomy parent bone
+onto the packed BodyParts3D bone. The left side was registered; the right
+side uses the mirrored registration, so pairs stay symmetric. The seated
+patches were subdivided and closest-point projected onto the packed bone,
+then offset 1.6 mm along the outward bone normal. The files packed here are
+single-sided smooth display films in the app millimetre frame; runtime still
+applies `rotation.x = −π/2` only. Origins paint violet, insertions teal.
+No bone was split and no region was painted by hand.
+
+Seat check, patch vertices to packed bone before projection (mean, left):
+gastrocnemius medial head 2.7 mm, lateral head 5.9 mm, plantaris 1.8 mm,
+patellar ligament origin 0.7 mm, quadriceps insertion 0.8 mm, semitendinosus
+insertion 1.2 mm, semimembranosus insertion 1.2 mm, biceps femoris insertion
+2.1 mm, popliteus insertion 0.9 mm, supraspinatus origin 0.5 mm,
+infraspinatus origin 0.5 mm, teres minor origin 0.3 mm, subscapularis origin
+0.4 mm, acromial deltoid origin 0.9 mm, supraspinatus insertion 5.4 mm,
+subscapularis insertion 4.0 mm, deltoid insertion 0.2 mm. After projection
+every film sits about 1.6 mm off its bone. Three films that still showed a
+clear gap or shelf in profile — lateral head of gastrocnemius origin, biceps
+femoris insertion, and supraspinatus insertion — were then re-seated with a
+local rigid registration of the patch itself onto its packed bone (mean
+patch-to-bone distance after: 0.2, 0.6, and 0.3 mm) and a 0.8 mm offset.
+Quadriceps femoris insertion (base of patella) and semimembranosus insertion
+(medial condyle of tibia) were then re-seated the same way after their side
+views still showed a projecting slab / sticking-out islands (mean after:
+0.2 and 0.1 mm, 0.8 mm offset). Semitendinosus insertion checked at 1.2 mm,
+only slightly off at its lower end, and was left as it was.
+
+Not packed: sartorius and gracilis insertions (their pes anserinus strips
+overlap the semitendinosus strip), soleus origin (the Z-Anatomy patch is the
+fibular part only, without the tibial soleal line), infraspinatus and teres
+minor insertions (their greater-tubercle facets sit under the supraspinatus
+patch), teres major origin, the clavicular and spinal deltoid origins, and
+the small coracoid, supraglenoid, and infraglenoid origins of
+coracobrachialis, long head of biceps brachii, and long head of triceps
+brachii. The existing hip origins and the patellar ligament insertion on the
+tibial tuberosity were not moved.
+
+| GLB (left / right) | Structure | Site highlighted |
+| --- | --- | --- |
+| `extra/attachments/origin_gastroc_med_l/r` | medial head of gastrocnemius | medial condyle of femur (origin) |
+| `extra/attachments/origin_gastroc_lat_l/r` | lateral head of gastrocnemius | lateral condyle of femur (origin) |
+| `extra/attachments/origin_plantaris_l/r` | plantaris | lateral supracondylar line (origin) |
+| `extra/attachments/origin_patellar_ligament_l/r` | patellar ligament | apex of patella (origin) |
+| `extra/attachments/insertion_quadriceps_l/r` | quadriceps femoris | base of patella (insertion) |
+| `extra/attachments/insertion_semitend_l/r` | semitendinosus | pes anserinus (insertion) |
+| `extra/attachments/insertion_semimemb_l/r` | semimembranosus | medial condyle of tibia (insertion) |
+| `extra/attachments/insertion_bf_l/r` | biceps femoris | head of fibula (insertion) |
+| `extra/attachments/insertion_popliteus_l/r` | popliteus | posterior surface of tibia (insertion) |
+| `extra/attachments/origin_supraspinatus_l/r` | supraspinatus | supraspinous fossa (origin) |
+| `extra/attachments/origin_infraspinatus_l/r` | infraspinatus | infraspinous fossa (origin) |
+| `extra/attachments/origin_teres_minor_l/r` | teres minor | lateral border of scapula (origin) |
+| `extra/attachments/origin_subscapularis_l/r` | subscapularis | subscapular fossa (origin) |
+| `extra/attachments/origin_deltoid_acromial_l/r` | acromial part of deltoid | acromion (origin) |
+| `extra/attachments/insertion_supraspinatus_l/r` | supraspinatus | greater tubercle of humerus (insertion) |
+| `extra/attachments/insertion_subscapularis_l/r` | subscapularis | lesser tubercle of humerus (insertion) |
+| `extra/attachments/insertion_deltoid_l/r` | deltoid | deltoid tuberosity (insertion) |
+
+Licence: CC BY-SA 4.0. Credit: BodyParts3D © DBCLS, CC BY 4.0; Z-Anatomy by
+Gauthier Kervyn, CC BY-SA 4.0; this derivative CC BY-SA 4.0.
