@@ -1,6 +1,7 @@
 /**
- * Hip origin footprints: the approved 16-mesh pack, English names, and
- * the same type-it / tap-only split the bone drill already uses.
+ * Attachment footprints: the hip origin pack, the patellar ligament
+ * insertion, and the knee and shoulder sets. English names, and the same
+ * type-it / tap-only split the bone drill already uses.
  * Run: npm test
  */
 import { readFileSync } from 'node:fs'
@@ -19,6 +20,8 @@ import {
   attachmentRole,
   hideOppositePatellar,
   hipAttachmentById,
+  hipAttachmentsForMuscle,
+  attachmentRegionLabel,
   matchAttachmentPrompt,
   originPaintForMesh,
 } from '../src/data/hipAttachments.ts'
@@ -79,10 +82,14 @@ const EXPECTED: Record<string, { muscle: string; site: string }> = {
   gluteus_minimus: { muscle: 'gluteus minimus', site: 'gluteal surface of ilium' },
 }
 
-assert(HIP_ATTACHMENTS.length === 9, `expected 9 attachments, got ${HIP_ATTACHMENTS.length}`)
-assert(attachmentMeshNames().length === 18, 'expected 18 attachment meshes')
-assert(HIP_ATTACHMENTS.filter((row) => attachmentRole(row) === 'origin').length === 8, 'the 8 hip origins stay')
-assert(attachmentMenuLabel() === '8 origins · 1 insertion', 'menu counts origins and the insertion')
+assert(HIP_ATTACHMENTS.length === 26, `expected 26 attachments, got ${HIP_ATTACHMENTS.length}`)
+assert(attachmentMeshNames().length === 52, 'expected 52 attachment meshes')
+assert(HIP_ATTACHMENTS.filter((row) => attachmentRole(row) === 'origin').length === 17, '17 origins')
+assert(HIP_ATTACHMENTS.filter((row) => attachmentRole(row) === 'insertion').length === 9, '9 insertions')
+assert(attachmentMenuLabel() === '17 origins · 9 insertions', 'menu counts origins and insertions')
+assert(HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'HIP').length === 8, 'the 8 hip origins stay')
+assert(HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'KNEE').length === 10, '10 knee footprints')
+assert(HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'SHOULDER').length === 8, '8 shoulder footprints')
 
 const meshNames = attachmentMeshNames()
 assert(new Set(meshNames).size === meshNames.length, 'origin mesh names must be unique')
@@ -128,7 +135,7 @@ const learner = attachmentLearnerText()
 assert(!/fossa iliaca|tuber ischiadicum|musculus|HPHS|AIIS|ASIS/i.test(learner), 'no Latin, course codes, or abbreviations')
 
 const manifest = JSON.parse(readFileSync(join(root, 'public/models/extra/attachments/manifest.json'), 'utf8')) as string[]
-assert(manifest.length === 18, 'manifest lists 18 files')
+assert(manifest.length === 52, 'manifest lists 52 files')
 const manifestBases = manifest.map((path) => path.split('/').pop()?.replace(/\.glb$/, '') ?? '')
 assert(
   manifestBases.every((name) => meshNames.includes(name)) && meshNames.every((name) => manifestBases.includes(name)),
@@ -140,8 +147,10 @@ const hips = {
   r: positionBounds(join(root, 'public/models/extra/hip_r.glb')),
 }
 const margin = 20
-const originNames = meshNames.filter((name) => name.startsWith('origin_'))
-assert(originNames.length === 16, '16 origin meshes')
+const originNames = HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'HIP').flatMap((row) => [
+  ...row.meshNames,
+])
+assert(originNames.length === 16, '16 hip origin meshes')
 for (const name of originNames) {
   const side = name.endsWith('_r') ? 'r' : 'l'
   const box = positionBounds(join(root, `public/models/extra/attachments/${name}.glb`))
@@ -198,6 +207,7 @@ for (const name of Object.keys(insertionHashes)) {
 const attribution = readFileSync(join(root, 'public/models/ATTRIBUTION.md'), 'utf8')
 assert(attribution.includes('Hip origin footprints'), 'attribution section')
 assert(attribution.includes('Patellar ligament insertion'), 'insertion attribution section')
+assert(attribution.includes('Knee and shoulder footprints'), 'knee and shoulder attribution section')
 assert(/CC BY-SA 4\.0/.test(attribution), 'CC BY-SA credit')
 assert(/adductor magnus/i.test(attribution) && /rectus femoris/i.test(attribution), 'exclusions are recorded')
 
@@ -226,7 +236,8 @@ assert(patellar.siteName === 'tibial tuberosity' && patellar.muscleName === 'pat
 assert(attachmentRole(patellar) === 'insertion', 'patellar ligament is an insertion')
 assert(patellar.prompts[0]?.ask === 'ligament' && patellar.prompts[0].choices == null, 'patellar ligament stays type-it')
 assert(patellar.prompts[1]?.official === 'tibial tuberosity' && patellar.prompts[1].choices == null, 'tibial tuberosity stays type-it')
-assert(!/pes anserinus|gastrocnemius|popliteus|plantaris|gerdy|collateral/i.test(learner), 'no other knee patch is taught')
+assert(/pes anserinus/.test(learner) && /gastrocnemius/.test(learner), 'knee patches are taught')
+assert(!/gerdy|collateral/i.test(learner), 'no Gerdy or collateral patch is taught')
 const leftOnly = new Set(['patellar_ligament_i_l'])
 const rightOnly = new Set(['patellar_ligament_i_r'])
 const bothKnees = new Set(['patellar_ligament_i_l', 'patellar_ligament_i_r'])
@@ -252,6 +263,75 @@ assert(!scene.includes('syncItDepthHelpers'), 'the mid-thigh depth helper is gon
 assert(!scene.includes('ghostForFootprint'), 'a selected muscle with a footprint stays highlighted')
 assert(scene.includes("name === 'it_tract_l'") && scene.includes('mat.opacity = 1'), 'the IT tract is solid in Attachments browse')
 assert(/Origin of semitendinosus on the ischial tuberosity/.test(hipAttachmentById('semitendinosus')!.summary), 'semitendinosus is marked as an origin')
+
+
+// Knee and shoulder sets: names, roles, regions, and seat on the packed bone.
+const EXPECTED_NEW: Record<string, { muscle: string; site: string; role: string; region: string }> = {
+  gastrocnemius_medial: { muscle: 'medial head of gastrocnemius', site: 'medial condyle of femur', role: 'origin', region: 'KNEE' },
+  gastrocnemius_lateral: { muscle: 'lateral head of gastrocnemius', site: 'lateral condyle of femur', role: 'origin', region: 'KNEE' },
+  plantaris: { muscle: 'plantaris', site: 'lateral supracondylar line', role: 'origin', region: 'KNEE' },
+  patellar_ligament_origin: { muscle: 'patellar ligament', site: 'apex of patella', role: 'origin', region: 'KNEE' },
+  quadriceps_femoris_insertion: { muscle: 'quadriceps femoris', site: 'base of patella', role: 'insertion', region: 'KNEE' },
+  semitendinosus_insertion: { muscle: 'semitendinosus', site: 'pes anserinus', role: 'insertion', region: 'KNEE' },
+  semimembranosus_insertion: { muscle: 'semimembranosus', site: 'medial condyle of tibia', role: 'insertion', region: 'KNEE' },
+  biceps_femoris_insertion: { muscle: 'biceps femoris', site: 'head of fibula', role: 'insertion', region: 'KNEE' },
+  popliteus_insertion: { muscle: 'popliteus', site: 'posterior surface of tibia', role: 'insertion', region: 'KNEE' },
+  supraspinatus_origin: { muscle: 'supraspinatus', site: 'supraspinous fossa', role: 'origin', region: 'SHOULDER' },
+  infraspinatus_origin: { muscle: 'infraspinatus', site: 'infraspinous fossa', role: 'origin', region: 'SHOULDER' },
+  teres_minor_origin: { muscle: 'teres minor', site: 'lateral border of scapula', role: 'origin', region: 'SHOULDER' },
+  subscapularis_origin: { muscle: 'subscapularis', site: 'subscapular fossa', role: 'origin', region: 'SHOULDER' },
+  deltoid_acromial_origin: { muscle: 'acromial part of deltoid', site: 'acromion', role: 'origin', region: 'SHOULDER' },
+  supraspinatus_insertion: { muscle: 'supraspinatus', site: 'greater tubercle of humerus', role: 'insertion', region: 'SHOULDER' },
+  subscapularis_insertion: { muscle: 'subscapularis', site: 'lesser tubercle of humerus', role: 'insertion', region: 'SHOULDER' },
+  deltoid_insertion: { muscle: 'deltoid', site: 'deltoid tuberosity', role: 'insertion', region: 'SHOULDER' },
+}
+for (const [id, expected] of Object.entries(EXPECTED_NEW)) {
+  const row = hipAttachmentById(id)
+  assert(!!row, `missing ${id}`)
+  if (!row) continue
+  assert(row.muscleName === expected.muscle, `${id} muscle name`)
+  assert(row.siteName === expected.site, `${id} site name`)
+  assert(attachmentRole(row) === expected.role, `${id} is an ${expected.role}`)
+  assert(attachmentRegionLabel(row) === expected.region, `${id} region`)
+  assert(row.meshNames.length === 2 && row.boneMeshes?.length === 2, `${id} both sides and bones`)
+  assert(row.prompts.length === 2, `${id} asks muscle then site`)
+  assert(row.prompts[0]?.official === expected.muscle, `${id} muscle prompt`)
+  assert(row.prompts[1]?.official === expected.site, `${id} site prompt`)
+  for (const item of row.prompts) {
+    const mode = attachmentAnswerMode(item.official)
+    if (mode === 'choice') {
+      assert(item.choices?.includes(item.official) === true, `${item.official} is one of its choices`)
+      assert((item.choices?.length ?? 0) >= 2, `${item.official} has distractors`)
+    } else {
+      assert(item.choices == null, `${item.official} stays type-it`)
+    }
+    assert(matchAttachmentPrompt(item, item.official), `${item.official} matches itself`)
+  }
+  const paint = expected.role === 'insertion' ? INSERTION_PAINT : ORIGIN_PAINT
+  assert(originPaintForMesh(row.meshNames[0]!).color === paint.color, `${id} paint`)
+  for (const [i, name] of row.meshNames.entries()) {
+    const box = positionBounds(join(root, `public/models/extra/attachments/${name}.glb`))
+    const bone = positionBounds(join(root, `public/models/extra/${row.boneMeshes![i]}.glb`))
+    const seat = 12
+    const overlaps =
+      box.min[0] <= bone.max[0] + seat &&
+      box.max[0] >= bone.min[0] - seat &&
+      box.min[1] <= bone.max[1] + seat &&
+      box.max[1] >= bone.min[1] - seat &&
+      box.min[2] <= bone.max[2] + seat &&
+      box.max[2] >= bone.min[2] - seat
+    assert(overlaps, `${name} sits on ${row.boneMeshes![i]} ${JSON.stringify(box)}`)
+    const json = glbJson(join(root, `public/models/extra/attachments/${name}.glb`))
+    assert(json.nodes?.[0]?.name === name, `${name} glb node name`)
+  }
+}
+// One muscle can carry an origin row and an insertion row.
+assert(hipAttachmentsForMuscle('supraspinatus').length === 2, 'supraspinatus origin and insertion')
+assert(hipAttachmentsForMuscle('semitendinosus').length === 2, 'semitendinosus origin and insertion')
+assert(hipAttachmentsForMuscle('gastrocnemius').length === 2, 'both gastrocnemius heads')
+assert(hipAttachmentsForMuscle('deltoid').length === 2, 'deltoid origin part and insertion')
+assert(main.includes('hipAttachmentsForMuscle'), 'View shows every footprint for a muscle')
+assert(!HIP_ATTACHMENTS.some((row) => /soleus|gracilis_insertion|sartorius_insertion/.test(row.id)), 'overlapping and partial patches stay out')
 
 if (failed > 0) {
   console.error(`\n${failed} failed, ${passed} passed`)
