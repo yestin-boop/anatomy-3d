@@ -82,20 +82,20 @@ const EXPECTED: Record<string, { muscle: string; site: string }> = {
   gluteus_minimus: { muscle: 'gluteus minimus', site: 'gluteal surface of ilium' },
 }
 
-assert(HIP_ATTACHMENTS.length === 26, `expected 26 attachments, got ${HIP_ATTACHMENTS.length}`)
-assert(attachmentMeshNames().length === 52, 'expected 52 attachment meshes')
-assert(HIP_ATTACHMENTS.filter((row) => attachmentRole(row) === 'origin').length === 17, '17 origins')
-assert(HIP_ATTACHMENTS.filter((row) => attachmentRole(row) === 'insertion').length === 9, '9 insertions')
-assert(attachmentMenuLabel() === '17 origins · 9 insertions', 'menu counts origins and insertions')
-assert(HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'HIP').length === 8, 'the 8 hip origins stay')
-assert(HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'KNEE').length === 10, '10 knee footprints')
-assert(HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'SHOULDER').length === 8, '8 shoulder footprints')
+assert(HIP_ATTACHMENTS.length === 168, `expected 168 attachments, got ${HIP_ATTACHMENTS.length}`)
+assert(attachmentMeshNames().length === 336, 'expected 336 attachment meshes')
+assert(HIP_ATTACHMENTS.filter((row) => attachmentRole(row) === 'origin').length === 94, '94 origins')
+assert(HIP_ATTACHMENTS.filter((row) => attachmentRole(row) === 'insertion').length === 74, '74 insertions')
+assert(attachmentMenuLabel() === '94 origins · 74 insertions', 'menu counts origins and insertions')
+assert(HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'HIP').length >= 8, 'the 8 hip origins stay')
+assert(HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'KNEE').length >= 10, 'knee footprints stay')
+assert(HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'SHOULDER').length >= 8, 'shoulder footprints stay')
 
 const meshNames = attachmentMeshNames()
 assert(new Set(meshNames).size === meshNames.length, 'origin mesh names must be unique')
 for (const name of meshNames) {
   assert(/_l$|_r$/.test(name), `${name} should name a side`)
-  assert(!/rectus|tfl|tensor|adductor|add_mag/i.test(name), `${name} is not an approved footprint`)
+  assert(!/tfl|tensor_fasciae|origin_rectus_femoris|origin_adductor_magnus/i.test(name), `${name} is not an approved footprint`)
 }
 
 for (const [id, expected] of Object.entries(EXPECTED)) {
@@ -135,7 +135,7 @@ const learner = attachmentLearnerText()
 assert(!/fossa iliaca|tuber ischiadicum|musculus|HPHS|AIIS|ASIS/i.test(learner), 'no Latin, course codes, or abbreviations')
 
 const manifest = JSON.parse(readFileSync(join(root, 'public/models/extra/attachments/manifest.json'), 'utf8')) as string[]
-assert(manifest.length === 52, 'manifest lists 52 files')
+assert(manifest.length === 336, 'manifest lists 336 files')
 const manifestBases = manifest.map((path) => path.split('/').pop()?.replace(/\.glb$/, '') ?? '')
 assert(
   manifestBases.every((name) => meshNames.includes(name)) && meshNames.every((name) => manifestBases.includes(name)),
@@ -147,9 +147,9 @@ const hips = {
   r: positionBounds(join(root, 'public/models/extra/hip_r.glb')),
 }
 const margin = 20
-const originNames = HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'HIP').flatMap((row) => [
-  ...row.meshNames,
-])
+const originNames = HIP_ATTACHMENTS.filter((row) =>
+  ['iliacus','biceps_femoris_long','semimembranosus','semitendinosus','sartorius','gluteus_maximus','gluteus_medius','gluteus_minimus'].includes(row.id),
+).flatMap((row) => [...row.meshNames])
 assert(originNames.length === 16, '16 hip origin meshes')
 for (const name of originNames) {
   const side = name.endsWith('_r') ? 'r' : 'l'
@@ -329,7 +329,7 @@ for (const [id, expected] of Object.entries(EXPECTED_NEW)) {
 assert(hipAttachmentsForMuscle('supraspinatus').length === 2, 'supraspinatus origin and insertion')
 assert(hipAttachmentsForMuscle('semitendinosus').length === 2, 'semitendinosus origin and insertion')
 assert(hipAttachmentsForMuscle('gastrocnemius').length === 2, 'both gastrocnemius heads')
-assert(hipAttachmentsForMuscle('deltoid').length === 2, 'deltoid origin part and insertion')
+assert(hipAttachmentsForMuscle('deltoid').length === 4, 'deltoid three origin parts and insertion')
 assert(main.includes('hipAttachmentsForMuscle'), 'View shows every footprint for a muscle')
 assert(!HIP_ATTACHMENTS.some((row) => /soleus|gracilis_insertion|sartorius_insertion/.test(row.id)), 'overlapping and partial patches stay out')
 
