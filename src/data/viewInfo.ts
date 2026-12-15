@@ -3535,6 +3535,54 @@ export const TISSUE_VIEW: Record<string, TissueViewInfo> = {
     features:
       'It resists varus force at the knee and is part of the posterolateral corner. Mid-substance stands off the bones as a cord across the joint. The packed mesh is View only; there is no new Rehab case.',
   },
+  posterior_talocalcaneal: {
+    id: 'posterior_talocalcaneal',
+    description:
+      'A short band in the posterior talocalcaneal groove, from the posterior process of the talus to the upper surface of the calcaneus. It helps bind the subtalar joint and sits below the posterior talofibular ligament. The mesh is from Open3DModel (CC BY-SA 4.0), already seated on this skeleton.',
+    attachments: 'The posterior process of the talus, to the superior calcaneus in the posterior talocalcaneal groove.',
+    features:
+      'It is one of the posterior bonds of the subtalar joint. It is separate from the posterior talofibular ligament, which runs from the fibula to the talus.',
+  },
+  medial_talocalcaneal: {
+    id: 'medial_talocalcaneal',
+    description:
+      'A short band on the medial side of the subtalar joint, from the medial tubercle of the talus to the medial calcaneus. It lies below the deltoid ligament. The mesh is from Open3DModel (CC BY-SA 4.0), already seated on this skeleton.',
+    attachments: 'The medial tubercle of the posterior process of the talus, to the posterior part of the sustentaculum tali and the adjacent medial calcaneus.',
+    features:
+      'It is a medial bond of the subtalar joint. It is not part of the deltoid ligament, which fans from the medial malleolus.',
+  },
+  ischiofemoral: {
+    id: 'ischiofemoral',
+    description:
+      'A band on the back of the hip joint, from the ischium below the acetabulum across the femoral neck. It tightens as the hip extends and helps hold the femoral head in the socket. The mesh is from Z-Anatomy (CC BY-SA 4.0), already seated on this skeleton.',
+    attachments: 'The ischium just below and behind the acetabulum, to the femoral neck near the greater trochanter.',
+    features:
+      'It is the posterior ligament of the hip capsule. With the iliofemoral and pubofemoral ligaments it forms the capsular restraint of the hip.',
+  },
+  iliofemoral_descending: {
+    id: 'iliofemoral_descending',
+    description:
+      'The descending part of the iliofemoral ligament, a vertical band on the front of the hip from the acetabular rim down to the front of the femur. It is the strongest ligament of the hip and limits extension. The mesh is from Z-Anatomy (CC BY-SA 4.0), already seated on this skeleton. Only this descending part is shown.',
+    attachments: 'The anterior inferior iliac spine and the acetabular rim, to the intertrochanteric line of the femur.',
+    features:
+      'The iliofemoral ligament is Y-shaped. This mesh is the descending (vertical) part. The transverse part is not in this pack.',
+  },
+  transverse_acetabular: {
+    id: 'transverse_acetabular',
+    description:
+      'A band that bridges the acetabular notch and completes the cup of the acetabulum. It turns the notch into a foramen for vessels and nerves of the ligament of the head of the femur. The mesh is from Z-Anatomy (CC BY-SA 4.0), already seated on this skeleton.',
+    attachments: 'The two margins of the acetabular notch, on the hip bone.',
+    features:
+      'It is continuous with the acetabular labrum in life. It does not attach to the femur.',
+  },
+  sacrospinous: {
+    id: 'sacrospinous',
+    description:
+      'A triangular ligament from the lateral margin of the sacrum to the ischial spine. It helps close the sciatic notches into the greater and lesser sciatic foramina. The mesh is from Z-Anatomy (CC BY-SA 4.0), already seated on this skeleton. The sheet crosses the open space between those bones.',
+    attachments: 'The lateral margin of the sacrum, to the ischial spine.',
+    features:
+      'It lies in front of the sacrotuberous ligament. Together they divide the sciatic notches into foramina for the piriformis, the obturator internus, and the vessels and nerves that leave the pelvis there.',
+  },
 }
 
 export function getTissueView(id: string): TissueViewInfo | undefined {

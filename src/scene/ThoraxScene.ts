@@ -512,6 +512,8 @@ export class ThoraxScene {
   private viewSubjectFilter: ViewSubjectFilter = 'both'
   private muscleLayerFilter: MuscleLayerFilter = 'all'
   private cartilageVisible = true
+  private ligamentsVisible = true
+  /** Tendons and fascia. Ligament meshes follow ligamentsVisible. */
   private tissueVisible = true
   private raycaster = new THREE.Raycaster()
   private pointerNdc = new THREE.Vector2()
@@ -1465,7 +1467,9 @@ export class ThoraxScene {
   }
 
   /** Names of one study kind that are currently drawn. Tissue includes ligament, tendon, and fascia. */
-  visibleKindNames(kind: 'cartilage' | 'tissue' | 'origin' | 'muscle' | 'bone'): string[] {
+  visibleKindNames(
+    kind: 'cartilage' | 'tissue' | 'ligament' | 'tendon' | 'fascia' | 'origin' | 'muscle' | 'bone',
+  ): string[] {
     const names: string[] = []
     for (const [name, mesh] of this.meshByName) {
       if (!mesh.visible) continue
@@ -1822,11 +1826,13 @@ export class ThoraxScene {
     subjectFilter?: ViewSubjectFilter
     muscleLayer?: MuscleLayerFilter
     cartilageVisible?: boolean
+    ligamentsVisible?: boolean
     tissueVisible?: boolean
   }): void {
     if (opts.subjectFilter) this.viewSubjectFilter = opts.subjectFilter
     if (opts.muscleLayer) this.muscleLayerFilter = opts.muscleLayer
     if (opts.cartilageVisible !== undefined) this.cartilageVisible = opts.cartilageVisible
+    if (opts.ligamentsVisible !== undefined) this.ligamentsVisible = opts.ligamentsVisible
     if (opts.tissueVisible !== undefined) this.tissueVisible = opts.tissueVisible
     if (this.viewMode) this.applyViewPresentation()
   }
@@ -1845,6 +1851,10 @@ export class ThoraxScene {
 
   isCartilageVisible(): boolean {
     return this.cartilageVisible
+  }
+
+  isLigamentsVisible(): boolean {
+    return this.ligamentsVisible
   }
 
   isTissueVisible(): boolean {
@@ -1880,14 +1890,19 @@ export class ThoraxScene {
     const selected = this.viewSelected.has(name)
     if (this.hideSelected && kind === 'muscle' && selected) return false
     if (this.selectionMode === 'isolate' && this.viewSelected.size > 0) {
-      if (selected) return true
+      if (selected) {
+        if (kind === 'ligament') return this.ligamentsVisible
+        if (kind === 'tendon' || kind === 'fascia') return this.tissueVisible
+        return true
+      }
       return this.isolateKeep.has(name)
     }
-    // Attachments keeps cartilage and tissue when their chips are on.
+    // Attachments keeps cartilage, ligaments, and tendon/fascia when their chips are on.
     // Muscles stay off in that filter so the origin films can be read on the bone.
     // All / Mid / Deep still peel muscles in Both and Muscles.
     if (kind === 'cartilage') return this.cartilageVisible
-    if (isTissueKind(kind)) return this.tissueVisible
+    if (kind === 'ligament') return this.ligamentsVisible
+    if (kind === 'tendon' || kind === 'fascia') return this.tissueVisible
     if (kind === 'bone') return this.viewSubjectFilter !== 'muscles'
     if (this.viewSubjectFilter === 'bones' || this.viewSubjectFilter === 'attachments') return false
     return muscleVisibleAtLayer(name, this.muscleLayerFilter)

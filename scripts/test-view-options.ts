@@ -202,6 +202,7 @@ assert(filters.includes('data-view-subject="muscles"'), 'Muscles stays')
 assert(filters.includes('data-view-subject="attachments"'), 'Attachments filter stays')
 assert(filters.includes('data-view-layer="all"') && filters.includes('data-view-layer="deep"'), 'All / Mid / Deep stay')
 assert(filters.includes('id="btn-view-cartilage"') && filters.includes('id="btn-view-tissue"'), 'Cartilage and Tissue stay')
+assert(filters.includes('id="btn-view-ligaments"'), 'Ligaments stays with Cartilage and Tissue')
 assert(!filters.includes('data-look'), 'View has no X-ray control')
 
 const scene = readFileSync(join(root, 'src/scene/ThoraxScene.ts'), 'utf8')

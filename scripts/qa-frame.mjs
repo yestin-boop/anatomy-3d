@@ -6079,7 +6079,7 @@ async function assertPack() {
   const packRes = await fetch(`${BASE}/models/packs/ligaments.pack`)
   if (!packRes.ok) throw new Error(`ligaments.pack HTTP ${packRes.status}`)
   const buf = Buffer.from(await packRes.arrayBuffer())
-  if (buf.length !== 53668) throw new Error(`ligaments.pack is ${buf.length} bytes, expected 53668`)
+  if (buf.length !== 794218) throw new Error(`ligaments.pack is ${buf.length} bytes, expected 794218`)
   if (buf.toString('latin1', 0, 4) !== 'ANPK') throw new Error('ligaments.pack is not ANPK')
   console.log(`ok ligaments.pack ${buf.length} ANPK revision ${rev.id}`)
 }

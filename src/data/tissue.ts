@@ -5,12 +5,14 @@
 
 export type TissueKind = 'ligament' | 'tendon' | 'fascia'
 
-export type TissueRegion = 'ankle' | 'foot' | 'knee' | 'leg' | 'wrist'
+export type TissueRegion = 'ankle' | 'foot' | 'knee' | 'hip' | 'pelvis' | 'leg' | 'wrist'
 
 export const TISSUE_REGIONS: { id: TissueRegion; label: string }[] = [
   { id: 'ankle', label: 'Ankle' },
   { id: 'foot', label: 'Foot' },
   { id: 'knee', label: 'Knee' },
+  { id: 'hip', label: 'Hip' },
+  { id: 'pelvis', label: 'Pelvis' },
   { id: 'leg', label: 'Leg' },
   { id: 'wrist', label: 'Wrist' },
 ]
@@ -115,6 +117,18 @@ export const TISSUE: TissueItem[] = [
     'left interosseous talocalcaneal ligament',
     'right interosseous talocalcaneal ligament',
   ]),
+  item('posterior_talocalcaneal', 'ligament', 'ankle', LR('post_talocalc'), 'posterior talocalcaneal ligament', [
+    'posterior talocalcaneal ligament',
+    'posterior talocalcaneal',
+    'left posterior talocalcaneal ligament',
+    'right posterior talocalcaneal ligament',
+  ]),
+  item('medial_talocalcaneal', 'ligament', 'ankle', LR('med_talocalc'), 'medial talocalcaneal ligament', [
+    'medial talocalcaneal ligament',
+    'medial talocalcaneal',
+    'left medial talocalcaneal ligament',
+    'right medial talocalcaneal ligament',
+  ]),
   item('flexor_retinaculum_ankle', 'fascia', 'ankle', LR('flex_retinac_ankle'), 'flexor retinaculum of ankle', [
     'flexor retinaculum of ankle',
     'flexor retinaculum of the ankle',
@@ -197,6 +211,32 @@ export const TISSUE: TissueItem[] = [
     'right fibular collateral ligament',
     'left lateral collateral ligament',
     'right lateral collateral ligament',
+  ]),
+  item('ischiofemoral', 'ligament', 'hip', LR('ischiofemoral'), 'ischiofemoral ligament', [
+    'ischiofemoral ligament',
+    'ischiofemoral',
+    'left ischiofemoral ligament',
+    'right ischiofemoral ligament',
+  ]),
+  item('iliofemoral_descending', 'ligament', 'hip', LR('iliofemoral_desc'), 'iliofemoral ligament, descending part', [
+    'iliofemoral ligament, descending part',
+    'descending part of the iliofemoral ligament',
+    'descending iliofemoral ligament',
+    'vertical band of the iliofemoral ligament',
+    'left iliofemoral ligament, descending part',
+    'right iliofemoral ligament, descending part',
+  ]),
+  item('transverse_acetabular', 'ligament', 'hip', LR('trans_acetabular'), 'transverse acetabular ligament', [
+    'transverse acetabular ligament',
+    'transverse ligament of the acetabulum',
+    'left transverse acetabular ligament',
+    'right transverse acetabular ligament',
+  ]),
+  item('sacrospinous', 'ligament', 'pelvis', LR('sacrospinous'), 'sacrospinous ligament', [
+    'sacrospinous ligament',
+    'sacrospinous',
+    'left sacrospinous ligament',
+    'right sacrospinous ligament',
   ]),
   item('calcaneal_tendon', 'tendon', 'leg', LR('calcaneal'), 'calcaneal tendon', [
     'calcaneal tendon',

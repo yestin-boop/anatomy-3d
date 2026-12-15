@@ -179,6 +179,12 @@ const TISSUE_VIEW_FACE: Record<string, AnatomicalView> = {
   acl: 'anterior',
   pcl: 'posterior',
   lcl: 'lateral',
+  posterior_talocalcaneal: 'posterior',
+  medial_talocalcaneal: 'anterior-medial',
+  ischiofemoral: 'posterior',
+  iliofemoral_descending: 'anterior',
+  transverse_acetabular: 'anterior-medial',
+  sacrospinous: 'posterior',
 }
 
 export function viewForTissue(item: TissueItem): AnatomicalView {
