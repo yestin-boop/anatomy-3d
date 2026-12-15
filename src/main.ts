@@ -2273,12 +2273,11 @@ function applySelectionOption(which: 'focus' | 'isolate' | 'hide' | 'attachments
   } else selectionAttachmentsOn = !selectionAttachmentsOn
   applyViewSelection(sel)
   if ((which === 'focus' || which === 'isolate') && selectionMode !== 'full') {
-    const names = new Set(meshesToFrame(sel))
-    if (selectionMode === 'isolate') {
-      for (const name of isolateKeepNames(sel)) names.add(name)
-    }
+    // Frame the muscle and its films, not the whole bone. The bones stay
+    // visible, but the humerus must not zoom the belly down to an edge.
+    const names = meshesToFrame(sel)
     syncFramingInsetsNow()
-    scene.frameViewSelection([...names], catalogViewFor(sel.kind, sel.id))
+    scene.frameViewSelection(names, catalogViewFor(sel.kind, sel.id))
     scheduleFramingSync()
   }
 }
@@ -7908,12 +7907,9 @@ async function qaSetViewOptions(partial: {
   if (sel) {
     applyViewSelection(sel)
     if (partial.mode === 'focus' || partial.mode === 'isolate') {
-      const names = new Set(meshesToFrame(sel))
-      if (selectionMode === 'isolate') {
-        for (const name of isolateKeepNames(sel)) names.add(name)
-      }
+      const names = meshesToFrame(sel)
       syncFramingInsetsNow()
-      scene.frameViewSelection([...names], catalogViewFor(sel.kind, sel.id))
+      scene.frameViewSelection(names, catalogViewFor(sel.kind, sel.id))
       await scene.whenPoseSettled()
     }
   }
@@ -7923,6 +7919,12 @@ async function qaSetViewOptions(partial: {
 function qaCollapseViewSheet(): void {
   viewPanel.classList.remove('is-expanded')
   viewPanelToggle.setAttribute('aria-expanded', 'false')
+  syncFramingInsetsNow()
+}
+
+function qaExpandViewSheet(): void {
+  viewPanel.classList.add('is-expanded')
+  viewPanelToggle.setAttribute('aria-expanded', 'true')
   syncFramingInsetsNow()
 }
 
@@ -7958,7 +7960,9 @@ function installQaHooks(): void {
     selectionReport: qaSelectionReport,
     labelBoxes: qaLabelBoxes,
     sampleMeshes: (names: string[]) => scene.sampleMeshPixels(names),
+    filmRects: () => scene.filmScreenRects(),
     collapseViewSheet: qaCollapseViewSheet,
+    expandViewSheet: qaExpandViewSheet,
     awaitPose: () => scene.whenPoseSettled(),
     syncTheme: syncChromeTheme,
     startView,

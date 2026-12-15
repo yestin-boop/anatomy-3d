@@ -182,6 +182,17 @@ async function checkLabels(cdp, label) {
   if (boxes.clipped?.length) fail(label, `clipped ${boxes.clipped.join(', ')}`)
   if (boxes.overlaps?.length) fail(label, `overlap ${boxes.overlaps.join(', ')}`)
   if (boxes.covered?.length) fail(label, `under the sheet ${boxes.covered.join(', ')}`)
+  const films = await cdp.evaluate(`window.__anatomyQA.filmRects()`)
+  for (const pin of boxes.pins ?? []) {
+    for (const film of films ?? []) {
+      if (film.kind !== pin.kind) continue
+      const overlapX = Math.min(pin.right, film.right) - Math.max(pin.left, film.left)
+      const overlapY = Math.min(pin.bottom, film.bottom) - Math.max(pin.top, film.top)
+      if (overlapX > 2 && overlapY > 2) {
+        fail(label, `${pin.kind} label covers its patch (${overlapX}×${overlapY})`)
+      }
+    }
+  }
   const origin = boxes.pins?.find((pin) => pin.kind === 'origin')
   const insertion = boxes.pins?.find((pin) => pin.kind === 'insertion')
   if (origin && !origin.bg.includes('126, 123, 255')) fail(label, `origin pill ${origin.bg}`)
@@ -274,6 +285,10 @@ async function main() {
     await checkLabels(cdp, 'phone collapsed')
     await shot(cdp, 'view-phone-supraspinatus-model')
 
+    await cdp.evaluate(`window.__anatomyQA.expandViewSheet()`)
+    await cdp.evaluate(`window.__anatomyQA.awaitPose()`, true)
+    await delay(200)
+    const focusFrame = await cdp.evaluate(`window.__anatomyQA.report()`)
     await cdp.evaluate(`window.__anatomyQA.setViewOptions({ mode: 'isolate' })`, true)
     await delay(200)
     const isolated = await cdp.evaluate(`(() => ({
@@ -292,6 +307,11 @@ async function main() {
     if (isolated.bones.includes('femur_l') || isolated.bones.includes('rib_l5')) fail('isolate', 'unrelated bones still shown')
     if (!isolated.origins.includes('origin_supraspinatus_l') || !isolated.origins.includes('insertion_supraspinatus_l')) {
       fail('isolate', `films ${isolated.origins.join(', ')}`)
+    }
+    const isoFrame = await cdp.evaluate(`window.__anatomyQA.report()`)
+    console.log('frame distance', focusFrame.distance, '->', isoFrame.distance)
+    if (isoFrame.distance > focusFrame.distance * 1.45) {
+      fail('isolate', `zoomed out to the whole bone (${focusFrame.distance} -> ${isoFrame.distance})`)
     }
     await checkLabels(cdp, 'phone isolate')
     await shot(cdp, 'view-phone-isolate')
@@ -343,6 +363,24 @@ async function main() {
     await showMuscle(cdp)
     await checkSolidMuscle(cdp, 'desktop focus', { onTop: true })
     await checkLabels(cdp, 'desktop focus')
+    const dimmed = await cdp.evaluate(`(() => {
+      const names = ['trap_desc_l', 'lat_l', 'infra_l'].filter((name) => window.__anatomyQA.visibleKinds('muscle').includes(name))
+      const samples = window.__anatomyQA.sampleMeshes(['supra_l', ...names])
+      const bright = (rows) => {
+        if (!rows?.length) return null
+        const sum = rows.reduce((acc, px) => acc + px.r + px.g + px.b, 0)
+        return Math.round(sum / rows.length)
+      }
+      return { names, selected: bright(samples.supra_l), context: names.map((name) => ({ name, bright: bright(samples[name]) })) }
+    })()`)
+    console.log('desktop dim', JSON.stringify(dimmed))
+    if (dimmed.selected == null) fail('desktop focus', 'selected muscle has no pixels')
+    for (const row of dimmed.context) {
+      if (row.bright == null) continue
+      if (row.bright > dimmed.selected * 0.72) {
+        fail('desktop focus', `${row.name} is as bright as the selection (${row.bright} vs ${dimmed.selected})`)
+      }
+    }
     const desk = await cdp.evaluate(`(() => {
       const row = document.querySelector('#view-options').getBoundingClientRect()
       const panel = document.querySelector('#view-panel').getBoundingClientRect()

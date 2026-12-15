@@ -279,6 +279,14 @@ const VIEW_MUSCLE = {
   roughness: 0.72,
   metalness: 0.02,
 }
+/** Dark enough that a stack of context muscles cannot converge on the selected red. */
+const VIEW_MUSCLE_DIM = {
+  color: 0x5a3036,
+  emissive: 0x000000,
+  emissiveIntensity: 0,
+  roughness: 0.84,
+  metalness: 0.02,
+}
 const VIEW_MUSCLE_SELECTED = {
   color: 0xc45a5e,
   emissive: 0x4a1014,
@@ -328,7 +336,7 @@ const VIEW_TISSUE_XRAY = {
   opacity: 0.55,
 }
 const VIEW_DIM_OPACITY_BONE = 0.13
-const VIEW_DIM_OPACITY_MUSCLE = 0.1
+const VIEW_DIM_OPACITY_MUSCLE = 0.42
 /** Non-target muscles that sit in front of the quiz target. Low enough that a solid target still reads. */
 const OCCLUDER_OPACITY = 0.03
 
@@ -1220,6 +1228,9 @@ export class ThoraxScene {
     const side = sideFromBox(box.min.x, box.max.x)
     const toward = directionFor(view, side)
     const dir = new THREE.Vector3(toward.x, toward.y, toward.z)
+    // An edge-on insertion reads as a sliver. Turn the camera toward that film
+    // without moving its vertices. Quiz framing keeps the catalog face.
+    if (mode === 'view') this.aimAtEdgeOnInsertion(dir, present)
     const viewRadius = Math.max(size.x, size.y, size.z, VIEW_PICK_MIN_SPAN) * 0.5
     const scored = this.scoreDirection(center, viewRadius, dir, present)
     this.occluderIds = new Set(scored.occluders)
@@ -1271,6 +1282,60 @@ export class ThoraxScene {
       if (!moved) return
       this.frameOnto(meshNames, view, mode, token, confirmsLeft - 1)
     })
+  }
+
+  /**
+   * Blend the catalog direction toward an insertion whose faces point away from
+   * the camera, so the greater-tubercle patch is a surface and not a sliver.
+   */
+  private aimAtEdgeOnInsertion(dir: THREE.Vector3, names: string[]): void {
+    const films = names.filter((name) => name.startsWith('insertion_'))
+    const outward = this.meanOutwardNormal(films)
+    if (!outward) return
+    const facing = dir.dot(outward)
+    if (facing >= 0.62) return
+    const pull = Math.min(0.58, 0.34 + (0.62 - facing) * 0.32)
+    dir.lerp(outward, pull).normalize()
+  }
+
+  /** Average world normal of a film. Faces wind out of the bone. */
+  private meanOutwardNormal(names: string[]): THREE.Vector3 | null {
+    const acc = new THREE.Vector3()
+    const a = new THREE.Vector3()
+    const b = new THREE.Vector3()
+    const c = new THREE.Vector3()
+    const ab = new THREE.Vector3()
+    const ac = new THREE.Vector3()
+    const face = new THREE.Vector3()
+    let count = 0
+    for (const name of names) {
+      const mesh = this.meshByName.get(name)
+      const pos = mesh?.geometry.getAttribute('position')
+      if (!mesh || !pos) continue
+      mesh.updateWorldMatrix(true, false)
+      const normalMatrix = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld)
+      const index = mesh.geometry.getIndex()
+      const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3)
+      const stride = Math.max(1, Math.floor(triCount / 90))
+      for (let tri = 0; tri < triCount; tri += stride) {
+        const i0 = index ? index.getX(tri * 3) : tri * 3
+        const i1 = index ? index.getX(tri * 3 + 1) : tri * 3 + 1
+        const i2 = index ? index.getX(tri * 3 + 2) : tri * 3 + 2
+        a.fromBufferAttribute(pos, i0)
+        b.fromBufferAttribute(pos, i1)
+        c.fromBufferAttribute(pos, i2)
+        ab.subVectors(b, a)
+        ac.subVectors(c, a)
+        face.crossVectors(ab, ac)
+        if (face.lengthSq() < 1e-12) continue
+        face.normalize().applyMatrix3(normalMatrix)
+        if (face.lengthSq() < 1e-8) continue
+        acc.add(face.normalize())
+        count += 1
+      }
+    }
+    if (count === 0 || acc.lengthSq() < 1e-8) return null
+    return acc.normalize()
   }
 
   private updateSideCameras(): void {
@@ -1960,7 +2025,7 @@ export class ThoraxScene {
       }
 
       if (kind === 'muscle') {
-        const pal = selected ? VIEW_MUSCLE_SELECTED : VIEW_MUSCLE
+        const pal = selected ? VIEW_MUSCLE_SELECTED : dim ? VIEW_MUSCLE_DIM : VIEW_MUSCLE
         mat.color.setHex(pal.color)
         mat.emissive.setHex(pal.emissive)
         mat.emissiveIntensity = pal.emissiveIntensity
@@ -2032,7 +2097,7 @@ export class ThoraxScene {
     const outward = acc.clone()
     if (outward.lengthSq() < 1e-8) outward.set(0, 1, 0)
     else outward.normalize()
-    this.addMarker(acc, outward, kind, clean)
+    this.addMarker(acc, outward, kind, clean, meshNames)
   }
 
   private placeAttachmentMarkers(sites: ViewAttachmentSite[]): void {
@@ -2195,11 +2260,100 @@ export class ThoraxScene {
     return out
   }
 
+  /** Visible screen box of one film, using faces that point at the camera. */
+  private filmScreenRect(name: string): ScreenRect | null {
+    const mesh = this.meshByName.get(name)
+    const pos = mesh?.geometry.getAttribute('position')
+    if (!mesh || !pos) return null
+    const normals = mesh.geometry.getAttribute('normal')
+    mesh.updateWorldMatrix(true, false)
+    const normalMatrix = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld)
+    const layer = this.labelRenderer.domElement.getBoundingClientRect()
+    if (layer.width < 2 || layer.height < 2) return null
+    const v = new THREE.Vector3()
+    const n = new THREE.Vector3()
+    const toCam = new THREE.Vector3()
+    const facing: ScreenRect[] = []
+    const all: ScreenRect[] = []
+    const stride = Math.max(1, Math.floor(pos.count / 140))
+    for (let i = 0; i < pos.count; i += stride) {
+      v.fromBufferAttribute(pos, i)
+      mesh.localToWorld(v)
+      let faces = true
+      if (normals) {
+        n.fromBufferAttribute(normals, i).applyMatrix3(normalMatrix)
+        if (n.lengthSq() > 1e-8) {
+          n.normalize()
+          toCam.copy(this.camera.position).sub(v)
+          faces = toCam.lengthSq() > 1e-8 && n.dot(toCam.normalize()) >= 0.15
+        }
+      }
+      v.project(this.camera)
+      if (v.z < -1 || v.z > 1) continue
+      const point = {
+        left: layer.left + (v.x * 0.5 + 0.5) * layer.width,
+        top: layer.top + (-v.y * 0.5 + 0.5) * layer.height,
+        right: 0,
+        bottom: 0,
+      }
+      all.push(point)
+      if (faces) facing.push(point)
+    }
+    const used = facing.length >= 3 ? facing : all
+    if (used.length < 3) return null
+    let left = Infinity
+    let top = Infinity
+    let right = -Infinity
+    let bottom = -Infinity
+    for (const point of used) {
+      left = Math.min(left, point.left)
+      right = Math.max(right, point.left)
+      top = Math.min(top, point.top)
+      bottom = Math.max(bottom, point.top)
+    }
+    if (right - left < 2 || bottom - top < 2) return null
+    return { left, top, right, bottom }
+  }
+
+  /** Screen boxes of the films currently drawn. Scene QA checks labels stay off them. */
+  filmScreenRects(): Array<{
+    name: string
+    kind: 'origin' | 'insertion'
+    left: number
+    top: number
+    right: number
+    bottom: number
+  }> {
+    const out: Array<{
+      name: string
+      kind: 'origin' | 'insertion'
+      left: number
+      top: number
+      right: number
+      bottom: number
+    }> = []
+    for (const [name, mesh] of this.meshByName) {
+      if (this.kindByName.get(name) !== 'origin' || !mesh.visible) continue
+      const rect = this.filmScreenRect(name)
+      if (!rect) continue
+      out.push({
+        name,
+        kind: name.startsWith('insertion_') ? 'insertion' : 'origin',
+        left: Math.round(rect.left),
+        top: Math.round(rect.top),
+        right: Math.round(rect.right),
+        bottom: Math.round(rect.bottom),
+      })
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name))
+  }
+
   private addMarker(
     worldPoint: THREE.Vector3,
     outward: THREE.Vector3,
     kind: 'origin' | 'insertion',
     label: string,
+    meshNames: string[] = [],
   ): void {
     // Labels only — no 3D spheres or stems, which hide the attachment.
     // The inner pin carries the offset. CSS2DRenderer rewrites the anchor transform.
@@ -2211,6 +2365,7 @@ export class ThoraxScene {
     const el = document.createElement('div')
     el.className = `view-pin view-pin--${kind}`
     el.textContent = label
+    el.dataset.meshes = meshNames.join(' ')
     el.style.pointerEvents = 'none'
     anchor.appendChild(el)
     const tag = new CSS2DObject(anchor)
@@ -2245,12 +2400,18 @@ export class ThoraxScene {
       const rect = pin.getBoundingClientRect()
       if (rect.width < 2 || rect.height < 2) continue
       live.push(pin)
+      const names = (pin.dataset.meshes ?? '').split(/\s+/).filter(Boolean)
+      const avoid = names.flatMap((name) => {
+        const film = this.filmScreenRect(name)
+        return film ? [film] : []
+      })
       boxes.push({
         left: rect.left,
         top: rect.top,
         right: rect.right,
         bottom: rect.bottom,
         kind: pin.classList.contains('view-pin--insertion') ? 'insertion' : 'origin',
+        avoid,
       })
     }
     if (live.length === 0) return

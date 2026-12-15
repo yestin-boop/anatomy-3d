@@ -5,6 +5,8 @@ export type LabelBox = {
   right: number
   bottom: number
   kind: 'origin' | 'insertion'
+  /** Screen boxes of the patches this label must not cover. */
+  avoid?: readonly ScreenRect[]
 }
 
 export type ScreenRect = {
@@ -48,6 +50,7 @@ function shift(box: LabelBox, dx: number, dy: number): LabelBox {
     right: box.right + dx,
     bottom: box.bottom + dy,
     kind: box.kind,
+    avoid: box.avoid,
   }
 }
 
@@ -75,8 +78,70 @@ function pushFrom(box: ScreenRect, obstacle: ScreenRect, gap: number): LabelNudg
   return options[0]!
 }
 
+function padded(rect: ScreenRect, gap: number): ScreenRect {
+  return {
+    left: rect.left - gap,
+    top: rect.top - gap,
+    right: rect.right + gap,
+    bottom: rect.bottom + gap,
+  }
+}
+
+function coversAny(box: ScreenRect, avoid: readonly ScreenRect[] | undefined, gap: number): boolean {
+  if (!avoid) return false
+  return avoid.some((rect) => overlaps(box, padded(rect, gap)))
+}
+
+type PushDir = 'up' | 'down' | 'left' | 'right'
+
+const PREFER: Record<LabelBox['kind'], readonly PushDir[]> = {
+  origin: ['up', 'right', 'left', 'down'],
+  insertion: ['down', 'right', 'left', 'up'],
+}
+
+/** Shift that puts `box` just clear of `rect` on one side. */
+function clearSide(box: ScreenRect, rect: ScreenRect, gap: number, dir: PushDir): LabelNudge {
+  const pad = padded(rect, gap)
+  if (dir === 'up') return { dx: 0, dy: pad.top - box.bottom }
+  if (dir === 'down') return { dx: 0, dy: pad.bottom - box.top }
+  if (dir === 'left') return { dx: pad.left - box.right, dy: 0 }
+  return { dx: pad.right - box.left, dy: 0 }
+}
+
 /**
- * Keep origin and insertion labels inside the safe rect, off obstacles, and apart.
+ * Move a label off the patches it names, preferring above an origin and below an insertion.
+ * Returns a no-op when no on-screen position clears the patches.
+ */
+function nudgeOffPatches(box: LabelBox, safe: ScreenRect, gap: number): LabelNudge {
+  if (!coversAny(box, box.avoid, gap)) return { dx: 0, dy: 0 }
+  const avoid = box.avoid ?? []
+  const dirs = PREFER[box.kind]
+  const candidates: LabelNudge[] = []
+  for (const rect of avoid) {
+    if (!overlaps(box, padded(rect, gap))) continue
+    for (const dir of dirs) candidates.push(clearSide(box, rect, gap, dir))
+    for (const vertical of ['up', 'down'] as const) {
+      for (const horizontal of ['left', 'right'] as const) {
+        const a = clearSide(box, rect, gap, vertical)
+        const b = clearSide(box, rect, gap, horizontal)
+        candidates.push({ dx: b.dx, dy: a.dy })
+      }
+    }
+  }
+  for (const push of candidates) {
+    if (push.dx === 0 && push.dy === 0) continue
+    const moved = shift(box, push.dx, push.dy)
+    const correction = clampInto(moved, safe)
+    const fitted = shift(moved, correction.dx, correction.dy)
+    if (!coversAny(fitted, avoid, gap) && insideRect(fitted, safe, 1)) {
+      return { dx: push.dx + correction.dx, dy: push.dy + correction.dy }
+    }
+  }
+  return { dx: 0, dy: 0 }
+}
+
+/**
+ * Keep origin and insertion labels inside the safe rect, off the patches they name, and apart.
  * Nudges are CSS pixels added to each label's current position.
  * Staying inside the safe rect wins over separation when both cannot fit.
  */
@@ -141,6 +206,11 @@ export function layoutLabels(
       const correction = clampInto(placed[index]!, safe)
       if (correction.dx !== 0 || correction.dy !== 0) {
         apply(index, correction.dx, correction.dy)
+        moved = true
+      }
+      const offPatch = nudgeOffPatches(placed[index]!, safe, gap)
+      if (offPatch.dx !== 0 || offPatch.dy !== 0) {
+        apply(index, offPatch.dx, offPatch.dy)
         moved = true
       }
     }

@@ -67,6 +67,36 @@ const wideNudge = clampInto(wide, phone)
 const widePlaced = { ...wide, left: wide.left + wideNudge.dx, right: wide.right + wideNudge.dx }
 assert(widePlaced.left >= phone.left && widePlaced.right <= phone.right, 'a label cut off at the left edge is pulled in')
 
+const insertionOnPatch = {
+  left: 8,
+  top: 300,
+  right: 341,
+  bottom: 322,
+  kind: 'insertion' as const,
+  avoid: [{ left: 12, top: 292, right: 78, bottom: 328 }],
+}
+const originOffPatch = {
+  left: 150,
+  top: 220,
+  right: 385,
+  bottom: 242,
+  kind: 'origin' as const,
+  avoid: [{ left: 200, top: 260, right: 390, bottom: 340 }],
+}
+const cleared = placedLabels(
+  [originOffPatch, insertionOnPatch],
+  layoutLabels([originOffPatch, insertionOnPatch], phone, 8),
+)
+assert(cleared.every((box) => insideRect(box, phone)), `labels stay on screen off the patches ${JSON.stringify(cleared)}`)
+assert(labelClearance(cleared[0]!, cleared[1]!) >= 8, 'labels stay apart after leaving their patches')
+for (const box of cleared) {
+  for (const patch of box.avoid ?? []) {
+    const overlapX = Math.min(box.right, patch.right) - Math.max(box.left, patch.left)
+    const overlapY = Math.min(box.bottom, patch.bottom) - Math.max(box.top, patch.top)
+    assert(overlapX <= 0 || overlapY <= 0, `${box.kind} label stays off its patch`)
+  }
+}
+
 const kept = isolateKeepNames({ kind: 'muscle', id: 'supraspinatus', side: 'l' })
 assert(kept.includes('scapula_l') && kept.includes('humerus_l'), `supraspinatus keeps its bones ${kept.join(',')}`)
 assert(!kept.includes('scapula_r') && !kept.includes('humerus_r'), 'the other shoulder stays out of isolate')
