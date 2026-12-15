@@ -695,3 +695,50 @@ tibial tuberosity were not moved.
 
 Licence: CC BY-SA 4.0. Credit: BodyParts3D © DBCLS, CC BY 4.0; Z-Anatomy by
 Gauthier Kervyn, CC BY-SA 4.0; this derivative CC BY-SA 4.0.
+
+## Hip, pelvis, and hindfoot ligaments (2026-12-16)
+
+Six more ligaments, both sides, for View only. The supplied right meshes were
+already in this pack’s millimetre Z-up frame. They were converted to GLB
+without a further rotation, scale, translation, or sculpt. The left mesh of
+each pair is a sagittal mirror about x = 0, with triangle winding reversed,
+the same construction as the packed left Open3D ligaments (ATFL, spring, ACL,
+and the rest of that set). Each left mesh was checked against the left bones.
+The attachment ends stayed within a fraction of a millimetre of the right-side
+seat, so both sides are packed. No other ligament from that seat check was added.
+
+### Open3DModel (CC BY-SA 4.0)
+
+Posterior talocalcaneal and medial talocalcaneal ligaments, from the same
+official lower-limb source as the packed ATFL and CFL. Credit: Open3D project,
+Jan Kooloos, RadboudUMC, Eungyeol Lee, LUMC et al., CC BY-SA 4.0.
+
+| GLB (left / right) | Structure |
+| --- | --- |
+| `extra/ligaments/post_talocalc_l/r` | posterior talocalcaneal ligament |
+| `extra/ligaments/med_talocalc_l/r` | medial talocalcaneal ligament |
+
+### Z-Anatomy (CC BY-SA 4.0)
+
+Ischiofemoral ligament, the descending part of the iliofemoral ligament, the
+transverse acetabular ligament, and the sacrospinous ligament, from
+Z-Anatomy `Startup.blend`, already seated with the right-hip registration used
+for the packed hip-origin films. Credit: BodyParts3D © DBCLS, CC BY 4.0;
+Z-Anatomy by Gauthier Kervyn, CC BY-SA 4.0; this derivative CC BY-SA 4.0.
+
+| GLB (left / right) | Structure |
+| --- | --- |
+| `extra/ligaments/ischiofemoral_l/r` | ischiofemoral ligament |
+| `extra/ligaments/iliofemoral_desc_l/r` | iliofemoral ligament, descending part |
+| `extra/ligaments/trans_acetabular_l/r` | transverse acetabular ligament |
+| `extra/ligaments/sacrospinous_l/r` | sacrospinous ligament |
+
+Not packed from that check: dorsal cuneonavicular ligaments, talonavicular,
+lateral calcaneocuboid, the bifurcate calcaneonavicular part, dorsal
+calcaneocuboid, dorsal cuboideonavicular, dorsal cuneocuboid, plantar
+cuneocuboid, dorsal intercuneiform, dorsal metatarsal, a separate anterior
+talocalcaneal object, the posterior ligament of the fibular head, the ligament
+of the head of the femur, interosseous sacroiliac, and posterior sacroiliac.
+Medial collateral ligament, the patellar ligament body, short plantar, plantar
+fascia, and the extensor and fibular retinacula stay held. No upper-limb or
+spine ligaments were added, and no CC BY-NC source was used.
