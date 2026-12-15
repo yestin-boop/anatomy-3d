@@ -2653,7 +2653,9 @@ async function startSession(): Promise<void> {
     await scene.setSubjectAsync('ligaments')
     statusEl.style.display = 'none'
   } else if (state.subject === 'attachments') {
-    scene.setSubject('attachments')
+    statusEl.style.display = ''
+    statusEl.textContent = 'Loading attachments…'
+    await scene.setSubjectAsync('attachments')
     statusEl.style.display = 'none'
   } else {
     scene.setSubject('bones')
@@ -6003,7 +6005,7 @@ async function qaShowQuiz(
   syncLookButtons()
   if (subject === 'muscles') await scene.setSubjectAsync('muscles')
   else if (subject === 'ligaments') await scene.setSubjectAsync('ligaments')
-  else if (subject === 'attachments') scene.setSubject('attachments')
+  else if (subject === 'attachments') await scene.setSubjectAsync('attachments')
   else scene.setSubject('bones')
   if (!state.playing) return scene.getFramingReport()
   const sel = subject === 'ligaments' ? null : qaEntry(subject === 'attachments' ? 'attachments' : subject, id)

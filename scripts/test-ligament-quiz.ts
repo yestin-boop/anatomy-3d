@@ -158,6 +158,15 @@ assert.ok(scene.includes("subject === 'ligaments'"))
 assert.ok(scene.includes('quizLigamentPaint'))
 assert.ok(main.includes('quizLigamentPaint'))
 assert.ok(scene.includes('await this.ensureLigamentsLoaded()'))
+const ligamentLoad = scene.slice(
+  scene.indexOf('private async loadLigamentsInternal'),
+  scene.indexOf('private async loadTendonsInternal'),
+)
+assert.equal(ligamentLoad.includes('tendons/manifest'), false)
+assert.equal(ligamentLoad.includes('tissue/manifest'), false)
+assert.ok(scene.includes('this.ensureTendonsLoaded()'))
+assert.ok(main.includes("setSubjectAsync('attachments')"))
+assert.equal(scene.includes('Warm muscles'), false)
 assert.equal(startButtonLabel(24, 'ligaments'), 'Start · 24 ligaments')
 assert.equal(startButtonLabel(1, 'ligaments'), 'Start · 1 ligament')
 assert.equal(

@@ -443,6 +443,12 @@ export class ThoraxScene {
   private ligamentsLoaded = false
   private ligamentsLoading: Promise<void> | null = null
   private ligamentsInflated = false
+  private tendonsLoaded = false
+  private tendonsLoading: Promise<void> | null = null
+  private fasciaLoaded = false
+  private fasciaLoading: Promise<void> | null = null
+  private originsLoaded = false
+  private originsLoading: Promise<void> | null = null
   private ankleLabelsWanted = false
   private ankleLabelGroup = new THREE.Group()
   private studyCase = false
@@ -667,6 +673,7 @@ export class ThoraxScene {
   private musclesLoading: Promise<void> | null = null
   private muscleUrls: string[] = []
   private cartilageUrls: string[] = []
+  private originUrls: string[] = []
 
   async load(_ignoredThoraxUrl?: string): Promise<void> {
     const loader = new GLTFLoader()
@@ -675,6 +682,16 @@ export class ThoraxScene {
     this.materials.clear()
     this.kindByName.clear()
     this.musclesLoaded = false
+    this.musclesLoading = null
+    this.ligamentsLoaded = false
+    this.ligamentsLoading = null
+    this.ligamentsInflated = false
+    this.tendonsLoaded = false
+    this.tendonsLoading = null
+    this.fasciaLoaded = false
+    this.fasciaLoading = null
+    this.originsLoaded = false
+    this.originsLoading = null
 
     // thorax.glb and spine-360.glb are not in these manifests and are not fetched.
     const [boneUrls, muscleUrls, cartilageUrls, originUrls] = await Promise.all([
@@ -685,20 +702,22 @@ export class ThoraxScene {
     ])
     this.muscleUrls = muscleUrls
     this.cartilageUrls = cartilageUrls
+    this.originUrls = originUrls
 
     if (boneUrls.length === 0) {
       throw new Error('No skeleton meshes in /models/extra/manifest.json')
     }
 
-    await this.loadGroup(loader, boneUrls, 'bone', 'bones', 'bones')
-    if (this.cartilageUrls.length > 0) {
-      await this.loadGroup(loader, this.cartilageUrls, 'cartilage', 'cartilage', 'bones')
-    }
+    // Bones and cartilage are both on the first screen. Attachment films and
+    // muscles are not, so they wait until a mode that draws them.
+    await Promise.all([
+      this.loadGroup(loader, boneUrls, 'bone', 'bones', 'bones'),
+      this.cartilageUrls.length > 0
+        ? this.loadGroup(new GLTFLoader(), this.cartilageUrls, 'cartilage', 'cartilage', 'bones')
+        : Promise.resolve(),
+    ])
 
     this.applyDeterministicUpright()
-    if (originUrls.length > 0) {
-      await this.loadGroup(loader, originUrls, 'origin', 'attachments', 'bones')
-    }
     this.setSubject('bones')
     this.frameFullBody()
     this.updateSideCameras()
@@ -715,9 +734,6 @@ export class ThoraxScene {
       'bbox',
       this.lastBboxSize.toArray().map((v) => +v.toFixed(3)),
     )
-
-    // Warm muscles in background (non-blocking)
-    void this.ensureMusclesLoaded()
   }
 
   /**
@@ -759,6 +775,7 @@ export class ThoraxScene {
     packName: string,
     role: 'bones' | 'muscles',
   ): Promise<void> {
+    const packUrl = assetUrl(`models/packs/${packName}.pack`)
     try {
       await forEachGlb(urls, {
         packName,
@@ -766,11 +783,11 @@ export class ThoraxScene {
         onFile: (url, data) => this.ingestGlb(loader, url, data, kind),
       })
     } finally {
-      releaseGlbSessionCache()
+      releaseGlbSessionCache(packUrl)
     }
   }
 
-  /** Lazy-load muscle meshes (called on subject switch or in background). */
+  /** Lazy-load muscle meshes when a mode that draws them is opened. */
   async ensureMusclesLoaded(): Promise<void> {
     if (this.musclesLoaded) return
     if (this.musclesLoading) return this.musclesLoading
@@ -910,6 +927,9 @@ export class ThoraxScene {
     if (subject === 'ligaments') {
       void this.ensureLigamentsLoaded().then(() => this.applySubjectVisibility())
     }
+    if (subject === 'attachments') {
+      void this.ensureOriginsLoaded().then(() => this.applySubjectVisibility())
+    }
     this.applySubjectVisibility()
   }
 
@@ -917,6 +937,7 @@ export class ThoraxScene {
     this.subject = subject
     if (subject === 'muscles') await this.ensureMusclesLoaded()
     if (subject === 'ligaments') await this.ensureLigamentsLoaded()
+    if (subject === 'attachments') await this.ensureOriginsLoaded()
     this.applySubjectVisibility()
   }
 
@@ -1692,9 +1713,13 @@ export class ThoraxScene {
     this.controls.enablePan = true
     this.controls.screenSpacePanning = true
     this.applyViewLighting(true)
-    await this.ensureMusclesLoaded()
-    if (!this.viewMode || this.disposed) return
-    await this.ensureTissueLoaded()
+    // Muscles, ligaments, tendons, fascia, and origin films are on this screen.
+    // The packs are independent, so one slow pack does not hold the others.
+    await Promise.all([
+      this.ensureMusclesLoaded(),
+      this.ensureTissueLoaded(),
+      this.ensureOriginsLoaded(),
+    ])
     if (!this.viewMode || this.disposed) return
     this.applyViewPresentation()
     this.frameFullBody()
@@ -3174,8 +3199,11 @@ export class ThoraxScene {
     this.controls.enablePan = true
     this.controls.screenSpacePanning = true
     this.controls.minDistance = VIEW_MIN_DISTANCE
-    await this.ensureLigamentsLoaded()
-    await this.ensureMusclesLoaded()
+    await Promise.all([
+      this.ensureLigamentsLoaded(),
+      this.ensureTendonsLoaded(),
+      this.ensureMusclesLoaded(),
+    ])
     if (this.disposed || !this.ankleCase || this.ankleProfile !== 'achilles') return
     this.buildAnklePivot()
     this.ankleEmphasis = 'none'
@@ -3211,7 +3239,7 @@ export class ThoraxScene {
     this.controls.enablePan = true
     this.controls.screenSpacePanning = true
     this.controls.minDistance = VIEW_MIN_DISTANCE
-    await this.ensureLigamentsLoaded()
+    await Promise.all([this.ensureLigamentsLoaded(), this.ensureTendonsLoaded()])
     if (this.disposed || !this.ankleCase || this.ankleProfile !== 'lisfranc') return
     this.buildAnklePivot()
     this.ankleEmphasis = 'none'
@@ -3933,26 +3961,70 @@ export class ThoraxScene {
     await this.ligamentsLoading
   }
 
+  /** Tendons and fascia. The ligament drill does not draw them. */
   private async ensureTissueLoaded(): Promise<void> {
-    return this.ensureLigamentsLoaded()
+    await Promise.all([
+      this.ensureLigamentsLoaded(),
+      this.ensureTendonsLoaded(),
+      this.ensureFasciaLoaded(),
+    ])
+  }
+
+  private async ensureTendonsLoaded(): Promise<void> {
+    if (this.tendonsLoaded) return
+    if (this.tendonsLoading) return this.tendonsLoading
+    this.tendonsLoading = this.loadTendonsInternal()
+    await this.tendonsLoading
+  }
+
+  private async ensureFasciaLoaded(): Promise<void> {
+    if (this.fasciaLoaded) return
+    if (this.fasciaLoading) return this.fasciaLoading
+    this.fasciaLoading = this.loadFasciaInternal()
+    await this.fasciaLoading
+  }
+
+  /** Origin films. The bone menu and the ligament drill do not draw them. */
+  private async ensureOriginsLoaded(): Promise<void> {
+    if (this.originsLoaded) return
+    if (this.originsLoading) return this.originsLoading
+    this.originsLoading = this.loadOriginsInternal()
+    await this.originsLoading
   }
 
   private async loadLigamentsInternal(): Promise<void> {
-    const loader = new GLTFLoader()
     const ligamentUrls = await fetchManifest('models/extra/ligaments/manifest.json')
     if (ligamentUrls.length > 0) {
-      await this.loadGroup(loader, ligamentUrls, 'ligament', 'ligaments', 'bones')
-    }
-    const tendonUrls = await fetchManifest('models/extra/tendons/manifest.json')
-    if (tendonUrls.length > 0) {
-      await this.loadGroup(loader, tendonUrls, 'tendon', 'tendons', 'bones')
-    }
-    const fasciaUrls = await fetchManifest('models/extra/tissue/manifest.json')
-    if (fasciaUrls.length > 0) {
-      await this.loadGroup(loader, fasciaUrls, 'fascia', 'tissue', 'bones')
+      await this.loadGroup(new GLTFLoader(), ligamentUrls, 'ligament', 'ligaments', 'bones')
     }
     this.inflateLoadedLigaments()
     this.ligamentsLoaded = true
+  }
+
+  private async loadTendonsInternal(): Promise<void> {
+    const tendonUrls = await fetchManifest('models/extra/tendons/manifest.json')
+    if (tendonUrls.length > 0) {
+      await this.loadGroup(new GLTFLoader(), tendonUrls, 'tendon', 'tendons', 'bones')
+    }
+    this.tendonsLoaded = true
+  }
+
+  private async loadFasciaInternal(): Promise<void> {
+    const fasciaUrls = await fetchManifest('models/extra/tissue/manifest.json')
+    if (fasciaUrls.length > 0) {
+      await this.loadGroup(new GLTFLoader(), fasciaUrls, 'fascia', 'tissue', 'bones')
+    }
+    this.fasciaLoaded = true
+  }
+
+  private async loadOriginsInternal(): Promise<void> {
+    if (this.originUrls.length > 0) {
+      await this.loadGroup(new GLTFLoader(), this.originUrls, 'origin', 'attachments', 'bones')
+    }
+    this.originsLoaded = true
+    if (this.disposed) return
+    if (this.viewMode) this.applyViewPresentation()
+    else this.applySubjectVisibility()
   }
 
   /**
