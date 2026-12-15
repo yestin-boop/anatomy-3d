@@ -64,7 +64,8 @@ const MUSCLE_VIEW: Record<string, AnatomicalView> = {
   deltoid: 'posterior-lateral',
   triceps_brachii: 'posterior',
   anconeus: 'posterior',
-  supraspinatus: 'posterior',
+  // Oblique, so the fossa and the greater tubercle are both in frame.
+  supraspinatus: 'posterior-lateral',
   infraspinatus: 'posterior',
   teres_major: 'posterior',
   teres_minor: 'posterior',

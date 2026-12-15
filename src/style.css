@@ -1435,6 +1435,9 @@ html.touch-quiz.phone-landscape.keyboard-open .view-filters.is-quiz {
   z-index: 2;
 }
 
+.view-pin-anchor {
+  pointer-events: none;
+}
 .view-pin {
   font: 600 var(--type-caption)/1.2 var(--font);
   letter-spacing: 0.04em;
@@ -1449,12 +1452,13 @@ html.touch-quiz.phone-landscape.keyboard-open .view-filters.is-quiz {
 .view-pin--origin {
   background: var(--pin-origin);
   color: var(--pin-origin-ink);
-  transform: translate(-85%, -220%);
+  /* Above the site. Nudge keeps the pill inside the screen and clear of the other label. */
+  transform: translate(var(--pin-nudge-x, 0px), calc(-100% - 8px + var(--pin-nudge-y, 0px)));
 }
 .view-pin--insertion {
   background: var(--pin-insertion);
   color: var(--pin-insertion-ink);
-  transform: translate(-15%, 70%);
+  transform: translate(var(--pin-nudge-x, 0px), calc(8px + var(--pin-nudge-y, 0px)));
 }
 .view-pin--ligament {
   font: 700 var(--type-caption)/1.2 var(--font);
@@ -1693,6 +1697,15 @@ html.touch-quiz.phone-landscape.keyboard-open .view-filters.is-quiz {
   padding: 1px 7px;
   letter-spacing: 0.06em;
   color: var(--text-primary);
+}
+.view-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+.view-options .view-filter-btn {
+  flex: 1 1 calc(50% - var(--space-2));
 }
 .view-card h2 {
   margin: var(--space-2) 0 var(--space-3);
