@@ -204,6 +204,12 @@ assert(filters.includes('data-view-layer="all"') && filters.includes('data-view-
 assert(filters.includes('id="btn-view-cartilage"') && filters.includes('id="btn-view-tissue"'), 'Cartilage and Tissue stay')
 assert(filters.includes('id="btn-view-ligaments"'), 'Ligaments stays with Cartilage and Tissue')
 assert(!filters.includes('data-look'), 'View has no X-ray control')
+assert(filters.includes('data-view-subject="both" aria-pressed="true"'), 'Both reports pressed')
+assert(filters.includes('data-view-layer="all" aria-pressed="true"'), 'All reports pressed')
+assert(
+  main.includes("btn.setAttribute('aria-pressed', on ? 'true' : 'false')"),
+  'a selected filter keeps its pressed state',
+)
 
 const scene = readFileSync(join(root, 'src/scene/ThoraxScene.ts'), 'utf8')
 assert(scene.includes('polygonOffsetFactor = -16') && scene.includes('polygonOffsetUnits = -24'), 'films are not moved, only offset')

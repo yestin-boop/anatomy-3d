@@ -330,8 +330,8 @@ app.innerHTML = `
       <span><strong id="stat-acc">100%</strong> accuracy</span>
     </div>
     <div class="view-filter-group quiz-look" id="quiz-look" role="radiogroup" aria-label="Model look">
-      <button type="button" class="view-filter-btn" data-look="xray">X-ray</button>
-      <button type="button" class="view-filter-btn view-filter-btn--on" data-look="solid">Solid</button>
+      <button type="button" class="view-filter-btn" data-look="xray" aria-pressed="false">X-ray</button>
+      <button type="button" class="view-filter-btn view-filter-btn--on" data-look="solid" aria-pressed="true">Solid</button>
     </div>
   </div>
 
@@ -543,22 +543,22 @@ app.innerHTML = `
       <section class="menu-section">
         <h2>Subject</h2>
         <div class="mode-grid mode-grid--subjects">
-          <button type="button" class="mode-card mode-card--on" data-subject="bones" id="subject-bones">
+          <button type="button" class="mode-card mode-card--on" data-subject="bones" id="subject-bones" aria-pressed="true">
             <span class="mode-key">B</span>
             <span class="mode-title">Bones</span>
             <span class="mode-sub" id="subject-count">0 · 6 regions</span>
           </button>
-          <button type="button" class="mode-card" data-subject="muscles" id="subject-muscles">
+          <button type="button" class="mode-card" data-subject="muscles" id="subject-muscles" aria-pressed="false">
             <span class="mode-key">M</span>
             <span class="mode-title">Muscles</span>
             <span class="mode-sub" id="muscle-count">0 · 5 regions</span>
           </button>
-          <button type="button" class="mode-card mode-card--span" data-subject="attachments" id="subject-attachments">
+          <button type="button" class="mode-card mode-card--span" data-subject="attachments" id="subject-attachments" aria-pressed="false">
             <span class="mode-key">A</span>
             <span class="mode-title">Attachments</span>
             <span class="mode-sub" id="attachment-count">17 origins · 9 insertions</span>
           </button>
-          <button type="button" class="mode-card mode-card--span" data-subject="ligaments" id="subject-ligaments">
+          <button type="button" class="mode-card mode-card--span" data-subject="ligaments" id="subject-ligaments" aria-pressed="false">
             <span class="mode-key">L</span>
             <span class="mode-title">Ligaments</span>
             <span class="mode-sub" id="ligament-count">24 ligaments</span>
@@ -634,15 +634,15 @@ app.innerHTML = `
   <div class="view-filters" id="view-filters" hidden>
     <div class="view-settings-grab" aria-hidden="true"></div>
     <div class="view-filter-group" role="radiogroup" aria-label="Show bones, muscles, or attachments">
-      <button type="button" class="view-filter-btn view-filter-btn--on" data-view-subject="both">Both</button>
-      <button type="button" class="view-filter-btn" data-view-subject="bones">Bones</button>
-      <button type="button" class="view-filter-btn" data-view-subject="muscles">Muscles</button>
-      <button type="button" class="view-filter-btn" data-view-subject="attachments">Attachments</button>
+      <button type="button" class="view-filter-btn view-filter-btn--on" data-view-subject="both" aria-pressed="true">Both</button>
+      <button type="button" class="view-filter-btn" data-view-subject="bones" aria-pressed="false">Bones</button>
+      <button type="button" class="view-filter-btn" data-view-subject="muscles" aria-pressed="false">Muscles</button>
+      <button type="button" class="view-filter-btn" data-view-subject="attachments" aria-pressed="false">Attachments</button>
     </div>
     <div class="view-filter-group" id="view-layer-group" role="radiogroup" aria-label="Muscle layers">
-      <button type="button" class="view-filter-btn view-filter-btn--on" data-view-layer="all">All</button>
-      <button type="button" class="view-filter-btn" data-view-layer="mid">Mid</button>
-      <button type="button" class="view-filter-btn" data-view-layer="deep">Deep</button>
+      <button type="button" class="view-filter-btn view-filter-btn--on" data-view-layer="all" aria-pressed="true">All</button>
+      <button type="button" class="view-filter-btn" data-view-layer="mid" aria-pressed="false">Mid</button>
+      <button type="button" class="view-filter-btn" data-view-layer="deep" aria-pressed="false">Deep</button>
     </div>
     <div class="view-filter-group" role="group" aria-label="Cartilage, ligaments, and tissue">
       <button type="button" class="view-filter-btn view-filter-btn--on" id="btn-view-cartilage" aria-pressed="true">Cartilage</button>
@@ -915,6 +915,7 @@ function syncLookButtons(): void {
     const on = btn.dataset.look === currentLook
     if (btn.classList.contains('view-filter-btn')) btn.classList.toggle('view-filter-btn--on', on)
     if (btn.classList.contains('filter-chip')) btn.classList.toggle('filter-chip--on', on)
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false')
   })
   viewSettings.classList.toggle('is-dirty', !viewFiltersAtDefaults())
 }
@@ -2416,10 +2417,14 @@ function syncViewChrome(): void {
 
 function syncViewFilterButtons(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-view-subject]').forEach((btn) => {
-    btn.classList.toggle('view-filter-btn--on', btn.dataset.viewSubject === viewSubjectFilter)
+    const on = btn.dataset.viewSubject === viewSubjectFilter
+    btn.classList.toggle('view-filter-btn--on', on)
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false')
   })
   document.querySelectorAll<HTMLButtonElement>('[data-view-layer]').forEach((btn) => {
-    btn.classList.toggle('view-filter-btn--on', btn.dataset.viewLayer === muscleLayerFilter)
+    const on = btn.dataset.viewLayer === muscleLayerFilter
+    btn.classList.toggle('view-filter-btn--on', on)
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false')
   })
   const musclesOn = viewSubjectFilter === 'both' || viewSubjectFilter === 'muscles'
   viewLayerGroup.classList.toggle('is-disabled', !musclesOn)
@@ -3108,7 +3113,9 @@ function renderMenuFilters(): void {
 
   // Subject cards
   document.querySelectorAll<HTMLButtonElement>('[data-subject]').forEach((btn) => {
-    btn.classList.toggle('mode-card--on', btn.dataset.subject === state.subject)
+    const on = btn.dataset.subject === state.subject
+    btn.classList.toggle('mode-card--on', on)
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false')
   })
 
   // Bone presets
@@ -3119,6 +3126,7 @@ function renderMenuFilters(): void {
       btn.type = 'button'
       const on = !commonBonesOnly && activePreset === id
       btn.className = 'filter-chip filter-chip--preset' + (on ? ' filter-chip--on' : '')
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false')
       const n = applyPreset(id).bones.length
       btn.innerHTML = `<span>${label}</span><em>${n}</em>`
       bindListTap(btn, () => {
@@ -3135,6 +3143,7 @@ function renderMenuFilters(): void {
         const commonN = filterCommonBones().length
         commonBtn.className =
           'filter-chip filter-chip--preset' + (commonBonesOnly ? ' filter-chip--on' : '')
+        commonBtn.setAttribute('aria-pressed', commonBonesOnly ? 'true' : 'false')
         commonBtn.innerHTML = `<span>Common</span><em>${commonN}</em>`
         bindListTap(commonBtn, () => {
           void unlockAudio()
@@ -3154,6 +3163,7 @@ function renderMenuFilters(): void {
     allBtn.type = 'button'
     const allOn = !commonMusclesOnly && selectedMuscleRegions.size === MUSCLE_REGIONS.length
     allBtn.className = 'filter-chip' + (allOn ? ' filter-chip--on' : '')
+    allBtn.setAttribute('aria-pressed', allOn ? 'true' : 'false')
     allBtn.innerHTML = `<span>All</span><em>${MUSCLES.length}</em>`
     bindListTap(allBtn, () => {
       void unlockAudio()
@@ -3169,6 +3179,7 @@ function renderMenuFilters(): void {
     const commonN = filterCommonMuscles().length
     commonBtn.className =
       'filter-chip filter-chip--preset' + (commonMusclesOnly ? ' filter-chip--on' : '')
+    commonBtn.setAttribute('aria-pressed', commonMusclesOnly ? 'true' : 'false')
     commonBtn.innerHTML = `<span>Common</span><em>${commonN}</em>`
     bindListTap(commonBtn, () => {
       void unlockAudio()
@@ -3184,6 +3195,7 @@ function renderMenuFilters(): void {
       const n = MUSCLES.filter((m) => m.region === id).length
       const regionOn = !commonMusclesOnly && selectedMuscleRegions.has(id)
       btn.className = 'filter-chip' + (regionOn ? ' filter-chip--on' : '')
+      btn.setAttribute('aria-pressed', regionOn ? 'true' : 'false')
       btn.innerHTML = `<span>${label}</span><em>${n}</em>`
       bindListTap(btn, () => {
         void unlockAudio()
@@ -3218,7 +3230,9 @@ function renderMenuFilters(): void {
   for (const { id, label } of BONE_REGIONS) {
     const btn = document.createElement('button')
     btn.type = 'button'
-    btn.className = 'filter-chip' + (!commonBonesOnly && selectedRegions.has(id) ? ' filter-chip--on' : '')
+    const regionOn = !commonBonesOnly && selectedRegions.has(id)
+    btn.className = 'filter-chip' + (regionOn ? ' filter-chip--on' : '')
+    btn.setAttribute('aria-pressed', regionOn ? 'true' : 'false')
     btn.innerHTML = `<span>${label}</span><em>${regionCounts[id] ?? 0}</em>`
     bindListTap(btn, () => {
       void unlockAudio()
@@ -3231,8 +3245,9 @@ function renderMenuFilters(): void {
   for (const { id, label } of BONE_PARTS) {
     const btn = document.createElement('button')
     btn.type = 'button'
-    btn.className =
-      'filter-chip filter-chip--part' + (!commonBonesOnly && selectedParts.has(id) ? ' filter-chip--on' : '')
+    const partOn = !commonBonesOnly && selectedParts.has(id)
+    btn.className = 'filter-chip filter-chip--part' + (partOn ? ' filter-chip--on' : '')
+    btn.setAttribute('aria-pressed', partOn ? 'true' : 'false')
     const preview = AXIAL_BONES.filter(
       (b) => selectedRegions.has(b.region) && b.part === id,
     ).length
@@ -3248,8 +3263,9 @@ function renderMenuFilters(): void {
   for (const n of SESSION_COUNTS) {
     const btn = document.createElement('button')
     btn.type = 'button'
-    btn.className =
-      'session-chip' + (state.sessionCount === n ? ' session-chip--on' : '')
+    const on = state.sessionCount === n
+    btn.className = 'session-chip' + (on ? ' session-chip--on' : '')
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false')
     btn.textContent = n === 0 ? 'All' : String(n)
     bindListTap(btn, () => {
       state.sessionCount = n
