@@ -695,3 +695,168 @@ tibial tuberosity were not moved.
 
 Licence: CC BY-SA 4.0. Credit: BodyParts3D © DBCLS, CC BY 4.0; Z-Anatomy by
 Gauthier Kervyn, CC BY-SA 4.0; this derivative CC BY-SA 4.0.
+
+## Full-body footprints (2026-12-16)
+
+142 more attachment footprints, both sides (284 meshes), from the same
+Z-Anatomy `Startup.blend` (CC BY-SA 4.0) origin and insertion patches, seated
+with per-bone rigid registration plus a local patch registration onto the
+packed BodyParts3D bone, closest-point projection, and a 0.8 mm outward
+offset. Violet is origin, teal is insertion. Existing hip, knee, and
+shoulder footprints were not moved. Patches whose source labels run opposite
+to the textbook origin/insertion (trapezius parts, pectoralis minor,
+serratus anterior, scalenes, suboccipital muscles) are labelled by the
+textbook attachment. Left out: patches with no packed parent bone (hyoid,
+sphenoid, palatine, nasal, costal cartilage, sesamoid, thyroid cartilage),
+face muscles and group patches not in the app catalog, patches with no
+right-side counterpart, and patches that could not sit flush (obturator
+externus origin, tibialis posterior origin, latissimus dorsi scapular
+patch, extensor carpi ulnaris triquetral patch).
+
+| GLB (left / right) | Structure | Site highlighted |
+| --- | --- | --- |
+| `extra/attachments/insertion_abductor_digiti_minimi_of_foot_l/r` | abductor digiti minimi of foot | proximal phalanx of toe 5 (insertion) |
+| `extra/attachments/insertion_abductor_digiti_minimi_of_hand_l/r` | abductor digiti minimi of hand | proximal phalanx of little hand (insertion) |
+| `extra/attachments/origin_abductor_digiti_minimi_of_hand_l/r` | abductor digiti minimi of hand | pisiform (origin) |
+| `extra/attachments/insertion_abductor_hallucis_l/r` | abductor hallucis | proximal phalanx of toe 1 (insertion) |
+| `extra/attachments/origin_abductor_hallucis_l/r` | abductor hallucis | calcaneus (origin) |
+| `extra/attachments/insertion_abductor_pollicis_longus_l/r` | abductor pollicis longus | metacarpal 1 (insertion) |
+| `extra/attachments/origin_abductor_pollicis_longus_l/r` | abductor pollicis longus | radius (origin) |
+| `extra/attachments/insertion_adductor_longus_l/r` | adductor longus | femur (insertion) |
+| `extra/attachments/origin_adductor_longus_l/r` | adductor longus | hip bone (origin) |
+| `extra/attachments/insertion_adductor_magnus_l/r` | adductor magnus | femur (insertion) |
+| `extra/attachments/insertion_adductor_pollicis_l/r` | adductor pollicis | capitate (origin) |
+| `extra/attachments/insertion_anconeus_l/r` | anconeus | ulna (insertion) |
+| `extra/attachments/origin_anconeus_l/r` | anconeus | humerus (origin) |
+| `extra/attachments/insertion_anterior_belly_of_digastric_l/r` | anterior belly of digastric | mandible (insertion) |
+| `extra/attachments/insertion_ascending_part_of_trapezius_l/r` | ascending part of trapezius | occipital bone (origin) |
+| `extra/attachments/origin_ascending_part_of_trapezius_l/r` | ascending part of trapezius | clavicle (insertion) |
+| `extra/attachments/insertion_biceps_brachii_l/r` | biceps brachii | radius (insertion) |
+| `extra/attachments/insertion_brachialis_l/r` | brachialis | ulna (insertion) |
+| `extra/attachments/origin_brachialis_l/r` | brachialis | humerus (origin) |
+| `extra/attachments/insertion_brachioradialis_l/r` | brachioradialis | radius (insertion) |
+| `extra/attachments/origin_brachioradialis_l/r` | brachioradialis | humerus (origin) |
+| `extra/attachments/origin_clavicular_part_of_deltoid_l/r` | clavicular part of deltoid | clavicle (origin) |
+| `extra/attachments/origin_coracobrachialis_l/r` | coracobrachialis | scapula (origin) |
+| `extra/attachments/origin_deep_head_of_flexor_pollicis_brevis_l/r` | deep head of flexor pollicis brevis | trapezium (origin) |
+| `extra/attachments/origin_descending_part_of_trapezius_l/r` | descending part of trapezius | scapula (insertion) |
+| `extra/attachments/insertion_extensor_carpi_radialis_brevis_l/r` | extensor carpi radialis brevis | metacarpal 3 (insertion) |
+| `extra/attachments/insertion_extensor_carpi_radialis_longus_l/r` | extensor carpi radialis longus | metacarpal 2 (insertion) |
+| `extra/attachments/origin_extensor_carpi_radialis_longus_l/r` | extensor carpi radialis longus | humerus (origin) |
+| `extra/attachments/origin_extensor_carpi_ulnaris_l/r` | extensor carpi ulnaris | ulna (origin) |
+| `extra/attachments/insertion_extensor_digitorum_brevis_l/r` | extensor digitorum brevis | middle phalanx of toe 2 (insertion) |
+| `extra/attachments/insertion_extensor_digitorum_longus_l/r` | extensor digitorum longus | distal phalanx of toe 2 (insertion) |
+| `extra/attachments/origin_extensor_digitorum_longus_l/r` | extensor digitorum longus | tibia (origin) |
+| `extra/attachments/insertion_extensor_digitorum_l/r` | extensor digitorum | proximal phalanx of little hand (insertion) |
+| `extra/attachments/origin_extensor_hallucis_brevis_l/r` | extensor hallucis brevis | calcaneus (origin) |
+| `extra/attachments/insertion_extensor_hallucis_longus_l/r` | extensor hallucis longus | proximal phalanx of toe 1 (insertion) |
+| `extra/attachments/origin_extensor_hallucis_longus_l/r` | extensor hallucis longus | fibula (origin) |
+| `extra/attachments/insertion_extensor_indicis_l/r` | extensor indicis | distal phalanx of index hand (insertion) |
+| `extra/attachments/origin_extensor_indicis_l/r` | extensor indicis | ulna (origin) |
+| `extra/attachments/insertion_extensor_pollicis_brevis_l/r` | extensor pollicis brevis | proximal phalanx of thumb hand (insertion) |
+| `extra/attachments/origin_extensor_pollicis_brevis_l/r` | extensor pollicis brevis | radius (origin) |
+| `extra/attachments/insertion_extensor_pollicis_longus_l/r` | extensor pollicis longus | distal phalanx of thumb hand (insertion) |
+| `extra/attachments/origin_extensor_pollicis_longus_l/r` | extensor pollicis longus | ulna (origin) |
+| `extra/attachments/origin_external_abdominal_oblique_l/r` | external abdominal oblique | rib 5 (origin) |
+| `extra/attachments/insertion_fibularis_brevis_l/r` | fibularis brevis | metatarsal 5 (insertion) |
+| `extra/attachments/origin_fibularis_brevis_l/r` | fibularis brevis | fibula (origin) |
+| `extra/attachments/origin_fibularis_longus_l/r` | fibularis longus | fibula (origin) |
+| `extra/attachments/insertion_fibularis_tertius_l/r` | fibularis tertius | metatarsal 5 (insertion) |
+| `extra/attachments/origin_fibularis_tertius_l/r` | fibularis tertius | fibula (origin) |
+| `extra/attachments/insertion_flexor_carpi_ulnaris_l/r` | flexor carpi ulnaris | pisiform (insertion) |
+| `extra/attachments/insertion_flexor_digiti_minimi_of_foot_l/r` | flexor digiti minimi of foot | proximal phalanx of toe 5 (insertion) |
+| `extra/attachments/insertion_flexor_digiti_minimi_of_hand_l/r` | flexor digiti minimi of hand | proximal phalanx of little hand (insertion) |
+| `extra/attachments/origin_flexor_digiti_minimi_of_hand_l/r` | flexor digiti minimi of hand | hamate (origin) |
+| `extra/attachments/insertion_flexor_digitorum_brevis_l/r` | flexor digitorum brevis | middle phalanx of toe 2 (insertion) |
+| `extra/attachments/origin_flexor_digitorum_brevis_l/r` | flexor digitorum brevis | calcaneus (origin) |
+| `extra/attachments/insertion_flexor_digitorum_longus_l/r` | flexor digitorum longus | distal phalanx of toe 2 (insertion) |
+| `extra/attachments/origin_flexor_digitorum_longus_l/r` | flexor digitorum longus | tibia (origin) |
+| `extra/attachments/insertion_flexor_digitorum_profundus_l/r` | flexor digitorum profundus | distal phalanx of little hand (insertion) |
+| `extra/attachments/insertion_flexor_digitorum_superficialis_l/r` | flexor digitorum superficialis | middle phalanx of little hand (insertion) |
+| `extra/attachments/origin_flexor_digitorum_superficialis_l/r` | flexor digitorum superficialis | radius (origin) |
+| `extra/attachments/insertion_flexor_hallucis_longus_l/r` | flexor hallucis longus | distal phalanx of toe 1 (insertion) |
+| `extra/attachments/origin_flexor_hallucis_longus_l/r` | flexor hallucis longus | fibula (origin) |
+| `extra/attachments/insertion_flexor_pollicis_longus_l/r` | flexor pollicis longus | distal phalanx of thumb hand (insertion) |
+| `extra/attachments/origin_flexor_pollicis_longus_l/r` | flexor pollicis longus | ulna (origin) |
+| `extra/attachments/origin_geniohyoid_l/r` | geniohyoid | mandible (origin) |
+| `extra/attachments/insertion_gluteus_maximus_l/r` | gluteus maximus | femur (insertion) |
+| `extra/attachments/insertion_gluteus_medius_l/r` | gluteus medius | femur (insertion) |
+| `extra/attachments/origin_gracilis_l/r` | gracilis | hip bone (origin) |
+| `extra/attachments/insertion_iliocostalis_colli_l/r` | iliocostalis colli | C4 vertebra (insertion) |
+| `extra/attachments/origin_inferior_gemellus_l/r` | inferior gemellus | hip bone (origin) |
+| `extra/attachments/origin_internal_abdominal_oblique_l/r` | internal abdominal oblique | rib 12 (origin) |
+| `extra/attachments/insertion_lateral_head_of_flexor_hallucis_brevis_l/r` | lateral head of flexor hallucis brevis | proximal phalanx of toe 1 (insertion) |
+| `extra/attachments/origin_lateral_head_of_flexor_hallucis_brevis_l/r` | lateral head of flexor hallucis brevis | medial cuneiform (origin) |
+| `extra/attachments/origin_lateral_head_of_triceps_brachii_l/r` | lateral head of triceps brachii | humerus (origin) |
+| `extra/attachments/origin_latissimus_dorsi_l/r` | latissimus dorsi | hip bone (origin) |
+| `extra/attachments/insertion_levator_scapulae_l/r` | levator scapulae | scapula (insertion) |
+| `extra/attachments/origin_levator_scapulae_l/r` | levator scapulae | atlas (origin) |
+| `extra/attachments/origin_long_head_of_biceps_brachii_l/r` | long head of biceps brachii | scapula (origin) |
+| `extra/attachments/origin_long_head_of_triceps_brachii_l/r` | long head of triceps brachii | scapula (origin) |
+| `extra/attachments/insertion_longissimus_thoracis_l/r` | longissimus thoracis | L3 vertebra (insertion) |
+| `extra/attachments/origin_longus_capitis_l/r` | longus capitis | occipital bone (insertion) |
+| `extra/attachments/insertion_masseter_l/r` | masseter | mandible (insertion) |
+| `extra/attachments/origin_masseter_l/r` | masseter | zygomatic bone (origin) |
+| `extra/attachments/insertion_medial_head_of_flexor_hallucis_brevis_l/r` | medial head of flexor hallucis brevis | proximal phalanx of toe 1 (insertion) |
+| `extra/attachments/origin_medial_head_of_triceps_brachii_l/r` | medial head of triceps brachii | humerus (origin) |
+| `extra/attachments/origin_mylohyoid_l/r` | mylohyoid | mandible (origin) |
+| `extra/attachments/insertion_obliquus_inferior_capitis_l/r` | obliquus inferior capitis | axis (origin) |
+| `extra/attachments/origin_obliquus_inferior_capitis_l/r` | obliquus inferior capitis | atlas (insertion) |
+| `extra/attachments/origin_obliquus_superior_capitis_l/r` | obliquus superior capitis | occipital bone (insertion) |
+| `extra/attachments/origin_obturator_internus_l/r` | obturator internus | hip bone (origin) |
+| `extra/attachments/origin_omohyoid_l/r` | omohyoid | scapula (origin) |
+| `extra/attachments/origin_pectineus_l/r` | pectineus | hip bone (origin) |
+| `extra/attachments/insertion_pectoralis_major_l/r` | pectoralis major | humerus (insertion) |
+| `extra/attachments/origin_pectoralis_major_l/r` | pectoralis major | clavicle (origin) |
+| `extra/attachments/insertion_pectoralis_minor_l/r` | pectoralis minor | rib 3 (origin) |
+| `extra/attachments/origin_pectoralis_minor_l/r` | pectoralis minor | scapula (insertion) |
+| `extra/attachments/origin_popliteus_l/r` | popliteus | femur (origin) |
+| `extra/attachments/origin_pronator_teres_l/r` | pronator teres | humerus (origin) |
+| `extra/attachments/origin_piriformis_l/r` | piriformis | sacrum (origin) |
+| `extra/attachments/insertion_pronator_teres_l/r` | pronator teres | radius (insertion) |
+| `extra/attachments/insertion_quadratus_femoris_l/r` | quadratus femoris | femur (insertion) |
+| `extra/attachments/origin_quadratus_femoris_l/r` | quadratus femoris | hip bone (origin) |
+| `extra/attachments/insertion_rectus_anterior_capitis_l/r` | rectus anterior capitis | atlas (origin) |
+| `extra/attachments/origin_rectus_anterior_capitis_l/r` | rectus anterior capitis | occipital bone (insertion) |
+| `extra/attachments/origin_rectus_lateralis_capitis_l/r` | rectus lateralis capitis | occipital bone (insertion) |
+| `extra/attachments/insertion_rectus_posterior_major_capitis_l/r` | rectus posterior major capitis | axis (origin) |
+| `extra/attachments/origin_rectus_posterior_major_capitis_l/r` | rectus posterior major capitis | occipital bone (insertion) |
+| `extra/attachments/insertion_rectus_posterior_minor_capitis_l/r` | rectus posterior minor capitis | atlas (origin) |
+| `extra/attachments/origin_rectus_posterior_minor_capitis_l/r` | rectus posterior minor capitis | occipital bone (insertion) |
+| `extra/attachments/insertion_rhomboid_major_l/r` | rhomboid major | scapula (insertion) |
+| `extra/attachments/insertion_rhomboid_minor_l/r` | rhomboid minor | scapula (insertion) |
+| `extra/attachments/insertion_scalenus_anterior_l/r` | scalenus anterior | C4 vertebra (origin) |
+| `extra/attachments/origin_scalenus_anterior_l/r` | scalenus anterior | rib 1 (insertion) |
+| `extra/attachments/insertion_scalenus_medius_l/r` | scalenus medius | C6 vertebra (origin) |
+| `extra/attachments/origin_scalenus_medius_l/r` | scalenus medius | rib 1 (insertion) |
+| `extra/attachments/insertion_scalenus_posterior_l/r` | scalenus posterior | C5 vertebra (origin) |
+| `extra/attachments/origin_scapular_spinal_part_of_deltoid_l/r` | scapular spinal part of deltoid | scapula (origin) |
+| `extra/attachments/insertion_serratus_anterior_l/r` | serratus anterior | rib 1 (origin) |
+| `extra/attachments/origin_serratus_anterior_l/r` | serratus anterior | scapula (insertion) |
+| `extra/attachments/insertion_sternocleidomastoid_l/r` | sternocleidomastoid | temporal bone (insertion) |
+| `extra/attachments/origin_sternocleidomastoid_l/r` | sternocleidomastoid | manubrium of sternum (origin) |
+| `extra/attachments/origin_sternohyoid_l/r` | sternohyoid | clavicle (origin) |
+| `extra/attachments/origin_subclavius_l/r` | subclavius | clavicle (origin) |
+| `extra/attachments/origin_superior_gemellus_l/r` | superior gemellus | hip bone (origin) |
+| `extra/attachments/insertion_supinator_l/r` | supinator | radius (insertion) |
+| `extra/attachments/origin_supinator_l/r` | supinator | ulna (origin) |
+| `extra/attachments/insertion_temporalis_l/r` | temporalis | mandible (insertion) |
+| `extra/attachments/origin_teres_major_l/r` | teres major | scapula (origin) |
+| `extra/attachments/insertion_tibialis_anterior_l/r` | tibialis anterior | medial cuneiform (insertion) |
+| `extra/attachments/origin_tibialis_anterior_l/r` | tibialis anterior | tibia (origin) |
+| `extra/attachments/origin_transverse_part_of_trapezius_l/r` | transverse part of trapezius | scapula (insertion) |
+| `extra/attachments/origin_transversus_abdominis_l/r` | transversus abdominis | hip bone (origin) |
+| `extra/attachments/origin_transversus_thoracis_l/r` | transversus thoracis | body of sternum (origin) |
+| `extra/attachments/insertion_triceps_brachii_l/r` | triceps brachii | ulna (insertion) |
+| `extra/attachments/origin_ulnar_head_of_flexor_carpi_ulnaris_l/r` | ulnar head of flexor carpi ulnaris | ulna (origin) |
+| `extra/attachments/origin_vastus_intermedius_l/r` | vastus intermedius | femur (origin) |
+| `extra/attachments/origin_vastus_lateralis_l/r` | vastus lateralis | femur (origin) |
+| `extra/attachments/origin_vastus_medialis_l/r` | vastus medialis | femur (origin) |
+| `extra/attachments/origin_opponens_digiti_minimi_of_foot_l/r` | opponens digiti minimi of foot | metatarsal 5 (origin) |
+| `extra/attachments/origin_dorsal_interossei_of_hand_l/r` | dorsal interossei of hand | metacarpal 5 (origin) |
+| `extra/attachments/origin_opponens_digiti_minimi_of_hand_l/r` | opponens digiti minimi of hand | hamate (origin) |
+| `extra/attachments/insertion_spinalis_capitis_l/r` | spinalis capitis | occipital bone (insertion) |
+| `extra/attachments/insertion_splenius_colli_l/r` | splenius colli | axis (insertion) |
+
+Licence: CC BY-SA 4.0. Credit: BodyParts3D © DBCLS, CC BY 4.0; Z-Anatomy by
+Gauthier Kervyn, CC BY-SA 4.0; this derivative CC BY-SA 4.0.
