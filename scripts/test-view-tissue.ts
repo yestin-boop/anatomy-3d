@@ -65,6 +65,7 @@ assert.equal(byId.iliofemoral_descending.displayName, 'iliofemoral ligament, des
 assert.equal(byId.iliofemoral_descending.region, 'hip')
 assert.deepEqual(byId.iliofemoral_descending.meshNames, ['iliofemoral_desc_l', 'iliofemoral_desc_r'])
 assert.equal(byId.transverse_acetabular.displayName, 'transverse acetabular ligament')
+assert.equal(viewForTissueId('transverse_acetabular'), 'medial')
 assert.equal(byId.sacrospinous.region, 'pelvis')
 assert.deepEqual(byId.sacrospinous.meshNames, ['sacrospinous_l', 'sacrospinous_r'])
 assert.equal(TISSUE.filter((item) => item.kind === 'ligament').length, 24)

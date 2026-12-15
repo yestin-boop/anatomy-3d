@@ -1237,7 +1237,7 @@ export class ThoraxScene {
     const scored = this.scoreDirection(center, viewRadius, dir, present)
     this.occluderIds = new Set(scored.occluders)
     this.lastViewId = view
-    const dist = this.distanceForBox(box, dir)
+    const dist = view === 'medial' ? this.medialCavityDistance(box, dir, center) : this.distanceForBox(box, dir)
     const endPos = center.clone().addScaledVector(dir, dist)
     this.focusTarget.copy(center)
     this.focusDist = dist
@@ -2608,8 +2608,27 @@ export class ThoraxScene {
     return true
   }
 
+  /**
+   * A medial view of a hip ligament. The usual fit pulls back until the
+   * camera sits inside the other hip. Stop just past this side's midline,
+   * which is far enough for the notch band to fill the frame.
+   */
+  private medialCavityDistance(box: THREE.Box3, dir: THREE.Vector3, center: THREE.Vector3): number {
+    const fitted = this.distanceForBox(box, dir, 0.6, 0.05, VIEW_MIN_DISTANCE)
+    if (Math.abs(dir.x) < 0.2 || Math.abs(center.x) < 0.04) return Math.max(fitted, VIEW_MIN_DISTANCE)
+    const justPastMidline = (Math.abs(center.x) / Math.abs(dir.x)) * 1.22
+    const cavity = Math.max(justPastMidline, VIEW_MIN_DISTANCE)
+    return Math.min(Math.max(fitted, VIEW_MIN_DISTANCE), cavity)
+  }
+
   /** Fit the part's real projected box into the visible band. */
-  private distanceForBox(box: THREE.Box3, dir: THREE.Vector3, fill?: number, contextHalf = 0.11): number {
+  private distanceForBox(
+    box: THREE.Box3,
+    dir: THREE.Vector3,
+    fill?: number,
+    contextHalf = 0.11,
+    minDistance = VIEW_MIN_DISTANCE + 0.05,
+  ): number {
     this.readViewSize()
     const w = Math.max(this.viewWidth, 1)
     const h = Math.max(this.viewHeight, 1)
@@ -2641,7 +2660,7 @@ export class ThoraxScene {
       minBandPx,
       // A carpal-sized part stays far enough to keep the neighbouring bones in frame.
       contextHalf,
-      minDistance: VIEW_MIN_DISTANCE + 0.05,
+      minDistance,
       // A ~50px strip needs a much longer pull-back before a thigh or the
       // erector spinae fits inside it. Taller bands keep the usual cap.
       maxDistance: limiting < 90 ? 48 : 14,
@@ -2656,7 +2675,11 @@ export class ThoraxScene {
       ? posing.endPos.clone().sub(posing.endTarget)
       : this.camera.position.clone().sub(this.controls.target)
     if (from.lengthSq() < 1e-8) from.set(0, 0.12, 1)
-    const dist = this.distanceForBox(box, from.clone().normalize(), this.studyFrameLocked ? 0.78 : undefined)
+    const dir = from.clone().normalize()
+    const dist =
+      this.catalogView === 'medial' && !this.studyFrameLocked
+        ? this.medialCavityDistance(box, dir, posing ? posing.endTarget : this.controls.target)
+        : this.distanceForBox(box, dir, this.studyFrameLocked ? 0.78 : undefined)
     const pivot = posing ? posing.endTarget : this.controls.target
     from.setLength(dist)
     const endPos = pivot.clone().add(from)

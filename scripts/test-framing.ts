@@ -337,6 +337,13 @@ const medial = directionFor('anterior-medial', 1)
 assert(medial.x < -0.3 && medial.z > 0.3, 'anterior-medial on +x sits toward the midline and in front')
 const medialOther = directionFor('anterior-medial', -1)
 assert(medialOther.x > 0.3 && medialOther.z > 0.3, 'anterior-medial on -x sits toward the midline and in front')
+const hipMedial = directionFor('medial', -1)
+assert(
+  hipMedial.x > 0.7 && hipMedial.x > Math.abs(hipMedial.z) * 2,
+  'medial on the right hip looks from the midline, not along the band',
+)
+const hipMedialLeft = directionFor('medial', 1)
+assert(hipMedialLeft.x < -0.7 && hipMedialLeft.z > 0, 'medial on the left hip mirrors across the midline')
 const back = directionFor('posterior', 1)
 assert(back.z < -0.5, 'posterior camera sits behind the body')
 const backMid = directionFor('posterior', 0)
