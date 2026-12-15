@@ -19,6 +19,7 @@ import {
   boxViewExtents,
   fitDistanceToExtents,
   insetsChanged,
+  ligamentPromptClearance,
   viewOffsetForBand,
   visibleBand,
   type FramingInsets,
@@ -534,6 +535,16 @@ export class ThoraxScene {
   private framingEnabled = false
   private framingTarget: FramingInsets = { top: 0, right: 0, bottom: 0, left: 0 }
   private framingCurrent: FramingInsets = { top: 0, right: 0, bottom: 0, left: 0 }
+  /**
+   * Extra insets so a ligament drill keeps the asked band above the prompt.
+   * Applied only after the catalog pose has settled and the band actually
+   * crosses the prompt. Other ligaments keep the usual frame.
+   */
+  private ligamentClearanceTop = 0
+  private ligamentClearanceBottom = 0
+  private ligamentLiftPx = 0
+  private ligamentClearanceKey = ''
+  private ligamentClearanceMeasured = true
   /** World AABB of that part. Null when the camera is on the whole body. */
   private framedBox: THREE.Box3 | null = null
   private framedExtents: ViewExtents | null = null
@@ -1232,6 +1243,11 @@ export class ThoraxScene {
     confirmsLeft = 2,
   ): void {
     this.catalogView = view
+    this.ligamentClearanceTop = 0
+    this.ligamentClearanceBottom = 0
+    this.ligamentLiftPx = 0
+    this.ligamentClearanceKey = ''
+    this.ligamentClearanceMeasured = !(mode === 'quiz' && this.subject === 'ligaments')
     this.body.updateMatrixWorld(true)
     const box = new THREE.Box3()
     const present: string[] = []
@@ -1496,6 +1512,24 @@ export class ThoraxScene {
 
   listMeshNames(): string[] {
     return [...this.meshByName.keys()].sort()
+  }
+
+  /** Where the asked ligament sits, and whether the prompt clearance lifted it. */
+  quizLigamentFrame(): {
+    clearanceTop: number
+    clearanceBottom: number
+    lift: number
+    measured: boolean
+    band: { top: number; bottom: number; left: number; right: number } | null
+  } {
+    const canvas = this.mainCanvas.getBoundingClientRect()
+    return {
+      clearanceTop: Math.round(this.ligamentClearanceTop),
+      clearanceBottom: Math.round(this.ligamentClearanceBottom),
+      lift: Math.round(this.ligamentLiftPx),
+      measured: this.ligamentClearanceMeasured,
+      band: this.targetLigamentScreen(canvas),
+    }
   }
 
   /** Paint of the ligaments drawn in the current drill, so QA can tell the asked band from its neighbours. */
@@ -2580,7 +2614,10 @@ export class ThoraxScene {
           Math.abs(c.bottom - t.bottom) < 0.6 &&
           Math.abs(c.left - t.left) < 0.6 &&
           Math.abs(c.right - t.right) < 0.6
-        if ((!this.framePending && !this.viewFrame && insetsDone) || performance.now() - start > 3500) {
+        if (
+          (!this.framePending && !this.viewFrame && insetsDone && this.ligamentPromptReady()) ||
+          performance.now() - start > 3500
+        ) {
           finish()
           return
         }
@@ -2625,7 +2662,7 @@ export class ThoraxScene {
     if (!ext) return 0
     const w = Math.max(this.viewWidth, 1)
     const h = Math.max(this.viewHeight, 1)
-    const insets = this.framingEnabled ? this.framingCurrent : ZERO_INSETS
+    const insets = this.activeInsets('current')
     const band = visibleBand(w, h, insets)
     const dist = Math.max(this.camera.position.distanceTo(this.controls.target) - ext.depth, 0.05)
     const vFov = (this.camera.fov * Math.PI) / 180
@@ -2680,7 +2717,7 @@ export class ThoraxScene {
     this.readViewSize()
     const w = Math.max(this.viewWidth, 1)
     const h = Math.max(this.viewHeight, 1)
-    const insets = this.framingEnabled ? this.framingTarget : ZERO_INSETS
+    const insets = this.activeInsets('target')
     const band = visibleBand(w, h, insets)
     const size = box.getSize(this._scratchA)
     const ext = boxViewExtents(
@@ -2703,7 +2740,7 @@ export class ThoraxScene {
       canvasHeight: h,
       bandWidth: band.width,
       bandHeight: band.height,
-      fill: fill ?? (this.ankleCase ? ANKLE_FRAME_FILL : 0.66),
+      fill: fill ?? (this.ligamentClearanceBottom > 0 ? 0.7 : this.ankleCase ? ANKLE_FRAME_FILL : 0.66),
       marginPx: 12,
       minBandPx,
       // A carpal-sized part stays far enough to keep the neighbouring bones in frame.
@@ -2727,7 +2764,11 @@ export class ThoraxScene {
     const dist =
       this.catalogView === 'medial' && !this.studyFrameLocked
         ? this.medialCavityDistance(box, dir, posing ? posing.endTarget : this.controls.target)
-        : this.distanceForBox(box, dir, this.studyFrameLocked ? 0.78 : undefined)
+        : this.distanceForBox(
+            box,
+            dir,
+            this.ligamentClearanceBottom > 0 ? 0.7 : this.studyFrameLocked ? 0.78 : undefined,
+          )
     const pivot = posing ? posing.endTarget : this.controls.target
     from.setLength(dist)
     const endPos = pivot.clone().add(from)
@@ -2768,6 +2809,140 @@ export class ThoraxScene {
     }
   }
 
+  /** Insets the fit and the view offset actually use, including a ligament prompt clearance. */
+  private activeInsets(which: 'current' | 'target'): FramingInsets {
+    const base = this.framingEnabled
+      ? which === 'current'
+        ? this.framingCurrent
+        : this.framingTarget
+      : { top: 0, right: 0, bottom: 0, left: 0 }
+    return {
+      top: Math.max(base.top, this.ligamentClearanceTop),
+      right: base.right,
+      bottom: Math.max(base.bottom, this.ligamentClearanceBottom),
+      left: base.left,
+    }
+  }
+
+  private ligamentPromptReady(): boolean {
+    if (this.subject !== 'ligaments' || this.viewMode || this.targetIds.size === 0) return true
+    return this.ligamentClearanceMeasured
+  }
+
+  /**
+   * After the catalog pose settles, lift a ligament whose screen box crosses
+   * the prompt. The decision is latched for that target and prompt size so
+   * the lift does not undo itself once the band has moved clear.
+   */
+  private relaxLigamentPrompt(): void {
+    if (this.subject !== 'ligaments' || this.viewMode || this.ankleCase) {
+      this.ligamentClearanceTop = 0
+      this.ligamentClearanceBottom = 0
+      this.ligamentLiftPx = 0
+      this.ligamentClearanceKey = ''
+      this.ligamentClearanceMeasured = true
+      return
+    }
+    if (this.viewFrame || this.framePending || this.targetIds.size === 0) return
+    const prompt = document.querySelector<HTMLElement>('#prompt-block')
+    if (!prompt || prompt.hidden) {
+      this.ligamentClearanceMeasured = true
+      return
+    }
+    const canvas = this.mainCanvas.getBoundingClientRect()
+    const promptRect = prompt.getBoundingClientRect()
+    if (promptRect.height < 8 || canvas.height < 8) return
+    const key = `${[...this.targetIds].sort().join(',')}|${Math.round(promptRect.top)}|${Math.round(promptRect.height)}|${Math.round(canvas.width)}x${Math.round(canvas.height)}`
+    if (key !== this.ligamentClearanceKey) {
+      this.ligamentClearanceKey = key
+      this.ligamentClearanceTop = 0
+      this.ligamentClearanceBottom = 0
+      this.ligamentLiftPx = 0
+      this.ligamentClearanceMeasured = false
+      return
+    }
+    if (this.ligamentClearanceMeasured) return
+    const screen = this.targetLigamentScreen(canvas)
+    if (!screen) {
+      this.ligamentClearanceMeasured = true
+      return
+    }
+    const chrome = document.querySelector<HTMLElement>('#chrome-top')
+    let chromeBottom = canvas.top
+    if (chrome && !chrome.hidden) {
+      const rect = chrome.getBoundingClientRect()
+      if (rect.height > 4) chromeBottom = rect.bottom
+    }
+    const shift = ligamentPromptClearance({
+      canvasBottom: canvas.bottom,
+      promptTop: promptRect.top,
+      promptBottom: promptRect.bottom,
+      promptLeft: promptRect.left,
+      promptRight: promptRect.right,
+      bandTop: screen.top,
+      bandBottom: screen.bottom,
+      bandLeft: screen.left,
+      bandRight: screen.right,
+      chromeBottom,
+    })
+    this.ligamentLiftPx = shift.lift
+    this.ligamentClearanceBottom = shift.bottom
+    this.ligamentClearanceTop =
+      shift.bottom > 0 ? Math.max(0, chromeBottom - canvas.top + 8) : 0
+    this.ligamentClearanceMeasured = true
+  }
+
+  /** Screen box of the asked ligament, in client pixels. */
+  private targetLigamentScreen(canvas: DOMRect): { top: number; bottom: number; left: number; right: number } | null {
+    const box = new THREE.Box3()
+    let any = false
+    for (const name of this.targetIds) {
+      if (this.kindByName.get(name) !== 'ligament') continue
+      const mesh = this.meshByName.get(name)
+      if (!mesh) continue
+      mesh.updateWorldMatrix(true, false)
+      box.expandByObject(mesh)
+      any = true
+    }
+    if (!any || box.isEmpty()) return null
+    const v = this._scratchA
+    let top = Infinity
+    let bottom = -Infinity
+    let left = Infinity
+    let right = -Infinity
+    const project = (x: number, y: number, z: number) => {
+      v.set(x, y, z).project(this.camera)
+      if (v.z < -1 || v.z > 1) return
+      const sx = canvas.left + (v.x * 0.5 + 0.5) * canvas.width
+      const sy = canvas.top + (-v.y * 0.5 + 0.5) * canvas.height
+      top = Math.min(top, sy)
+      bottom = Math.max(bottom, sy)
+      left = Math.min(left, sx)
+      right = Math.max(right, sx)
+    }
+    // The mesh itself, not the box corners. A corner past the camera can
+    // stick into the prompt when the white band does not.
+    let projected = false
+    for (const name of this.targetIds) {
+      if (this.kindByName.get(name) !== 'ligament') continue
+      const mesh = this.meshByName.get(name)
+      const pos = mesh?.geometry.getAttribute('position')
+      if (!mesh || !pos) continue
+      mesh.updateWorldMatrix(true, false)
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld)
+        project(v.x, v.y, v.z)
+        projected = true
+      }
+    }
+    if (!projected) {
+      project(box.min.x, box.min.y, box.min.z)
+      project(box.max.x, box.max.y, box.max.z)
+    }
+    if (!Number.isFinite(top)) return null
+    return { top, bottom, left, right }
+  }
+
   private applyFramingOffset(): void {
     this.readViewSize()
     // A pointerdown without a pointerup (focus changes, headless taps) leaves
@@ -2778,21 +2953,23 @@ export class ThoraxScene {
       this.holdUserOrbit = false
       if (this.pendingRefit) this.pendingRefit = false
     }
+    this.relaxLigamentPrompt()
     // Insets and the layout viewport can change after the first fit. Keep the
     // distance on the current band until the user is actually dragging.
     if (!this.userOrbiting && !this.holdUserOrbit) this.refitFramedDistance()
     const w = this.viewWidth
     const h = this.viewHeight
     if (w < 2 || h < 2) return
-    const c = this.framingCurrent
+    const c = this.activeInsets('current')
     const idle =
-      !this.framingEnabled && c.top < 0.5 && c.right < 0.5 && c.bottom < 0.5 && c.left < 0.5
+      c.top < 0.5 && c.right < 0.5 && c.bottom < 0.5 && c.left < 0.5 && this.ligamentLiftPx < 0.5
     if (idle) {
       if (this.camera.view?.enabled) this.camera.clearViewOffset()
       return
     }
     const band = visibleBand(w, h, c)
     const off = viewOffsetForBand(w, h, band)
+    off.offsetY += this.ligamentLiftPx
     this.camera.setViewOffset(off.fullWidth, off.fullHeight, off.offsetX, off.offsetY, off.width, off.height)
   }
 

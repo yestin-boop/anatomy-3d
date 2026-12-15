@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import assert from 'node:assert/strict'
+import { ligamentPromptClearance } from '../src/scene/framing.ts'
 import { attachmentAnswerMode, promptMode } from '../src/data/hipAttachments.ts'
 import {
   ligamentMeaning,
@@ -79,6 +80,63 @@ for (const item of items) {
     for (const choice of choices) assert.ok(names.has(choice), choice)
   }
 }
+
+assert.equal(
+  items.find((item) => item.id === 'deltoid_ligament')!.hint,
+  'It resists eversion and lateral displacement of the talus.',
+)
+assert.equal(
+  items.find((item) => item.id === 'iliofemoral_descending')!.hint,
+  'It is the strongest ligament of the hip and limits extension.',
+)
+assert.ok(!items.find((item) => item.id === 'deltoid_ligament')!.hint.toLowerCase().includes('deltoid'))
+assert.ok(!items.find((item) => item.id === 'iliofemoral_descending')!.hint.toLowerCase().includes('iliofemoral'))
+
+assert.deepEqual(
+  ligamentPromptClearance({
+    canvasBottom: 900,
+    promptTop: 520,
+    promptBottom: 860,
+    promptLeft: 340,
+    promptRight: 1100,
+    bandTop: 180,
+    bandBottom: 720,
+    bandLeft: 640,
+    bandRight: 800,
+    chromeBottom: 56,
+  }),
+  { lift: 0, bottom: 900 - 520 + 10 },
+)
+assert.deepEqual(
+  ligamentPromptClearance({
+    canvasBottom: 900,
+    promptTop: 500,
+    promptBottom: 860,
+    promptLeft: 340,
+    promptRight: 1100,
+    bandTop: 300,
+    bandBottom: 520,
+    bandLeft: 640,
+    bandRight: 800,
+    chromeBottom: 56,
+  }),
+  { lift: 30, bottom: 0 },
+)
+assert.deepEqual(
+  ligamentPromptClearance({
+    canvasBottom: 900,
+    promptTop: 640,
+    promptBottom: 860,
+    promptLeft: 340,
+    promptRight: 1100,
+    bandTop: 280,
+    bandBottom: 560,
+    bandLeft: 640,
+    bandRight: 800,
+    chromeBottom: 56,
+  }),
+  { lift: 0, bottom: 0 },
+)
 
 assert.equal(promptMode(items.find((item) => item.id === 'deltoid_ligament')!.prompt), 'type')
 assert.equal(promptMode(items.find((item) => item.id === 'iliofemoral_descending')!.prompt), 'choice')

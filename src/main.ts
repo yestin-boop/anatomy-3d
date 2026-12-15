@@ -8071,6 +8071,7 @@ function installQaHooks(): void {
     visibleKinds: (kind: 'cartilage' | 'tissue' | 'ligament' | 'tendon' | 'fascia' | 'origin' | 'muscle' | 'bone') =>
       scene.visibleKindNames(kind),
     quizLigamentPaint: () => scene.quizLigamentPaint(),
+    quizLigamentFrame: () => scene.quizLigamentFrame(),
     frameMeshes: async (names: string[], view: AnatomicalView) => {
       syncFramingInsetsNow()
       scene.frameViewSelection(names, view)

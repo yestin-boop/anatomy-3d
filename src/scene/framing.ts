@@ -99,6 +99,38 @@ export function viewOffsetForBand(
   }
 }
 
+/**
+ * How to keep a framed ligament off the quiz prompt.
+ * A short overlap moves the band up and leaves its size alone.
+ * A band taller than the clear space above the prompt uses a bottom
+ * inset so the fit can pull back just enough to show the whole band.
+ */
+export function ligamentPromptClearance(opts: {
+  canvasBottom: number
+  promptTop: number
+  promptBottom: number
+  promptLeft: number
+  promptRight: number
+  bandTop: number
+  bandBottom: number
+  bandLeft: number
+  bandRight: number
+  chromeBottom: number
+  gap?: number
+}): { lift: number; bottom: number } {
+  const gap = opts.gap ?? 10
+  const overlaps =
+    opts.bandBottom > opts.promptTop - gap &&
+    opts.bandTop < opts.promptBottom &&
+    opts.bandRight > opts.promptLeft + 4 &&
+    opts.bandLeft < opts.promptRight - 4
+  if (!overlaps) return { lift: 0, bottom: 0 }
+  const overlap = opts.bandBottom - (opts.promptTop - gap)
+  const roomAbove = opts.bandTop - (opts.chromeBottom + gap)
+  if (overlap <= roomAbove) return { lift: Math.ceil(overlap), bottom: 0 }
+  return { lift: 0, bottom: Math.max(0, opts.canvasBottom - opts.promptTop + gap) }
+}
+
 export function insetsChanged(a: FramingInsets, b: FramingInsets, epsilon = 8): boolean {
   return (
     Math.abs(a.top - b.top) >= epsilon ||

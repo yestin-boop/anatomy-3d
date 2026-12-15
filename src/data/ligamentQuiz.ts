@@ -22,7 +22,7 @@ export type LigamentQuizItem = {
   prompt: AttachmentPrompt
 }
 
-const ATTRIBUTION = /mesh is from|CC BY|already seated|seated with|seated on/i
+const ATTRIBUTION = /mesh is from|CC BY|already seated|seated with|seated on|the mesh|this skeleton|this pack|not in this/i
 
 function sentences(text: string): string[] {
   return text
@@ -31,15 +31,43 @@ function sentences(text: string): string[] {
     .filter(Boolean)
 }
 
-/** First sentence of the View card that is not a source credit. */
-export function ligamentMeaning(id: string): string {
+function nameWords(displayName: string): string[] {
+  return displayName
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter((word) => word.length >= 5)
+}
+
+function namesLigament(line: string, words: string[]): boolean {
+  if (words.length === 0) return false
+  const text = line.toLowerCase()
+  return words.every((word) => text.includes(word))
+}
+
+/**
+ * First sentence of the View card that is not a source credit.
+ * When that sentence contains the official name and a later sentence
+ * already describes the ligament without naming it, use the later one
+ * so a first-letter hint does not give the answer away.
+ */
+export function ligamentMeaning(id: string, displayName = ''): string {
   const info = getTissueView(id)
-  const parts = [info?.description, info?.attachments, info?.features].filter(
+  const blocks = [info?.description, info?.attachments, info?.features].filter(
     (part): part is string => Boolean(part && part.trim()),
   )
-  const all = parts.flatMap(sentences)
+  const all = blocks.flatMap(sentences)
   const usable = all.filter((line) => !ATTRIBUTION.test(line))
-  return (usable[0] ?? all[0] ?? '').trim()
+  const first = (usable[0] ?? all[0] ?? '').trim()
+  const words = nameWords(displayName)
+  if (!first || !namesLigament(first, words)) return first
+  const descriptive = [info?.description, info?.features]
+    .filter((part): part is string => Boolean(part && part.trim()))
+    .flatMap(sentences)
+    .filter((line) => !ATTRIBUTION.test(line))
+  const unnamed =
+    descriptive.find((line) => !namesLigament(line, words)) ??
+    usable.find((line) => !namesLigament(line, words))
+  return (unnamed ?? first).trim()
 }
 
 function hashId(id: string): number {
@@ -84,7 +112,7 @@ export function packedLigaments(): TissueItem[] {
 export function ligamentQuizItems(): LigamentQuizItem[] {
   const all = packedLigaments()
   return all.map((row) => {
-    const hint = ligamentMeaning(row.id)
+    const hint = ligamentMeaning(row.id, row.displayName)
     return {
       id: row.id,
       displayName: row.displayName,
