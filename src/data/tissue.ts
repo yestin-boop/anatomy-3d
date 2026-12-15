@@ -1,6 +1,7 @@
 /**
- * View-only ligaments, tendons, and other soft tissue.
- * Not a quiz subject, and no new Rehab or Sport cards are attached here.
+ * Packed ligaments, tendons, and fascia.
+ * Ligaments are the Ligaments drill. Tendons and fascia stay in View.
+ * No Rehab or Sport cards are attached here.
  */
 
 export type TissueKind = 'ligament' | 'tendon' | 'fascia'

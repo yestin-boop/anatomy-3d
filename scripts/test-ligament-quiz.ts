@@ -1,0 +1,118 @@
+/**
+ * Ligaments drill: every packed ligament, short names type-it, long names tap choices.
+ * Run: npm test
+ */
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import path from 'node:path'
+import assert from 'node:assert/strict'
+import { attachmentAnswerMode, promptMode } from '../src/data/hipAttachments.ts'
+import {
+  ligamentMeaning,
+  ligamentQuizItems,
+  packedLigaments,
+} from '../src/data/ligamentQuiz.ts'
+import { TISSUE } from '../src/data/tissue.ts'
+import { getTissueView } from '../src/data/viewInfo.ts'
+import { quizContextLabel, startButtonLabel } from '../src/ui/quizHud.ts'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const main = readFileSync(path.join(root, 'src/main.ts'), 'utf8')
+const scene = readFileSync(path.join(root, 'src/scene/ThoraxScene.ts'), 'utf8')
+
+const packed = packedLigaments()
+const items = ligamentQuizItems()
+assert.equal(items.length, packed.length)
+assert.equal(items.length, 24, 'every packed ligament is in the drill')
+assert.ok(!TISSUE.filter((row) => row.kind !== 'ligament').some((row) => items.some((item) => item.id === row.id)))
+
+const ids = items.map((item) => item.id)
+for (const id of [
+  'atfl',
+  'cfl',
+  'ptfl',
+  'aitfl',
+  'pitfl',
+  'trans_tibfib',
+  'deltoid_ligament',
+  'cervical_ligament',
+  'interosseous_talocalcaneal',
+  'posterior_talocalcaneal',
+  'medial_talocalcaneal',
+  'long_plantar',
+  'spring_ligament',
+  'bifurcate',
+  'dorsal_tarsometatarsal',
+  'plantar_tarsometatarsal',
+  'cuneometatarsal_interosseous',
+  'acl',
+  'pcl',
+  'lcl',
+  'ischiofemoral',
+  'iliofemoral_descending',
+  'transverse_acetabular',
+  'sacrospinous',
+]) {
+  assert.ok(ids.includes(id), id)
+}
+
+const names = new Set(items.map((item) => item.displayName))
+for (const item of items) {
+  const info = getTissueView(item.id)
+  const card = [info?.description, info?.attachments, info?.features].join(' ')
+  assert.equal(item.displayName, TISSUE.find((row) => row.id === item.id)?.displayName)
+  assert.ok(item.hint.length > 20, item.id + ' hint')
+  assert.ok(card.includes(item.hint), item.id + ' hint is not from the View card')
+  assert.ok(!/\b(EXSC|KINE|mal30|zhip)\b/i.test(item.hint + ' ' + item.displayName))
+  assert.equal(promptMode(item.prompt), attachmentAnswerMode(item.displayName))
+  assert.equal(item.prompt.ask, 'ligament')
+  assert.equal(item.prompt.official, item.displayName)
+  assert.ok(item.meshNames.some((name) => name.endsWith('_l')) && item.meshNames.some((name) => name.endsWith('_r')))
+  if (attachmentAnswerMode(item.displayName) === 'type') {
+    assert.ok(item.displayName.length <= 22, item.displayName)
+    assert.equal(item.prompt.choices, undefined)
+  } else {
+    assert.ok(item.displayName.length > 22, item.displayName)
+    const choices = item.prompt.choices ?? []
+    assert.ok(choices.includes(item.displayName))
+    assert.ok(choices.length >= 3)
+    for (const choice of choices) assert.ok(names.has(choice), choice)
+  }
+}
+
+assert.equal(promptMode(items.find((item) => item.id === 'deltoid_ligament')!.prompt), 'type')
+assert.equal(promptMode(items.find((item) => item.id === 'iliofemoral_descending')!.prompt), 'choice')
+assert.equal(promptMode(items.find((item) => item.id === 'transverse_acetabular')!.prompt), 'choice')
+assert.equal(items.find((item) => item.id === 'transverse_acetabular')!.view, 'medial')
+assert.equal(
+  items.find((item) => item.id === 'iliofemoral_descending')!.displayName,
+  'iliofemoral ligament, descending part',
+)
+
+const meaning = ligamentMeaning('atfl')
+assert.ok(getTissueView('atfl')!.description.includes(meaning))
+
+assert.ok(main.includes('data-subject="ligaments"'), 'Ligaments drill card')
+assert.ok(main.includes('id="subject-ligaments"'))
+assert.ok(main.includes("setSubjectAsync('ligaments')"))
+assert.ok(main.includes("state.subject === 'ligaments'"))
+assert.ok(scene.includes("subject === 'ligaments'"))
+assert.ok(scene.includes('quizLigamentPaint'))
+assert.ok(main.includes('quizLigamentPaint'))
+assert.ok(scene.includes('await this.ensureLigamentsLoaded()'))
+assert.equal(startButtonLabel(24, 'ligaments'), 'Start · 24 ligaments')
+assert.equal(startButtonLabel(1, 'ligaments'), 'Start · 1 ligament')
+assert.equal(
+  quizContextLabel({ viewing: false, subject: 'ligaments', activity: 'see' }),
+  'Ligaments · see it',
+)
+assert.equal(
+  quizContextLabel({ viewing: false, subject: 'ligaments', activity: 'hint' }),
+  'Ligaments · hint',
+)
+assert.equal(
+  quizContextLabel({ viewing: false, subject: 'ligaments', activity: 'memory' }),
+  'Ligaments · memory',
+)
+
+console.log('ligament quiz: ok', items.length, 'ligaments')

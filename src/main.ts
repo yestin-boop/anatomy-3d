@@ -53,6 +53,7 @@ import {
 } from './data/hipAttachments'
 import { CARTILAGE, type CartilageRegion } from './data/cartilage'
 import { TISSUE, type TissueKind, type TissueRegion } from './data/tissue'
+import { ligamentQuizById, ligamentQuizItems } from './data/ligamentQuiz'
 import { ThoraxScene, type FramingReport, type MaterialLook, type ViewSubjectFilter } from './scene/ThoraxScene'
 import { ANKLE_INJURY_U } from './scene/anklePose'
 import {
@@ -283,7 +284,7 @@ const VIEW_MUSCLE_REGION_LABEL: Record<MuscleRegion | ViewOnlyMuscleRegion, stri
   head: 'HEAD',
 }
 
-type Subject = 'bones' | 'muscles' | 'attachments'
+type Subject = 'bones' | 'muscles' | 'attachments' | 'ligaments'
 
 /** Unified quiz entry so HUD / match / highlight share one path. */
 type QuizEntry = {
@@ -556,6 +557,11 @@ app.innerHTML = `
             <span class="mode-key">A</span>
             <span class="mode-title">Attachments</span>
             <span class="mode-sub" id="attachment-count">17 origins · 9 insertions</span>
+          </button>
+          <button type="button" class="mode-card mode-card--span" data-subject="ligaments" id="subject-ligaments">
+            <span class="mode-key">L</span>
+            <span class="mode-title">Ligaments</span>
+            <span class="mode-sub" id="ligament-count">24 ligaments</span>
           </button>
         </div>
       </section>
@@ -1049,6 +1055,22 @@ function muscleToEntry(m: Muscle): QuizEntry {
   }
 }
 
+function ligamentToEntry(id: string): QuizEntry {
+  const row = ligamentQuizById(id)
+  if (!row) throw new Error(`unknown ligament ${id}`)
+  return {
+    id: row.id,
+    displayName: row.displayName,
+    hint: row.hint,
+    meshNames: [...row.meshNames],
+    regionLabel: TISSUE_REGION_LABEL[row.region],
+    aliases: [...row.aliases],
+    view: row.view,
+    prompts: [row.prompt],
+    match: (typed, mode = 'live') => matchAttachmentPrompt(row.prompt, typed, mode),
+  }
+}
+
 function attachmentToEntry(row: HipAttachment): QuizEntry {
   const first = row.prompts[0]!
   return {
@@ -1117,6 +1139,7 @@ function nextDrillMode(): QuizAnswerMode {
 
 function filteredPool(): QuizEntry[] {
   if (state.subject === 'attachments') return HIP_ATTACHMENTS.map(attachmentToEntry)
+  if (state.subject === 'ligaments') return ligamentQuizItems().map((row) => ligamentToEntry(row.id))
   if (state.subject === 'muscles') return filteredMuscles().map(muscleToEntry)
   return filteredBones().map(boneToEntry)
 }
@@ -1410,7 +1433,14 @@ function applyTarget(): void {
   const bone = current()
   if (!bone) return
   syncFramingInsetsNow()
-  const kind = state.subject === 'muscles' ? 'muscle' : state.subject === 'attachments' ? 'attachment' : 'bone'
+  const kind =
+    state.subject === 'muscles'
+      ? 'muscle'
+      : state.subject === 'attachments'
+        ? 'attachment'
+        : state.subject === 'ligaments'
+          ? 'tissue'
+          : 'bone'
   scene.setTarget(bone.meshNames, bone.view ?? catalogViewFor(kind, bone.id))
 }
 
@@ -2617,6 +2647,11 @@ async function startSession(): Promise<void> {
     statusEl.textContent = 'Loading muscles…'
     await scene.setSubjectAsync('muscles')
     statusEl.style.display = 'none'
+  } else if (state.subject === 'ligaments') {
+    statusEl.style.display = ''
+    statusEl.textContent = 'Loading ligaments…'
+    await scene.setSubjectAsync('ligaments')
+    statusEl.style.display = 'none'
   } else if (state.subject === 'attachments') {
     scene.setSubject('attachments')
     statusEl.style.display = 'none'
@@ -3014,6 +3049,13 @@ function updatePoolCount(): void {
   } else if (state.subject === 'attachments') {
     const n = HIP_ATTACHMENTS.length
     poolCount.textContent = `${n} of ${n} attachments`
+    subjectCount.textContent = `${AXIAL_BONES.length} · ${BONE_REGIONS.length} regions`
+    muscleCountEl.textContent = `${MUSCLES.length} · ${MUSCLE_REGIONS.length} regions`
+  } else if (state.subject === 'ligaments') {
+    const n = ligamentQuizItems().length
+    poolCount.textContent = `${n} of ${n} ligaments`
+    const ligamentCountEl = document.querySelector<HTMLElement>('#ligament-count')
+    if (ligamentCountEl) ligamentCountEl.textContent = `${n} ligaments`
     subjectCount.textContent = `${AXIAL_BONES.length} · ${BONE_REGIONS.length} regions`
     muscleCountEl.textContent = `${MUSCLES.length} · ${MUSCLE_REGIONS.length} regions`
   } else {
@@ -5914,7 +5956,7 @@ function pinForcedKeyboard(px: number): void {
 }
 
 async function qaShowQuiz(
-  subject: 'bones' | 'muscles' | 'attachments',
+  subject: 'bones' | 'muscles' | 'attachments' | 'ligaments',
   id: string,
   keyboardPx: number,
   level: Level = 'memory',
@@ -5960,23 +6002,28 @@ async function qaShowQuiz(
   scene.setLook('solid')
   syncLookButtons()
   if (subject === 'muscles') await scene.setSubjectAsync('muscles')
+  else if (subject === 'ligaments') await scene.setSubjectAsync('ligaments')
   else if (subject === 'attachments') scene.setSubject('attachments')
   else scene.setSubject('bones')
   if (!state.playing) return scene.getFramingReport()
-  const sel = qaEntry(subject === 'attachments' ? 'attachments' : subject, id)
+  const sel = subject === 'ligaments' ? null : qaEntry(subject === 'attachments' ? 'attachments' : subject, id)
   const attachment = subject === 'attachments' ? hipAttachmentById(id) : undefined
+  const ligament = subject === 'ligaments' ? ligamentToEntry(id) : null
   state.queue = [
     subject === 'muscles'
       ? muscleToEntry(MUSCLES.find((m) => m.id === id)!)
       : subject === 'attachments'
         ? attachmentToEntry(attachment!)
-        : boneToEntry(AXIAL_BONES.find((b) => b.id === id)!),
+        : subject === 'ligaments'
+          ? ligament!
+          : boneToEntry(AXIAL_BONES.find((b) => b.id === id)!),
   ]
   state.index = 0
   state.promptIndex = attachment ? Math.min(promptIndex, attachment.prompts.length - 1) : 0
   updateHud()
   syncFramingInsetsNow()
-  scene.setTarget(sel.meshNames, catalogViewFor(sel.kind, sel.id))
+  if (ligament) scene.setTarget(ligament.meshNames, ligament.view ?? viewForTissueId(ligament.id))
+  else if (sel) scene.setTarget(sel.meshNames, catalogViewFor(sel.kind, sel.id))
   await scene.whenPoseSettled()
   syncFramingInsetsNow()
   await scene.whenPoseSettled()
@@ -8023,6 +8070,7 @@ function installQaHooks(): void {
     visibleOrigins: () => scene.visibleOriginNames(),
     visibleKinds: (kind: 'cartilage' | 'tissue' | 'ligament' | 'tendon' | 'fascia' | 'origin' | 'muscle' | 'bone') =>
       scene.visibleKindNames(kind),
+    quizLigamentPaint: () => scene.quizLigamentPaint(),
     frameMeshes: async (names: string[], view: AnatomicalView) => {
       syncFramingInsetsNow()
       scene.frameViewSelection(names, view)

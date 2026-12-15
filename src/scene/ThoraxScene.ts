@@ -472,7 +472,7 @@ export class ThoraxScene {
   private studyHide = new Set<string>()
   private studyContext = new Set<string>()
   private targetIds = new Set<string>()
-  private subject: 'bones' | 'muscles' | 'attachments' = 'bones'
+  private subject: 'bones' | 'muscles' | 'attachments' | 'ligaments' = 'bones'
   private spinning = true
   private look: MaterialLook = 'solid'
   /** Drill look to restore when leaving View. View itself is always solid. */
@@ -891,17 +891,21 @@ export class ThoraxScene {
     this.controls.update()
   }
 
-  setSubject(subject: 'bones' | 'muscles' | 'attachments'): void {
+  setSubject(subject: 'bones' | 'muscles' | 'attachments' | 'ligaments'): void {
     this.subject = subject
     if (subject === 'muscles') {
       void this.ensureMusclesLoaded().then(() => this.applySubjectVisibility())
     }
+    if (subject === 'ligaments') {
+      void this.ensureLigamentsLoaded().then(() => this.applySubjectVisibility())
+    }
     this.applySubjectVisibility()
   }
 
-  async setSubjectAsync(subject: 'bones' | 'muscles' | 'attachments'): Promise<void> {
+  async setSubjectAsync(subject: 'bones' | 'muscles' | 'attachments' | 'ligaments'): Promise<void> {
     this.subject = subject
     if (subject === 'muscles') await this.ensureMusclesLoaded()
+    if (subject === 'ligaments') await this.ensureLigamentsLoaded()
     this.applySubjectVisibility()
   }
 
@@ -952,6 +956,34 @@ export class ThoraxScene {
       const kind = this.kindByName.get(name) ?? 'bone'
       const mesh = this.meshByName.get(name)
       if (!mesh) continue
+      if (this.subject === 'ligaments') {
+        if (kind === 'ligament') {
+          mesh.visible = true
+          if (hasTarget && this.targetIds.has(name)) {
+            // Cool white, so the asked band is not another tan neighbour.
+            this.applyPalette(mat, TARGET, { transparent: false, depthWrite: true })
+            mesh.renderOrder = 12
+          } else if (hasTarget) {
+            this.applyPalette(mat, VIEW_TISSUE, { transparent: true, depthWrite: false })
+            mat.opacity = 0.22
+            mesh.renderOrder = 3
+          } else {
+            this.applyPalette(mat, VIEW_TISSUE, { transparent: false, depthWrite: true })
+            mesh.renderOrder = 3
+          }
+          continue
+        }
+        if (kind === 'bone') {
+          mesh.visible = true
+          const pal = hasTarget ? BONE_UNDER_MUSCLE_FADE : solid ? VIEW_BONE : GHOST
+          const fade = hasTarget || !solid
+          this.applyPalette(mat, pal, { transparent: fade, depthWrite: !fade })
+          mesh.renderOrder = 0
+          continue
+        }
+        mesh.visible = false
+        continue
+      }
       if (isTissueKind(kind)) {
         mesh.visible = false
         continue
@@ -1464,6 +1496,22 @@ export class ThoraxScene {
 
   listMeshNames(): string[] {
     return [...this.meshByName.keys()].sort()
+  }
+
+  /** Paint of the ligaments drawn in the current drill, so QA can tell the asked band from its neighbours. */
+  quizLigamentPaint(): Array<{ name: string; color: number; emissive: number; opacity: number }> {
+    const rows: Array<{ name: string; color: number; emissive: number; opacity: number }> = []
+    for (const [name, mesh] of this.meshByName) {
+      if (this.kindByName.get(name) !== 'ligament' || !mesh.visible) continue
+      const mat = mesh.material as THREE.MeshStandardMaterial
+      rows.push({
+        name,
+        color: mat.color.getHex(),
+        emissive: mat.emissive.getHex(),
+        opacity: Math.round(mat.opacity * 100) / 100,
+      })
+    }
+    return rows.sort((a, b) => a.name.localeCompare(b.name))
   }
 
   /** Names of one study kind that are currently drawn. Tissue includes ligament, tendon, and fascia. */
