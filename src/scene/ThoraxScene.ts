@@ -9,6 +9,13 @@ import { directionFor, sideFromBox, type AnatomicalView } from '../data/anatomic
 import { muscleVisibleAtLayer, type MuscleLayerFilter } from '../data/muscles'
 import { hideOppositePatellar, originPaintForMesh } from '../data/hipAttachments'
 import {
+  contextIsDimmed,
+  footprintOnTop,
+  originFilmVisible,
+  type SelectionViewMode,
+} from '../data/selectionView'
+import { layoutLabels, type LabelBox, type ScreenRect } from './labelLayout'
+import {
   boxViewExtents,
   fitDistanceToExtents,
   insetsChanged,
@@ -272,6 +279,14 @@ const VIEW_MUSCLE = {
   roughness: 0.72,
   metalness: 0.02,
 }
+/** Dark enough that a stack of context muscles cannot converge on the selected red. */
+const VIEW_MUSCLE_DIM = {
+  color: 0x5a3036,
+  emissive: 0x000000,
+  emissiveIntensity: 0,
+  roughness: 0.84,
+  metalness: 0.02,
+}
 const VIEW_MUSCLE_SELECTED = {
   color: 0xc45a5e,
   emissive: 0x4a1014,
@@ -321,7 +336,7 @@ const VIEW_TISSUE_XRAY = {
   opacity: 0.55,
 }
 const VIEW_DIM_OPACITY_BONE = 0.13
-const VIEW_DIM_OPACITY_MUSCLE = 0.1
+const VIEW_DIM_OPACITY_MUSCLE = 0.42
 /** Non-target muscles that sit in front of the quiz target. Low enough that a solid target still reads. */
 const OCCLUDER_OPACITY = 0.03
 
@@ -487,6 +502,13 @@ export class ThoraxScene {
   private markerGroup = new THREE.Group()
   private viewMode = false
   private viewSelected = new Set<string>()
+  /** Focus keeps today's dimmed surroundings. Full leaves them solid. Isolate hides the rest. */
+  private selectionMode: SelectionViewMode = 'focus'
+  private hideSelected = false
+  private showAttachments = true
+  /** Bones the selection attaches to, and a selected attachment's muscle. */
+  private isolateKeep = new Set<string>()
+  private selectionIncludesMuscle = false
   private viewSubjectFilter: ViewSubjectFilter = 'both'
   private muscleLayerFilter: MuscleLayerFilter = 'all'
   private cartilageVisible = true
@@ -1003,8 +1025,9 @@ export class ThoraxScene {
   /**
    * Origin footprints draw on the bone. A strong polygon offset keeps a patch
    * that sits just inside the coarse hip surface readable, without moving vertices.
+   * Browse shows every footprint. A selected muscle shows only its own films,
+   * painted over that solid muscle so the belly does not hide them.
    */
-  /** Browse shows every footprint. A selection keeps that patch and dims the others. */
   private paintOriginInView(
     mesh: THREE.Mesh,
     mat: THREE.MeshStandardMaterial,
@@ -1013,14 +1036,24 @@ export class ThoraxScene {
   ): void {
     const selected = this.viewSelected.has(name)
     const browsing = this.viewSubjectFilter === 'attachments'
-    const show =
-      (selected || (browsing && !hasSel) || (browsing && hasSel)) &&
-      !hideOppositePatellar(name, this.viewSelected)
+    const show = originFilmVisible({
+      selected,
+      browsing,
+      muscleSelection: hasSel && this.selectionIncludesMuscle,
+      showAttachments: this.showAttachments,
+      oppositeHidden: hideOppositePatellar(name, this.viewSelected),
+    })
     mesh.visible = show
     if (!show) return
     const paint = originPaintForMesh(name)
     const hot = selected || (browsing && !hasSel)
     const quiet = browsing && hasSel && !selected
+    const onTop = footprintOnTop({
+      selected,
+      muscleSelection: this.selectionIncludesMuscle,
+      showAttachments: this.showAttachments,
+      hideSelected: this.hideSelected,
+    })
     mat.color.setHex(paint.color)
     mat.emissive.setHex(paint.emissive)
     mat.emissiveIntensity = hot ? 0.62 : 0.16
@@ -1031,13 +1064,15 @@ export class ThoraxScene {
     // film showing through the thin iliac blade.
     mat.transparent = true
     mat.opacity = quiet ? 0.62 : 0.995
-    mat.depthWrite = true
-    mat.depthTest = true
+    mat.depthWrite = !onTop
+    // Over the selected muscle the film ignores depth, so the solid belly
+    // cannot cover it. Vertices stay where they were seated.
+    mat.depthTest = !onTop
     mat.side = THREE.FrontSide
     mat.polygonOffset = true
     mat.polygonOffsetFactor = -16
     mat.polygonOffsetUnits = -24
-    mesh.renderOrder = selected ? 24 : 20
+    mesh.renderOrder = onTop ? 48 : selected ? 24 : 20
     mat.needsUpdate = true
   }
 
@@ -1193,6 +1228,9 @@ export class ThoraxScene {
     const side = sideFromBox(box.min.x, box.max.x)
     const toward = directionFor(view, side)
     const dir = new THREE.Vector3(toward.x, toward.y, toward.z)
+    // An edge-on insertion reads as a sliver. Turn the camera toward that film
+    // without moving its vertices. Quiz framing keeps the catalog face.
+    if (mode === 'view') this.aimAtEdgeOnInsertion(dir, present)
     const viewRadius = Math.max(size.x, size.y, size.z, VIEW_PICK_MIN_SPAN) * 0.5
     const scored = this.scoreDirection(center, viewRadius, dir, present)
     this.occluderIds = new Set(scored.occluders)
@@ -1244,6 +1282,60 @@ export class ThoraxScene {
       if (!moved) return
       this.frameOnto(meshNames, view, mode, token, confirmsLeft - 1)
     })
+  }
+
+  /**
+   * Blend the catalog direction toward an insertion whose faces point away from
+   * the camera, so the greater-tubercle patch is a surface and not a sliver.
+   */
+  private aimAtEdgeOnInsertion(dir: THREE.Vector3, names: string[]): void {
+    const films = names.filter((name) => name.startsWith('insertion_'))
+    const outward = this.meanOutwardNormal(films)
+    if (!outward) return
+    const facing = dir.dot(outward)
+    if (facing >= 0.62) return
+    const pull = Math.min(0.58, 0.34 + (0.62 - facing) * 0.32)
+    dir.lerp(outward, pull).normalize()
+  }
+
+  /** Average world normal of a film. Faces wind out of the bone. */
+  private meanOutwardNormal(names: string[]): THREE.Vector3 | null {
+    const acc = new THREE.Vector3()
+    const a = new THREE.Vector3()
+    const b = new THREE.Vector3()
+    const c = new THREE.Vector3()
+    const ab = new THREE.Vector3()
+    const ac = new THREE.Vector3()
+    const face = new THREE.Vector3()
+    let count = 0
+    for (const name of names) {
+      const mesh = this.meshByName.get(name)
+      const pos = mesh?.geometry.getAttribute('position')
+      if (!mesh || !pos) continue
+      mesh.updateWorldMatrix(true, false)
+      const normalMatrix = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld)
+      const index = mesh.geometry.getIndex()
+      const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3)
+      const stride = Math.max(1, Math.floor(triCount / 90))
+      for (let tri = 0; tri < triCount; tri += stride) {
+        const i0 = index ? index.getX(tri * 3) : tri * 3
+        const i1 = index ? index.getX(tri * 3 + 1) : tri * 3 + 1
+        const i2 = index ? index.getX(tri * 3 + 2) : tri * 3 + 2
+        a.fromBufferAttribute(pos, i0)
+        b.fromBufferAttribute(pos, i1)
+        c.fromBufferAttribute(pos, i2)
+        ab.subVectors(b, a)
+        ac.subVectors(c, a)
+        face.crossVectors(ab, ac)
+        if (face.lengthSq() < 1e-12) continue
+        face.normalize().applyMatrix3(normalMatrix)
+        if (face.lengthSq() < 1e-8) continue
+        acc.add(face.normalize())
+        count += 1
+      }
+    }
+    if (count === 0 || acc.lengthSq() < 1e-8) return null
+    return acc.normalize()
   }
 
   private updateSideCameras(): void {
@@ -1338,6 +1430,7 @@ export class ThoraxScene {
     this.ensureSideViews()
     this.renderer.render(this.scene, this.camera)
     this.labelRenderer.render(this.scene, this.camera)
+    this.settleViewLabels()
     for (const side of this.sideViews) {
       if (!this.sideCanvasVisible(side.canvas)) continue
       side.renderer.render(this.scene, side.camera)
@@ -1390,6 +1483,110 @@ export class ThoraxScene {
       if (this.kindByName.get(name) === 'origin' && mesh.visible) names.push(name)
     }
     return names.sort()
+  }
+
+  /** Paint state for the current View selection. Scene QA reads this after a pose settles. */
+  selectionPaint(): {
+    mode: SelectionViewMode
+    hideSelected: boolean
+    showAttachments: boolean
+    muscles: Array<{
+      name: string
+      visible: boolean
+      opacity: number
+      transparent: boolean
+      color: string
+      depthWrite: boolean
+    }>
+    origins: Array<{
+      name: string
+      visible: boolean
+      opacity: number
+      color: string
+      depthTest: boolean
+      renderOrder: number
+    }>
+  } {
+    const muscles: Array<{
+      name: string
+      visible: boolean
+      opacity: number
+      transparent: boolean
+      color: string
+      depthWrite: boolean
+    }> = []
+    const origins: Array<{
+      name: string
+      visible: boolean
+      opacity: number
+      color: string
+      depthTest: boolean
+      renderOrder: number
+    }> = []
+    for (const [name, mat] of this.materials) {
+      const mesh = this.meshByName.get(name)
+      if (!mesh) continue
+      const kind = this.kindByName.get(name)
+      if (kind === 'muscle' && this.viewSelected.has(name)) {
+        muscles.push({
+          name,
+          visible: mesh.visible,
+          opacity: Number(mat.opacity.toFixed(3)),
+          transparent: mat.transparent,
+          color: mat.color.getHexString(),
+          depthWrite: mat.depthWrite,
+        })
+      }
+      if (kind === 'origin' && (mesh.visible || this.viewSelected.has(name))) {
+        origins.push({
+          name,
+          visible: mesh.visible,
+          opacity: Number(mat.opacity.toFixed(3)),
+          color: mat.color.getHexString(),
+          depthTest: mat.depthTest,
+          renderOrder: mesh.renderOrder,
+        })
+      }
+    }
+    muscles.sort((a, b) => a.name.localeCompare(b.name))
+    origins.sort((a, b) => a.name.localeCompare(b.name))
+    return {
+      mode: this.selectionMode,
+      hideSelected: this.hideSelected,
+      showAttachments: this.showAttachments,
+      muscles,
+      origins,
+    }
+  }
+
+  /**
+   * Tone-mapped pixels under a few vertices of each named mesh.
+   * Used to confirm a film draws over the solid muscle.
+   */
+  sampleMeshPixels(names: string[], perMesh = 8): Record<string, { r: number; g: number; b: number }[]> {
+    this.body.updateMatrixWorld(true)
+    this.renderer.render(this.scene, this.camera)
+    const gl = this.renderer.getContext()
+    const canvas = this.renderer.domElement
+    const out: Record<string, { r: number; g: number; b: number }[]> = {}
+    const px = new Uint8Array(4)
+    for (const name of names) {
+      const points = this.sampleMeshes([name], perMesh * 6)
+      const samples: { r: number; g: number; b: number }[] = []
+      const stride = Math.max(1, Math.floor(points.length / perMesh))
+      for (let i = 0; i < points.length && samples.length < perMesh; i += stride) {
+        const ndc = points[i]!.clone().project(this.camera)
+        if (ndc.z < -1 || ndc.z > 1) continue
+        if (ndc.x < -0.98 || ndc.x > 0.98 || ndc.y < -0.98 || ndc.y > 0.98) continue
+        const x = Math.round((ndc.x * 0.5 + 0.5) * (canvas.width - 1))
+        const y = Math.round((ndc.y * 0.5 + 0.5) * (canvas.height - 1))
+        if (x < 0 || y < 0 || x >= canvas.width || y >= canvas.height) continue
+        gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px)
+        samples.push({ r: px[0]!, g: px[1]!, b: px[2]! })
+      }
+      out[name] = samples
+    }
+    return out
   }
 
 
@@ -1450,12 +1647,29 @@ export class ThoraxScene {
    * labels can be placed at nearest points on the relevant meshes.
    * A packed origin footprint passes its site name and is labelled on the patch.
    */
+  /**
+   * Focus, isolate, hide, and the attachment toggle. Applied on the next
+   * {@link setViewSelection} so the paint and the labels change together.
+   */
+  configureSelectionView(opts: {
+    mode: SelectionViewMode
+    hideSelected: boolean
+    showAttachments: boolean
+    keepNames: readonly string[]
+  }): void {
+    this.selectionMode = opts.mode
+    this.hideSelected = opts.hideSelected
+    this.showAttachments = opts.showAttachments
+    this.isolateKeep = new Set(opts.keepNames)
+  }
+
   setViewSelection(
     meshNames: string[] | null,
     attachments?: ViewAttachmentSite[],
     footprintLabels?: { meshNames: string[]; text: string; kind?: 'origin' | 'insertion' }[],
   ): void {
     this.viewSelected = new Set(meshNames ?? [])
+    this.selectionIncludesMuscle = [...this.viewSelected].some((name) => this.kindByName.get(name) === 'muscle')
     this.clearViewMarkers()
     if (!this.viewMode) return
     this.applyViewPresentation()
@@ -1465,6 +1679,17 @@ export class ThoraxScene {
     if (this.viewSelected.size > 0 && footprintLabels) {
       for (const label of footprintLabels) this.placeFootprintLabel(label.meshNames, label.text, label.kind ?? 'origin')
     }
+    // Paint immediately. Headless Chrome can stall requestAnimationFrame after a
+    // screenshot, and a label only enters the page when the CSS2D pass runs.
+    this.paintViewFrame()
+  }
+
+  /** One WebGL plus label pass, so a selection change is on screen before the next frame. */
+  private paintViewFrame(): void {
+    if (!this.viewMode || this.disposed) return
+    this.renderer.render(this.scene, this.camera)
+    this.labelRenderer.render(this.scene, this.camera)
+    this.settleViewLabels()
   }
 
   /**
@@ -1641,6 +1866,8 @@ export class ThoraxScene {
 
   viewSelectionVisible(): boolean {
     if (this.viewSelected.size === 0) return true
+    // Hide keeps the selection so Show can bring the muscle back.
+    if (this.hideSelected) return true
     for (const name of this.viewSelected) {
       const mesh = this.meshByName.get(name)
       if (mesh?.visible) return true
@@ -1650,6 +1877,12 @@ export class ThoraxScene {
 
   private meshShownInView(name: string, kind: MeshKind): boolean {
     if (kind === 'origin') return false
+    const selected = this.viewSelected.has(name)
+    if (this.hideSelected && kind === 'muscle' && selected) return false
+    if (this.selectionMode === 'isolate' && this.viewSelected.size > 0) {
+      if (selected) return true
+      return this.isolateKeep.has(name)
+    }
     // Attachments keeps cartilage and tissue when their chips are on.
     // Muscles stay off in that filter so the origin films can be read on the bone.
     // All / Mid / Deep still peel muscles in Both and Muscles.
@@ -1677,7 +1910,13 @@ export class ThoraxScene {
       const isCartilage = kind === 'cartilage'
       const isDiaphragm = name === 'diaphragm'
       const selected = hasSel && this.viewSelected.has(name)
-      const dim = hasSel && !selected
+      const dim = contextIsDimmed({
+        hasSelection: hasSel,
+        selected,
+        mode: this.selectionMode,
+        hideSelected: this.hideSelected,
+        related: this.isolateKeep.has(name),
+      })
 
       if (isTissueKind(kind)) {
         const shown = this.meshShownInView(name, kind)
@@ -1723,7 +1962,7 @@ export class ThoraxScene {
       }
 
       if (isDiaphragm) {
-        const shown = this.viewSubjectFilter !== 'muscles'
+        const shown = this.viewSubjectFilter !== 'muscles' && !(this.selectionMode === 'isolate' && hasSel)
         mesh.visible = shown
         mat.color.setHex(0x8a6a6a)
         mat.emissive.setHex(0x000000)
@@ -1786,7 +2025,7 @@ export class ThoraxScene {
       }
 
       if (kind === 'muscle') {
-        const pal = selected ? VIEW_MUSCLE_SELECTED : VIEW_MUSCLE
+        const pal = selected ? VIEW_MUSCLE_SELECTED : dim ? VIEW_MUSCLE_DIM : VIEW_MUSCLE
         mat.color.setHex(pal.color)
         mat.emissive.setHex(pal.emissive)
         mat.emissiveIntensity = pal.emissiveIntensity
@@ -1858,7 +2097,7 @@ export class ThoraxScene {
     const outward = acc.clone()
     if (outward.lengthSq() < 1e-8) outward.set(0, 1, 0)
     else outward.normalize()
-    this.addMarker(acc, outward, kind, clean)
+    this.addMarker(acc, outward, kind, clean, meshNames)
   }
 
   private placeAttachmentMarkers(sites: ViewAttachmentSite[]): void {
@@ -2021,26 +2260,207 @@ export class ThoraxScene {
     return out
   }
 
+  /** Visible screen box of one film, using faces that point at the camera. */
+  private filmScreenRect(name: string): ScreenRect | null {
+    const mesh = this.meshByName.get(name)
+    const pos = mesh?.geometry.getAttribute('position')
+    if (!mesh || !pos) return null
+    const normals = mesh.geometry.getAttribute('normal')
+    mesh.updateWorldMatrix(true, false)
+    const normalMatrix = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld)
+    const layer = this.labelRenderer.domElement.getBoundingClientRect()
+    if (layer.width < 2 || layer.height < 2) return null
+    const v = new THREE.Vector3()
+    const n = new THREE.Vector3()
+    const toCam = new THREE.Vector3()
+    const facing: ScreenRect[] = []
+    const all: ScreenRect[] = []
+    const stride = Math.max(1, Math.floor(pos.count / 140))
+    for (let i = 0; i < pos.count; i += stride) {
+      v.fromBufferAttribute(pos, i)
+      mesh.localToWorld(v)
+      let faces = true
+      if (normals) {
+        n.fromBufferAttribute(normals, i).applyMatrix3(normalMatrix)
+        if (n.lengthSq() > 1e-8) {
+          n.normalize()
+          toCam.copy(this.camera.position).sub(v)
+          faces = toCam.lengthSq() > 1e-8 && n.dot(toCam.normalize()) >= 0.15
+        }
+      }
+      v.project(this.camera)
+      if (v.z < -1 || v.z > 1) continue
+      const point = {
+        left: layer.left + (v.x * 0.5 + 0.5) * layer.width,
+        top: layer.top + (-v.y * 0.5 + 0.5) * layer.height,
+        right: 0,
+        bottom: 0,
+      }
+      all.push(point)
+      if (faces) facing.push(point)
+    }
+    const used = facing.length >= 3 ? facing : all
+    if (used.length < 3) return null
+    let left = Infinity
+    let top = Infinity
+    let right = -Infinity
+    let bottom = -Infinity
+    for (const point of used) {
+      left = Math.min(left, point.left)
+      right = Math.max(right, point.left)
+      top = Math.min(top, point.top)
+      bottom = Math.max(bottom, point.top)
+    }
+    if (right - left < 2 || bottom - top < 2) return null
+    return { left, top, right, bottom }
+  }
+
+  /** Screen boxes of the films currently drawn. Scene QA checks labels stay off them. */
+  filmScreenRects(): Array<{
+    name: string
+    kind: 'origin' | 'insertion'
+    left: number
+    top: number
+    right: number
+    bottom: number
+  }> {
+    const out: Array<{
+      name: string
+      kind: 'origin' | 'insertion'
+      left: number
+      top: number
+      right: number
+      bottom: number
+    }> = []
+    for (const [name, mesh] of this.meshByName) {
+      if (this.kindByName.get(name) !== 'origin' || !mesh.visible) continue
+      const rect = this.filmScreenRect(name)
+      if (!rect) continue
+      out.push({
+        name,
+        kind: name.startsWith('insertion_') ? 'insertion' : 'origin',
+        left: Math.round(rect.left),
+        top: Math.round(rect.top),
+        right: Math.round(rect.right),
+        bottom: Math.round(rect.bottom),
+      })
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name))
+  }
+
   private addMarker(
     worldPoint: THREE.Vector3,
     outward: THREE.Vector3,
     kind: 'origin' | 'insertion',
     label: string,
+    meshNames: string[] = [],
   ): void {
     // Labels only — no 3D spheres or stems, which hide the attachment.
+    // The inner pin carries the offset. CSS2DRenderer rewrites the anchor transform.
     const group = new THREE.Group()
     group.position.copy(worldPoint)
 
+    const anchor = document.createElement('div')
+    anchor.className = 'view-pin-anchor'
     const el = document.createElement('div')
     el.className = `view-pin view-pin--${kind}`
     el.textContent = label
+    el.dataset.meshes = meshNames.join(' ')
     el.style.pointerEvents = 'none'
-    const tag = new CSS2DObject(el)
+    anchor.appendChild(el)
+    const tag = new CSS2DObject(anchor)
     // Sit the word just off the surface so it marks the site without covering it.
     tag.position.copy(outward).multiplyScalar(0.05)
     group.add(tag)
 
     this.markerGroup.add(group)
+  }
+
+  /** Pull origin and insertion labels apart and fully inside the open model area. */
+  private settleViewLabels(): void {
+    if (!this.viewMode || this.markerGroup.children.length === 0) return
+    const pins: HTMLElement[] = []
+    this.markerGroup.traverse((obj) => {
+      if (!(obj instanceof CSS2DObject)) return
+      const pin = obj.element.querySelector<HTMLElement>('.view-pin')
+      if (!pin) return
+      if (!pin.classList.contains('view-pin--origin') && !pin.classList.contains('view-pin--insertion')) return
+      pins.push(pin)
+    })
+    if (pins.length === 0) return
+    for (const pin of pins) {
+      pin.style.setProperty('--pin-nudge-x', '0px')
+      pin.style.setProperty('--pin-nudge-y', '0px')
+    }
+    const safe = this.labelSafeRect()
+    if (safe.right - safe.left < 48 || safe.bottom - safe.top < 28) return
+    const boxes: LabelBox[] = []
+    const live: HTMLElement[] = []
+    for (const pin of pins) {
+      const rect = pin.getBoundingClientRect()
+      if (rect.width < 2 || rect.height < 2) continue
+      live.push(pin)
+      const names = (pin.dataset.meshes ?? '').split(/\s+/).filter(Boolean)
+      const avoid = names.flatMap((name) => {
+        const film = this.filmScreenRect(name)
+        return film ? [film] : []
+      })
+      boxes.push({
+        left: rect.left,
+        top: rect.top,
+        right: rect.right,
+        bottom: rect.bottom,
+        kind: pin.classList.contains('view-pin--insertion') ? 'insertion' : 'origin',
+        avoid,
+      })
+    }
+    if (live.length === 0) return
+    const nudges = layoutLabels(boxes, safe, 8, this.labelObstacles())
+    live.forEach((pin, index) => {
+      const nudge = nudges[index]
+      if (!nudge) return
+      pin.style.setProperty('--pin-nudge-x', `${nudge.dx.toFixed(1)}px`)
+      pin.style.setProperty('--pin-nudge-y', `${nudge.dy.toFixed(1)}px`)
+    })
+  }
+
+  private labelSafeRect(): ScreenRect {
+    const layer = this.labelRenderer.domElement.getBoundingClientRect()
+    const margin = 8
+    const safe: ScreenRect = {
+      left: layer.left + margin,
+      top: layer.top + margin,
+      right: layer.right - margin,
+      bottom: layer.bottom - margin,
+    }
+    const phone = window.matchMedia('(max-width: 900px)').matches
+    const raiseTop = (selector: string) => {
+      const el = document.querySelector(selector)
+      if (!(el instanceof HTMLElement) || el.hidden) return
+      const rect = el.getBoundingClientRect()
+      if (rect.width < 2 || rect.height < 2) return
+      if (rect.bottom > safe.top && rect.top < layer.top + layer.height * 0.55) {
+        safe.top = Math.max(safe.top, rect.bottom + margin)
+      }
+    }
+    raiseTop('.chrome--top')
+    if (phone) raiseTop('#view-search')
+    const panel = document.querySelector('#view-panel')
+    if (panel instanceof HTMLElement && !panel.hidden) {
+      const rect = panel.getBoundingClientRect()
+      if (phone && rect.top < safe.bottom) safe.bottom = Math.min(safe.bottom, rect.top - margin)
+      if (!phone && rect.left > layer.left + layer.width * 0.4) safe.right = Math.min(safe.right, rect.left - margin)
+    }
+    return safe
+  }
+
+  /** The settings chip sits in the model corner. Labels move off it. */
+  private labelObstacles(): ScreenRect[] {
+    const settings = document.querySelector('#view-settings')
+    if (!(settings instanceof HTMLElement) || settings.hidden) return []
+    const rect = settings.getBoundingClientRect()
+    if (rect.width < 2 || rect.height < 2) return []
+    return [{ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }]
   }
 
   /**

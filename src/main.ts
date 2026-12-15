@@ -199,6 +199,11 @@ import { insetsChanged, type FramingInsets } from './scene/framing'
 import { playCorrectChime, playKeyTap, playWrongTick, unlockAudio } from './audio/chime'
 import { getBoneView, getCartilageView, getMuscleView, getTissueView, type ViewAttachmentSite, type ViewSide } from './data/viewInfo'
 import {
+  isolateKeepNames,
+  selectionHasAttachments,
+  type SelectionViewMode,
+} from './data/selectionView'
+import {
   armKeyboardSession,
   initialKeyboardSession,
   probeTouchQuiz,
@@ -663,7 +668,7 @@ app.innerHTML = `
       <p class="view-empty" id="view-empty">Search or tap a structure for its name and a short description.</p>
       <details class="view-help">
         <summary>How to look around</summary>
-        <p>Tap again near the same spot to cycle through what is underneath, or pick from the also-here list. Drag to rotate. Two-finger or right-drag pans. Scroll zooms. Both / Bones / Muscles / Attachments, All / Mid / Deep, and the Cartilage and Tissue chips peel layers. View stays solid. Tap empty space to clear.</p>
+        <p>Tap again near the same spot to cycle through what is underneath, or pick from the also-here list. Drag to rotate. Two-finger or right-drag pans. Scroll zooms. Both / Bones / Muscles / Attachments, All / Mid / Deep, and the Cartilage and Tissue chips peel layers. Focus dims the surroundings, Isolate keeps the bones it attaches to, Hide clears the selected muscle, and Attachments shows its patches. View stays solid. Tap empty space to clear.</p>
       </details>
       <div class="view-card" id="view-card" hidden>
         <div class="view-kicker">
@@ -673,6 +678,12 @@ app.innerHTML = `
           <span id="view-side" class="view-side" hidden></span>
         </div>
         <h2 id="view-name"></h2>
+        <div class="view-options" id="view-options" role="group" aria-label="Selected structure" hidden>
+          <button type="button" class="view-filter-btn" id="view-opt-focus" aria-pressed="false">Focus</button>
+          <button type="button" class="view-filter-btn" id="view-opt-isolate" aria-pressed="false">Isolate</button>
+          <button type="button" class="view-filter-btn" id="view-opt-hide" aria-pressed="false">Hide</button>
+          <button type="button" class="view-filter-btn" id="view-opt-attachments" aria-pressed="true">Attachments</button>
+        </div>
         <p class="view-desc" id="view-desc"></p>
         <dl class="view-facts" id="view-facts"></dl>
         <p class="view-note" id="view-note" hidden>
@@ -846,6 +857,11 @@ const viewKind = document.querySelector<HTMLElement>('#view-kind')!
 const viewRegion = document.querySelector<HTMLElement>('#view-region')!
 const viewSide = document.querySelector<HTMLElement>('#view-side')!
 const viewName = document.querySelector<HTMLElement>('#view-name')!
+const viewOptions = document.querySelector<HTMLElement>('#view-options')!
+const viewOptFocus = document.querySelector<HTMLButtonElement>('#view-opt-focus')!
+const viewOptIsolate = document.querySelector<HTMLButtonElement>('#view-opt-isolate')!
+const viewOptHide = document.querySelector<HTMLButtonElement>('#view-opt-hide')!
+const viewOptAttachments = document.querySelector<HTMLButtonElement>('#view-opt-attachments')!
 const viewDesc = document.querySelector<HTMLParagraphElement>('#view-desc')!
 const viewFacts = document.querySelector<HTMLDListElement>('#view-facts')!
 const viewNote = document.querySelector<HTMLParagraphElement>('#view-note')!
@@ -2051,11 +2067,35 @@ function tissueKindLabel(id: string): string {
   return 'Ligament'
 }
 
+function syncSelectionOptionButtons(sel: ViewSelection | null): void {
+  const show = Boolean(sel)
+  viewOptions.hidden = !show
+  if (!sel) return
+  const focusOn = selectionMode === 'focus'
+  const isolateOn = selectionMode === 'isolate'
+  viewOptFocus.classList.toggle('view-filter-btn--on', focusOn)
+  viewOptFocus.setAttribute('aria-pressed', focusOn ? 'true' : 'false')
+  viewOptIsolate.classList.toggle('view-filter-btn--on', isolateOn)
+  viewOptIsolate.setAttribute('aria-pressed', isolateOn ? 'true' : 'false')
+  const canHide = sel.kind === 'muscle'
+  viewOptHide.hidden = !canHide
+  viewOptHide.textContent = selectionHidden ? 'Show' : 'Hide'
+  viewOptHide.classList.toggle('view-filter-btn--on', selectionHidden)
+  viewOptHide.setAttribute('aria-pressed', selectionHidden ? 'true' : 'false')
+  viewOptHide.setAttribute('aria-label', selectionHidden ? 'Show the selected muscle' : 'Hide the selected muscle')
+  const canAttach = selectionHasAttachments(sel)
+  viewOptAttachments.hidden = !canAttach
+  const attachmentsOn = selectionAttachmentsOn && canAttach
+  viewOptAttachments.classList.toggle('view-filter-btn--on', attachmentsOn)
+  viewOptAttachments.setAttribute('aria-pressed', attachmentsOn ? 'true' : 'false')
+}
+
 function renderViewPanel(sel: ViewSelection | null): void {
   if (!sel) {
     viewEmpty.hidden = false
     viewCard.hidden = true
     viewNote.hidden = true
+    viewOptions.hidden = true
     viewPanelHandleLabel.textContent = 'Tap a structure'
     viewPanel.classList.remove('has-selection')
     highlightViewList(null)
@@ -2139,6 +2179,7 @@ function renderViewPanel(sel: ViewSelection | null): void {
     viewFacts.innerHTML = parts.join('')
     viewNote.hidden = true
   }
+  syncSelectionOptionButtons(sel)
   highlightViewList(sel)
 }
 
@@ -2185,19 +2226,60 @@ function footprintLabelsFor(sel: ViewSelection): { meshNames: string[]; text: st
   })
 }
 
+function selectionIdentity(sel: ViewSelection): string {
+  return `${sel.kind}:${sel.id}:${sel.side ?? ''}`
+}
+
 function applyViewSelection(sel: ViewSelection | null): void {
+  if (!sel || (activeViewSelection && selectionIdentity(sel) !== selectionIdentity(activeViewSelection))) {
+    selectionHidden = false
+  }
+  activeViewSelection = sel
   renderViewPanel(sel)
   if (!sel) {
+    scene.configureSelectionView({
+      mode: selectionMode,
+      hideSelected: false,
+      showAttachments: true,
+      keepNames: [],
+    })
     scene.clearViewSelection()
     return
   }
+  const showAttachments = selectionAttachmentsOn && selectionHasAttachments(sel)
   const frame = meshesToFrame(sel)
-  const labels = footprintLabelsFor(sel)
+  const labels = showAttachments ? footprintLabelsFor(sel) : []
   const withFootprints =
     sel.kind === 'muscle'
       ? [...frame, ...labels.flatMap((label) => label.meshNames)]
       : frame
-  scene.setViewSelection(withFootprints, attachmentsFor(sel), labels)
+  scene.configureSelectionView({
+    mode: selectionMode,
+    hideSelected: selectionHidden && sel.kind === 'muscle',
+    showAttachments,
+    keepNames: isolateKeepNames(sel),
+  })
+  scene.setViewSelection(withFootprints, showAttachments ? attachmentsFor(sel) : [], labels)
+}
+
+function applySelectionOption(which: 'focus' | 'isolate' | 'hide' | 'attachments'): void {
+  const sel = activeViewSelection
+  if (!sel) return
+  if (which === 'focus') selectionMode = selectionMode === 'focus' ? 'full' : 'focus'
+  else if (which === 'isolate') selectionMode = selectionMode === 'isolate' ? 'full' : 'isolate'
+  else if (which === 'hide') {
+    if (sel.kind !== 'muscle') return
+    selectionHidden = !selectionHidden
+  } else selectionAttachmentsOn = !selectionAttachmentsOn
+  applyViewSelection(sel)
+  if ((which === 'focus' || which === 'isolate') && selectionMode !== 'full') {
+    // Frame the muscle and its films, not the whole bone. The bones stay
+    // visible, but the humerus must not zoom the belly down to an edge.
+    const names = meshesToFrame(sel)
+    syncFramingInsetsNow()
+    scene.frameViewSelection(names, catalogViewFor(sel.kind, sel.id))
+    scheduleFramingSync()
+  }
 }
 
 function selectionKey(sel: { id: string; side: ViewSide | null }): string {
@@ -2243,6 +2325,11 @@ let muscleLayerFilter: MuscleLayerFilter = 'all'
 let viewCartilageVisible = true
 let viewTissueVisible = true
 let viewSettingsOpen = false
+/** Focus is the shipped dimmed surroundings. Full leaves them solid. Isolate hides the rest. */
+let selectionMode: SelectionViewMode = 'focus'
+let selectionHidden = false
+let selectionAttachmentsOn = true
+let activeViewSelection: ViewSelection | null = null
 
 function viewFiltersAtDefaults(): boolean {
   return (
@@ -2434,6 +2521,9 @@ async function startView(): Promise<void> {
   viewPanel.classList.remove('is-expanded')
   viewPanelToggle.setAttribute('aria-expanded', 'false')
   clearPickStack()
+  selectionMode = 'focus'
+  selectionHidden = false
+  selectionAttachmentsOn = true
   applyViewSelection(null)
   syncViewChrome()
   try {
@@ -3395,6 +3485,13 @@ btnViewTissue.addEventListener('pointerdown', (e) => {
   e.stopPropagation()
   viewTissueVisible = !viewTissueVisible
   applyViewDisplay()
+})
+
+bindDelegatedListTap(viewOptions, 'button', (btn) => {
+  const which = btn.id.replace('view-opt-', '')
+  if (which === 'focus' || which === 'isolate' || which === 'hide' || which === 'attachments') {
+    applySelectionOption(which)
+  }
 })
 
 document.querySelectorAll<HTMLButtonElement>('[data-look]').forEach((btn) => {
@@ -7724,6 +7821,113 @@ async function qaShowAcl(
   }
 }
 
+function qaSelectionReport(): Record<string, unknown> {
+  const option = (btn: HTMLButtonElement) => ({
+    text: (btn.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    pressed: btn.getAttribute('aria-pressed') === 'true',
+    hidden: btn.hidden,
+  })
+  return {
+    ...scene.selectionPaint(),
+    focus: option(viewOptFocus),
+    isolate: option(viewOptIsolate),
+    hide: option(viewOptHide),
+    attachments: option(viewOptAttachments),
+    optionsHidden: viewOptions.hidden,
+    look: scene.getLook(),
+    subjectFilter: scene.getViewSubjectFilter(),
+    muscleLayer: scene.getMuscleLayerFilter(),
+    cartilage: scene.isCartilageVisible(),
+    tissue: scene.isTissueVisible(),
+  }
+}
+
+function qaLabelBoxes(): Record<string, unknown> {
+  const pins = [...document.querySelectorAll<HTMLElement>('.view-pin--origin, .view-pin--insertion')].map((el) => {
+    const rect = el.getBoundingClientRect()
+    const style = getComputedStyle(el)
+    return {
+      text: (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      kind: el.classList.contains('view-pin--insertion') ? 'insertion' : 'origin',
+      left: Math.round(rect.left),
+      top: Math.round(rect.top),
+      right: Math.round(rect.right),
+      bottom: Math.round(rect.bottom),
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+      bg: style.backgroundColor,
+    }
+  })
+  const panel = document.querySelector('#view-panel')
+  const panelRect = panel?.getBoundingClientRect()
+  const overlaps: string[] = []
+  for (let i = 0; i < pins.length; i++) {
+    for (let j = i + 1; j < pins.length; j++) {
+      const a = pins[i]!
+      const b = pins[j]!
+      const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+      const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+      if (overlapX > 1 && overlapY > 1) overlaps.push(`${a.text} ∩ ${b.text}`)
+    }
+  }
+  const clipped = pins
+    .filter(
+      (pin) => pin.left < 0 || pin.top < 0 || pin.right > window.innerWidth || pin.bottom > window.innerHeight,
+    )
+    .map((pin) => pin.text)
+  const covered =
+    panelRect == null
+      ? []
+      : pins
+          .filter((pin) => {
+            const overlapX = Math.min(pin.right, panelRect.right) - Math.max(pin.left, panelRect.left)
+            const overlapY = Math.min(pin.bottom, panelRect.bottom) - Math.max(pin.top, panelRect.top)
+            return overlapX > 1 && overlapY > 1
+          })
+          .map((pin) => pin.text)
+  return {
+    pins,
+    overlaps,
+    clipped,
+    covered,
+    innerWidth: window.innerWidth,
+    innerHeight: window.innerHeight,
+  }
+}
+
+async function qaSetViewOptions(partial: {
+  mode?: SelectionViewMode
+  hide?: boolean
+  attachments?: boolean
+}): Promise<Record<string, unknown>> {
+  if (partial.mode) selectionMode = partial.mode
+  if (partial.hide !== undefined) selectionHidden = partial.hide
+  if (partial.attachments !== undefined) selectionAttachmentsOn = partial.attachments
+  const sel = activeViewSelection
+  if (sel) {
+    applyViewSelection(sel)
+    if (partial.mode === 'focus' || partial.mode === 'isolate') {
+      const names = meshesToFrame(sel)
+      syncFramingInsetsNow()
+      scene.frameViewSelection(names, catalogViewFor(sel.kind, sel.id))
+      await scene.whenPoseSettled()
+    }
+  }
+  return qaSelectionReport()
+}
+
+function qaCollapseViewSheet(): void {
+  viewPanel.classList.remove('is-expanded')
+  viewPanelToggle.setAttribute('aria-expanded', 'false')
+  syncFramingInsetsNow()
+}
+
+function qaExpandViewSheet(): void {
+  viewPanel.classList.add('is-expanded')
+  viewPanelToggle.setAttribute('aria-expanded', 'true')
+  syncFramingInsetsNow()
+}
+
 function installQaHooks(): void {
   const api = {
     showQuiz: qaShowQuiz,
@@ -7752,6 +7956,14 @@ function installQaHooks(): void {
     armRevealHold,
     releaseRevealHold,
     showView: qaShowView,
+    setViewOptions: qaSetViewOptions,
+    selectionReport: qaSelectionReport,
+    labelBoxes: qaLabelBoxes,
+    sampleMeshes: (names: string[]) => scene.sampleMeshPixels(names),
+    filmRects: () => scene.filmScreenRects(),
+    collapseViewSheet: qaCollapseViewSheet,
+    expandViewSheet: qaExpandViewSheet,
+    awaitPose: () => scene.whenPoseSettled(),
     syncTheme: syncChromeTheme,
     startView,
     setViewDisplay: qaSetViewDisplay,
