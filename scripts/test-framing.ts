@@ -18,6 +18,7 @@ import {
   fitDistance,
   fitDistanceToExtents,
   insetsChanged,
+  isFootBoneName,
   meshSide,
   namesForOneSide,
   viewOffsetForBand,
@@ -363,6 +364,9 @@ assert(
 )
 assert(namesForOneSide(['rib_l1', 'rib_r1', 'sternum_body']).sort().join() === 'rib_l1,sternum_body', 'paired ribs keep the midline sternum')
 assert(meshSide('scaphoid_l') === 'l' && meshSide('vertebra_c7') === null, 'side parser')
+
+assert(isFootBoneName('calcaneus_r') && isFootBoneName('metatarsal5_l') && isFootBoneName('phal_foot_dist_1_r'), 'foot bones are named')
+assert(!isFootBoneName('bifurcate_l') && !isFootBoneName('femur_r') && !isFootBoneName('tibia_l'), 'ligaments and the leg are not the foot')
 
 if (failed) {
   console.error(`\n${passed} passed, ${failed} failed`)

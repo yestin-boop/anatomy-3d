@@ -859,6 +859,19 @@ html.touch-quiz .target-word {
   margin: var(--space-3) auto 0;
 }
 .type-choices[hidden] { display: none !important; }
+/* Desktop See it keeps the help sentence above the choices, and the
+   shortcut line below them. A wrapped help line must not meet a button,
+   and the lowest choice must clear the shortcut line. Phone keeps its
+   own spacing. */
+@media (min-width: 901px) {
+  #app:has(.prompt-block.has-choices) .hud {
+    padding-bottom: max(96px, var(--safe-bottom));
+  }
+  .prompt-block.has-choices .gloss-line.show {
+    /* Padding, not margin: the choice list's top margin would swallow a margin. */
+    padding-bottom: var(--space-4);
+  }
+}
 /* A choice question is the prompt, the choices, and Skip. The dashed
    type-it word stays hidden until a correct tap or Skip reveals it. */
 .prompt-block.is-choice {

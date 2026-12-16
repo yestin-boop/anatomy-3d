@@ -19,7 +19,9 @@ import {
   boxViewExtents,
   fitDistanceToExtents,
   insetsChanged,
+  isFootBoneName,
   ligamentPromptClearance,
+  meshSide,
   viewOffsetForBand,
   visibleBand,
   type FramingInsets,
@@ -539,6 +541,8 @@ export class ThoraxScene {
   private viewWidth = 1
   private viewHeight = 1
   private framingEnabled = false
+  /** Small ligaments otherwise pull back far enough to include the other foot. */
+  private frameContextHalf = 0.11
   private framingTarget: FramingInsets = { top: 0, right: 0, bottom: 0, left: 0 }
   private framingCurrent: FramingInsets = { top: 0, right: 0, bottom: 0, left: 0 }
   /**
@@ -1307,10 +1311,15 @@ export class ThoraxScene {
     const scored = this.scoreDirection(center, viewRadius, dir, present)
     this.occluderIds = new Set(scored.occluders)
     this.lastViewId = view
+    this.frameContextHalf = 0.11
     const dist = view === 'medial' ? this.medialCavityDistance(box, dir, center) : this.distanceForBox(box, dir)
-    const endPos = center.clone().addScaledVector(dir, dist)
+    const foot = this.frameSelectedFoot(center, dir, dist, present)
+    center.copy(foot.center)
+    dir.copy(foot.dir)
+    const usedDist = foot.dist
+    const endPos = center.clone().addScaledVector(dir, usedDist)
     this.focusTarget.copy(center)
-    this.focusDist = dist
+    this.focusDist = usedDist
     this.framedBox = box.clone()
     this.camera.up.set(0, 1, 0)
     this.controls.minDistance = VIEW_MIN_DISTANCE
@@ -1320,6 +1329,168 @@ export class ThoraxScene {
     if (mode === 'quiz') this.applySubjectVisibility()
     else this.applyViewPresentation()
     if (confirmsLeft > 0) this.confirmBox(present, view, mode, token, box, confirmsLeft)
+  }
+
+  /**
+   * A bifurcate frame is one foot. Turn the camera toward that foot until
+   * the other foot leaves the picture. Meshes stay where they are.
+   */
+  private frameSelectedFoot(
+    center: THREE.Vector3,
+    dir: THREE.Vector3,
+    dist: number,
+    framedNames: string[],
+  ): { center: THREE.Vector3; dir: THREE.Vector3; dist: number } {
+    const unchanged = { center: center.clone(), dir: dir.clone(), dist }
+    const sides = new Set<'l' | 'r'>()
+    for (const name of framedNames) {
+      if (!name.startsWith('bifurcate_')) continue
+      const side = meshSide(name)
+      if (side) sides.add(side)
+    }
+    if (sides.size !== 1) return unchanged
+    const selected = [...sides][0]!
+    const other = selected === 'l' ? 'r' : 'l'
+    const intruder: THREE.Vector3[] = []
+    const keep: THREE.Vector3[] = []
+    for (const [name, mesh] of this.meshByName) {
+      const side = meshSide(name)
+      if (side === other && isFootBoneName(name)) {
+        this.sampleMesh(mesh, intruder)
+      } else if (side === selected && isFootBoneName(name)) {
+        this.sampleMesh(mesh, keep)
+      } else if (framedNames.includes(name)) {
+        this.sampleMesh(mesh, keep)
+      }
+    }
+    if (intruder.length === 0 || keep.length === 0) return unchanged
+
+    this.readViewSize()
+    const w = Math.max(this.viewWidth, 1)
+    const h = Math.max(this.viewHeight, 1)
+    const margin = 10
+    const cam = new THREE.PerspectiveCamera(this.camera.fov, w / h, this.camera.near, this.camera.far)
+    cam.up.set(0, 1, 0)
+    const scratch = new THREE.Vector3()
+    const project = (p: THREE.Vector3) => {
+      scratch.copy(p).project(cam)
+      return {
+        sx: (scratch.x * 0.5 + 0.5) * w,
+        sy: (-scratch.y * 0.5 + 0.5) * h,
+        z: scratch.z,
+        on: scratch.z >= -1 && scratch.z <= 1,
+      }
+    }
+    const measure = () => {
+      const xs: number[] = []
+      const cell = 22
+      const bins = new Map<string, number[]>()
+      for (const p of keep) {
+        const q = project(p)
+        if (!q.on) continue
+        if (q.sx > -w && q.sx < w * 2) xs.push(q.sx)
+        if (q.sx < -40 || q.sx > w + 40 || q.sy < -40 || q.sy > h + 40) continue
+        const key = `${Math.floor(q.sx / cell)},${Math.floor(q.sy / cell)}`
+        const bucket = bins.get(key)
+        if (bucket) bucket.push(q.z)
+        else bins.set(key, [q.z])
+      }
+      let beside = 0
+      for (const p of intruder) {
+        const q = project(p)
+        if (!q.on) continue
+        if (q.sx < -margin || q.sx > w + margin || q.sy < -margin || q.sy > h + margin) continue
+        const cx = Math.floor(q.sx / cell)
+        const cy = Math.floor(q.sy / cell)
+        let hidden = false
+        for (let dy = -1; dy <= 1 && !hidden; dy += 1) {
+          for (let dx = -1; dx <= 1 && !hidden; dx += 1) {
+            const bucket = bins.get(`${cx + dx},${cy + dy}`)
+            if (!bucket) continue
+            for (const z of bucket) {
+              if (z <= q.z) {
+                hidden = true
+                break
+              }
+            }
+          }
+        }
+        if (!hidden) beside += 1
+      }
+      let inside = 0
+      for (const x of xs) if (x > 16 && x < w - 16) inside += 1
+      xs.sort((a, b) => a - b)
+      const plausible = xs.filter((x) => x > -w * 0.25 && x < w * 1.25)
+      const edgeMin = plausible[Math.floor(plausible.length * 0.04)] ?? 0
+      const edgeMax = plausible[Math.max(0, Math.ceil(plausible.length * 0.96) - 1)] ?? w
+      return { beside, inset: xs.length ? inside / xs.length : 0, edgeMin, edgeMax }
+    }
+    const aim = (eyeCenter: THREE.Vector3, eyeDir: THREE.Vector3, distance: number) => {
+      cam.position.copy(eyeCenter).addScaledVector(eyeDir, distance)
+      cam.lookAt(eyeCenter)
+      cam.updateProjectionMatrix()
+      cam.updateMatrixWorld(true)
+    }
+
+    aim(center, dir, dist)
+    if (measure().beside === 0) return unchanged
+    const sign = Math.sign(dir.x) || (selected === 'l' ? 1 : -1)
+    const rightOf = (eyeDir: THREE.Vector3) =>
+      new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), eyeDir).normalize()
+    const found: {
+      pose: { center: THREE.Vector3; dir: THREE.Vector3; dist: number; edge: number; beside: number } | null
+    } = { pose: null }
+    const consider = (eyeCenter: THREE.Vector3, eyeDir: THREE.Vector3, distance: number) => {
+      aim(eyeCenter, eyeDir, distance)
+      const now = measure()
+      if (now.inset < 0.9 || now.edgeMin < 28 || now.edgeMax > w - 28) return
+      const pose = found.pose
+      if (!pose || now.beside < pose.beside || (now.beside === pose.beside && now.edgeMin > pose.edge)) {
+        found.pose = {
+          center: eyeCenter.clone(),
+          dir: eyeDir.clone(),
+          dist: distance,
+          edge: now.edgeMin,
+          beside: now.beside,
+        }
+      }
+    }
+    for (const yaw of [1.15, 1.4, 1.65]) {
+      const cos = Math.cos(yaw)
+      const sin = Math.sin(yaw) * sign
+      const swung = new THREE.Vector3(dir.x * cos + dir.z * sin, dir.y, -dir.x * sin + dir.z * cos).normalize()
+      for (const pitch of [0.05, 0.22, 0.4]) {
+        const eyeDir = swung.clone()
+        eyeDir.y += pitch
+        eyeDir.normalize()
+        const right = rightOf(eyeDir)
+        for (const scale of [1.05, 1.25, 1.5]) {
+          const distance = Math.max(dist * scale, VIEW_MIN_DISTANCE)
+          for (const slide of [-0.2, -0.12, -0.04, 0.06]) {
+            const eyeCenter = center.clone().addScaledVector(right, slide * distance)
+            consider(eyeCenter, eyeDir, distance)
+          }
+        }
+      }
+    }
+    const best = found.pose
+    if (!best || best.beside > 24) return unchanged
+    // A later refit rebuilds distance from this context. Keep the distance the search chose.
+    this.frameContextHalf = 0.11 * (best.dist / Math.max(dist, 1e-4))
+    return { center: best.center, dir: best.dir, dist: best.dist }
+  }
+
+  /** A few world-space points from a mesh. Enough to see whether it is in frame. */
+  private sampleMesh(mesh: THREE.Mesh, out: THREE.Vector3[], budget = 240): void {
+    const attr = mesh.geometry.getAttribute('position')
+    if (!attr || attr.count === 0) return
+    mesh.updateWorldMatrix(true, false)
+    const step = Math.max(1, Math.ceil(attr.count / budget))
+    const v = new THREE.Vector3()
+    for (let i = 0; i < attr.count; i += step) {
+      v.fromBufferAttribute(attr as THREE.BufferAttribute, i)
+      out.push(v.clone().applyMatrix4(mesh.matrixWorld))
+    }
   }
 
   /** If the world box moves on the next frame, the first one was not final. */
@@ -2741,7 +2912,7 @@ export class ThoraxScene {
     box: THREE.Box3,
     dir: THREE.Vector3,
     fill?: number,
-    contextHalf = 0.11,
+    contextHalf = this.frameContextHalf,
     minDistance = VIEW_MIN_DISTANCE + 0.05,
   ): number {
     this.readViewSize()
