@@ -1004,7 +1004,7 @@ export class ThoraxScene {
    * Origin footprints draw on the bone. A strong polygon offset keeps a patch
    * that sits just inside the coarse hip surface readable, without moving vertices.
    */
-  /** Browse shows every footprint. A selection keeps that patch and dims the others. */
+  /** Browse shows every footprint. A selected row hides the other films. */
   private paintOriginInView(
     mesh: THREE.Mesh,
     mat: THREE.MeshStandardMaterial,
@@ -1014,23 +1014,21 @@ export class ThoraxScene {
     const selected = this.viewSelected.has(name)
     const browsing = this.viewSubjectFilter === 'attachments'
     const show =
-      (selected || (browsing && !hasSel) || (browsing && hasSel)) &&
+      (selected || (browsing && !hasSel)) &&
       !hideOppositePatellar(name, this.viewSelected)
     mesh.visible = show
     if (!show) return
     const paint = originPaintForMesh(name)
-    const hot = selected || (browsing && !hasSel)
-    const quiet = browsing && hasSel && !selected
     mat.color.setHex(paint.color)
     mat.emissive.setHex(paint.emissive)
-    mat.emissiveIntensity = hot ? 0.62 : 0.16
+    mat.emissiveIntensity = 0.62
     mat.roughness = 0.42
     mat.metalness = 0.04
     // Faces wind out of the bone. FrontSide keeps the fossa readable from
     // inside and the gluteal surface from outside, without the back of the
     // film showing through the thin iliac blade.
     mat.transparent = true
-    mat.opacity = quiet ? 0.62 : 0.995
+    mat.opacity = 0.995
     mat.depthWrite = true
     mat.depthTest = true
     mat.side = THREE.FrontSide

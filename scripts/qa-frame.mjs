@@ -5347,6 +5347,78 @@ async function assertPolish(cdp) {
   shots.push({ name: 'polish', report: { rows } })
 }
 
+async function assertAttachmentFilms(cdp) {
+  const rows = [
+    ['insertion_ascending_part_of_trapezius', 'descending part of trapezius', 'occipital bone', 'Origin', 'insertion_ascending_part_of_trapezius_l', 'trap-desc-occipital'],
+    ['origin_ascending_part_of_trapezius', 'descending part of trapezius', 'clavicle', 'Insertion', 'origin_ascending_part_of_trapezius_l', 'trap-desc-clavicle'],
+    ['origin_descending_part_of_trapezius', 'ascending part of trapezius', 'scapula', 'Insertion', 'origin_descending_part_of_trapezius_l', 'trap-asc-scapula'],
+    ['origin_transverse_part_of_trapezius', 'transverse part of trapezius', 'scapula', 'Insertion', 'origin_transverse_part_of_trapezius_l', 'trap-trans-scapula'],
+    ['insertion_biceps_brachii', 'biceps brachii', 'radius', 'Insertion', 'insertion_biceps_brachii_l', 'biceps-insertion'],
+    ['insertion_gluteus_maximus', 'gluteus maximus', 'femur', 'Insertion', 'insertion_gluteus_maximus_l', 'glut-max-insertion'],
+    ['semitendinosus_insertion', 'semitendinosus', 'pes anserinus', 'Insertion', 'insertion_semitend_l', 'knee-semitend'],
+    ['supraspinatus_insertion', 'supraspinatus', 'greater tubercle of humerus', 'Insertion', 'insertion_supraspinatus_l', 'shoulder-supra'],
+    ['insertion_extensor_hallucis_longus', 'extensor hallucis longus', 'proximal phalanx of toe 1', 'Insertion', 'insertion_extensor_hallucis_longus_l', 'ehl-insertion'],
+    ['insertion_extensor_digitorum', 'extensor digitorum', 'proximal phalanx of little hand', 'Insertion', 'insertion_extensor_digitorum_l', 'ed-insertion'],
+  ]
+  const layouts = [
+    ['1440x900', 1440, 900, false],
+    ['430x932', 430, 932, true],
+  ]
+  const only = new Set(
+    (process.env.QA_ATTACH_ONLY ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  )
+  for (const [label, width, height, mobile] of layouts) {
+    await setViewport(cdp, width, height, mobile)
+    await openApp(cdp, mobile)
+    await delay(350)
+    if (only.size === 0 || only.has('browse')) {
+      await cdp.evaluate(`window.__anatomyQA.showView('attachments', 'browse')`, true)
+      await delay(250)
+      const browse = await cdp.evaluate(`window.__anatomyQA.visibleOrigins()`)
+      if (!Array.isArray(browse) || browse.length < 300) {
+        throw new Error(`${label} browse hid films: ${Array.isArray(browse) ? browse.length : browse}`)
+      }
+      const browsePng = await cdp.send('Page.captureScreenshot', { format: 'png' })
+      const browseFile = `${OUT}/attach-browse-${label}.png`
+      await writeFile(browseFile, Buffer.from(browsePng.data, 'base64'))
+      console.log(`ok ${label} browse ${browse.length} films ${browseFile}`)
+    }
+
+    for (const [id, muscle, site, role, mesh, slug] of rows) {
+      if (only.size > 0 && !only.has(slug) && !only.has(id)) continue
+      await cdp.evaluate(`window.__anatomyQA.showView('attachments', ${JSON.stringify(id)})`, true)
+      await delay(200)
+      const card = await cdp.evaluate(`(() => ({
+        name: (document.querySelector('#view-name')?.textContent ?? '').trim(),
+        kind: (document.querySelector('#view-kind')?.textContent ?? '').trim(),
+        handle: (document.querySelector('#view-panel-handle-label')?.textContent ?? '').trim(),
+      }))()`)
+      if (!card.name.includes(muscle) || !card.name.includes(site) || card.kind !== role) {
+        throw new Error(`${label} ${id}: displayed "${card.kind} ${card.name}", expected ${role} ${muscle} / ${site}`)
+      }
+      await cdp.evaluate(`document.querySelector('#view-name')?.scrollIntoView({ block: 'center' })`)
+      const origins = await cdp.evaluate(`window.__anatomyQA.visibleOrigins()`)
+      const neighbours = [
+        'insertion_supinator_l',
+        'insertion_supinator_r',
+        'insertion_adductor_magnus_l',
+        'origin_vastus_lateralis_l',
+      ].filter((name) => name !== mesh)
+      const leaked = neighbours.filter((name) => origins.includes(name))
+      if (origins.length !== 1 || origins[0] !== mesh || leaked.length > 0) {
+        throw new Error(`${label} ${id}: visible films ${JSON.stringify(origins)}, expected only ${mesh}`)
+      }
+      const png = await cdp.send('Page.captureScreenshot', { format: 'png' })
+      const file = `${OUT}/attach-${slug}-${label}.png`
+      await writeFile(file, Buffer.from(png.data, 'base64'))
+      console.log(`ok ${label} ${id} ${card.kind} ${card.name} ${file}`)
+    }
+  }
+}
+
 async function main() {
   await mkdir(OUT, { recursive: true })
   const chrome = launchChrome()
@@ -5381,6 +5453,11 @@ async function main() {
         `window.__anatomyQA.showQuiz(${JSON.stringify(subject)}, ${JSON.stringify(id)}, ${keyboard})`,
         true,
       )
+
+    if (process.env.QA_ASSERT_ATTACHMENTS === '1') {
+      await assertAttachmentFilms(cdp)
+      return
+    }
 
     if (process.env.QA_ASSERT_DELTOID === '1') {
       await assertDeltoidScene(cdp, quiz)
