@@ -907,3 +907,127 @@ patch, extensor carpi ulnaris triquetral patch).
 
 Licence: CC BY-SA 4.0. Credit: BodyParts3D © DBCLS, CC BY 4.0; Z-Anatomy by
 Gauthier Kervyn, CC BY-SA 4.0; this derivative CC BY-SA 4.0.
+
+## Bone landmarks (2026-12-16)
+
+99 named bone landmarks, both sides (198 marker meshes).
+Source: Z-Anatomy `Startup.blend` landmark leader lines (CC BY-SA 4.0),
+seated with the same per-bone rigid registration already used for the
+Z-Anatomy attachment footprints on the packed BodyParts3D bones (CC BY 4.0).
+The leader-line endpoint nearest the bone was projected to the packed bone
+surface; where the line stops short, it was extended along its own direction
+to the bone, or the symmetric counterpart point was mirrored. Each marker is
+a small disc at the source landmark point — it marks the point and does not
+claim a painted region. Existing attachment footprints and ligaments were
+not moved. Left out: spinous and transverse processes and other vertebral
+landmarks (source has only generic text labels, no per-vertebra geometry),
+landmarks whose leader line reaches neither packed bone (surgical neck of
+humerus, tubercle of scaphoid, hook of hamate, obturator foramen, head and
+neck of talus, calcaneal tuberosity, sustentaculum tali, tuberosity of
+navicular, mastoid process), and generic surfaces, teeth, ear ossicles and
+articular facets not used to find an attachment.
+
+| GLB (left / right) | Landmark | Bone |
+| --- | --- | --- |
+| `extra/landmarks/landmark_spine_of_scapula_l/r` | spine of scapula | scapula |
+| `extra/landmarks/landmark_acromion_l/r` | acromion | scapula |
+| `extra/landmarks/landmark_coracoid_process_l/r` | coracoid process | scapula |
+| `extra/landmarks/landmark_glenoid_fossa_l/r` | glenoid fossa | scapula |
+| `extra/landmarks/landmark_supraglenoid_tubercle_l/r` | supraglenoid tubercle | scapula |
+| `extra/landmarks/landmark_infraglenoid_tubercle_l/r` | infraglenoid tubercle | scapula |
+| `extra/landmarks/landmark_superior_angle_of_scapula_l/r` | superior angle of scapula | scapula |
+| `extra/landmarks/landmark_inferior_angle_of_scapula_l/r` | inferior angle of scapula | scapula |
+| `extra/landmarks/landmark_medial_border_of_scapula_l/r` | medial border of scapula | scapula |
+| `extra/landmarks/landmark_lateral_border_of_scapula_l/r` | lateral border of scapula | scapula |
+| `extra/landmarks/landmark_superior_border_of_scapula_l/r` | superior border of scapula | scapula |
+| `extra/landmarks/landmark_supraspinous_fossa_l/r` | supraspinous fossa | scapula |
+| `extra/landmarks/landmark_infraspinous_fossa_l/r` | infraspinous fossa | scapula |
+| `extra/landmarks/landmark_subscapular_fossa_l/r` | subscapular fossa | scapula |
+| `extra/landmarks/landmark_scapular_notch_l/r` | scapular notch | scapula |
+| `extra/landmarks/landmark_conoid_tubercle_l/r` | conoid tubercle | clavicle |
+| `extra/landmarks/landmark_trapezoid_line_l/r` | trapezoid line | clavicle |
+| `extra/landmarks/landmark_acromial_end_l/r` | acromial end | clavicle |
+| `extra/landmarks/landmark_sternal_end_l/r` | sternal end | clavicle |
+| `extra/landmarks/landmark_head_of_humerus_l/r` | head of humerus | humerus |
+| `extra/landmarks/landmark_anatomical_neck_of_humerus_l/r` | anatomical neck of humerus | humerus |
+| `extra/landmarks/landmark_greater_tubercle_l/r` | greater tubercle | humerus |
+| `extra/landmarks/landmark_lesser_tubercle_l/r` | lesser tubercle | humerus |
+| `extra/landmarks/landmark_intertubercular_sulcus_l/r` | intertubercular sulcus | humerus |
+| `extra/landmarks/landmark_deltoid_tuberosity_l/r` | deltoid tuberosity | humerus |
+| `extra/landmarks/landmark_radial_groove_l/r` | radial groove | humerus |
+| `extra/landmarks/landmark_medial_epicondyle_of_humerus_l/r` | medial epicondyle of humerus | humerus |
+| `extra/landmarks/landmark_lateral_epicondyle_of_humerus_l/r` | lateral epicondyle of humerus | humerus |
+| `extra/landmarks/landmark_capitulum_of_humerus_l/r` | capitulum of humerus | humerus |
+| `extra/landmarks/landmark_trochlea_of_humerus_l/r` | trochlea of humerus | humerus |
+| `extra/landmarks/landmark_coronoid_fossa_l/r` | coronoid fossa | humerus |
+| `extra/landmarks/landmark_radial_fossa_l/r` | radial fossa | humerus |
+| `extra/landmarks/landmark_olecranon_fossa_l/r` | olecranon fossa | humerus |
+| `extra/landmarks/landmark_medial_supracondylar_ridge_l/r` | medial supracondylar ridge | humerus |
+| `extra/landmarks/landmark_lateral_supracondylar_ridge_l/r` | lateral supracondylar ridge | humerus |
+| `extra/landmarks/landmark_head_of_radius_l/r` | head of radius | radius |
+| `extra/landmarks/landmark_neck_of_radius_l/r` | neck of radius | radius |
+| `extra/landmarks/landmark_radial_tuberosity_l/r` | radial tuberosity | radius |
+| `extra/landmarks/landmark_radial_styloid_process_l/r` | radial styloid process | radius |
+| `extra/landmarks/landmark_dorsal_radial_tubercle_l/r` | dorsal radial tubercle | radius |
+| `extra/landmarks/landmark_ulnar_notch_l/r` | ulnar notch | radius |
+| `extra/landmarks/landmark_olecranon_l/r` | olecranon | ulna |
+| `extra/landmarks/landmark_coronoid_process_of_ulna_l/r` | coronoid process of ulna | ulna |
+| `extra/landmarks/landmark_trochlear_notch_l/r` | trochlear notch | ulna |
+| `extra/landmarks/landmark_radial_notch_l/r` | radial notch | ulna |
+| `extra/landmarks/landmark_head_of_ulna_l/r` | head of ulna | ulna |
+| `extra/landmarks/landmark_ulnar_styloid_process_l/r` | ulnar styloid process | ulna |
+| `extra/landmarks/landmark_supinator_crest_l/r` | supinator crest | ulna |
+| `extra/landmarks/landmark_iliac_crest_l/r` | iliac crest | hip bone |
+| `extra/landmarks/landmark_anterior_superior_iliac_spine_l/r` | anterior superior iliac spine | hip bone |
+| `extra/landmarks/landmark_anterior_inferior_iliac_spine_l/r` | anterior inferior iliac spine | hip bone |
+| `extra/landmarks/landmark_posterior_superior_iliac_spine_l/r` | posterior superior iliac spine | hip bone |
+| `extra/landmarks/landmark_posterior_inferior_iliac_spine_l/r` | posterior inferior iliac spine | hip bone |
+| `extra/landmarks/landmark_iliac_fossa_l/r` | iliac fossa | hip bone |
+| `extra/landmarks/landmark_auricular_surface_of_ilium_l/r` | auricular surface of ilium | hip bone |
+| `extra/landmarks/landmark_greater_sciatic_notch_l/r` | greater sciatic notch | hip bone |
+| `extra/landmarks/landmark_lesser_sciatic_notch_l/r` | lesser sciatic notch | hip bone |
+| `extra/landmarks/landmark_ischial_spine_l/r` | ischial spine | hip bone |
+| `extra/landmarks/landmark_ischial_tuberosity_l/r` | ischial tuberosity | hip bone |
+| `extra/landmarks/landmark_acetabulum_l/r` | acetabulum | hip bone |
+| `extra/landmarks/landmark_pubic_crest_l/r` | pubic crest | hip bone |
+| `extra/landmarks/landmark_pubic_tubercle_l/r` | pubic tubercle | hip bone |
+| `extra/landmarks/landmark_superior_pubic_ramus_l/r` | superior pubic ramus | hip bone |
+| `extra/landmarks/landmark_inferior_pubic_ramus_l/r` | inferior pubic ramus | hip bone |
+| `extra/landmarks/landmark_arcuate_line_of_ilium_l/r` | arcuate line of ilium | hip bone |
+| `extra/landmarks/landmark_anterior_gluteal_line_l/r` | anterior gluteal line | hip bone |
+| `extra/landmarks/landmark_posterior_gluteal_line_l/r` | posterior gluteal line | hip bone |
+| `extra/landmarks/landmark_inferior_gluteal_line_l/r` | inferior gluteal line | hip bone |
+| `extra/landmarks/landmark_head_of_femur_l/r` | head of femur | femur |
+| `extra/landmarks/landmark_neck_of_femur_l/r` | neck of femur | femur |
+| `extra/landmarks/landmark_greater_trochanter_l/r` | greater trochanter | femur |
+| `extra/landmarks/landmark_lesser_trochanter_l/r` | lesser trochanter | femur |
+| `extra/landmarks/landmark_intertrochanteric_line_l/r` | intertrochanteric line | femur |
+| `extra/landmarks/landmark_intertrochanteric_crest_l/r` | intertrochanteric crest | femur |
+| `extra/landmarks/landmark_linea_aspera_l/r` | linea aspera | femur |
+| `extra/landmarks/landmark_gluteal_tuberosity_l/r` | gluteal tuberosity | femur |
+| `extra/landmarks/landmark_pectineal_line_of_femur_l/r` | pectineal line of femur | femur |
+| `extra/landmarks/landmark_medial_condyle_of_femur_l/r` | medial condyle of femur | femur |
+| `extra/landmarks/landmark_lateral_condyle_of_femur_l/r` | lateral condyle of femur | femur |
+| `extra/landmarks/landmark_medial_epicondyle_of_femur_l/r` | medial epicondyle of femur | femur |
+| `extra/landmarks/landmark_lateral_epicondyle_of_femur_l/r` | lateral epicondyle of femur | femur |
+| `extra/landmarks/landmark_adductor_tubercle_l/r` | adductor tubercle | femur |
+| `extra/landmarks/landmark_intercondylar_fossa_l/r` | intercondylar fossa | femur |
+| `extra/landmarks/landmark_patellar_surface_of_femur_l/r` | patellar surface of femur | femur |
+| `extra/landmarks/landmark_popliteal_surface_of_femur_l/r` | popliteal surface of femur | femur |
+| `extra/landmarks/landmark_medial_condyle_of_tibia_l/r` | medial condyle of tibia | tibia |
+| `extra/landmarks/landmark_lateral_condyle_of_tibia_l/r` | lateral condyle of tibia | tibia |
+| `extra/landmarks/landmark_intercondylar_eminence_l/r` | intercondylar eminence | tibia |
+| `extra/landmarks/landmark_tibial_tuberosity_l/r` | tibial tuberosity | tibia |
+| `extra/landmarks/landmark_soleal_line_l/r` | soleal line | tibia |
+| `extra/landmarks/landmark_anterior_border_of_tibia_l/r` | anterior border of tibia | tibia |
+| `extra/landmarks/landmark_medial_malleolus_l/r` | medial malleolus | tibia |
+| `extra/landmarks/landmark_head_of_fibula_l/r` | head of fibula | fibula |
+| `extra/landmarks/landmark_neck_of_fibula_l/r` | neck of fibula | fibula |
+| `extra/landmarks/landmark_lateral_malleolus_l/r` | lateral malleolus | fibula |
+| `extra/landmarks/landmark_tubercle_of_iliotibial_tract_l/r` | tubercle of iliotibial tract | tibia |
+| `extra/landmarks/landmark_trochlea_of_talus_l/r` | trochlea of talus | talus |
+| `extra/landmarks/landmark_tuberosity_of_cuboid_bone_l/r` | tuberosity of cuboid bone | cuboid |
+| `extra/landmarks/landmark_styloid_process_of_temporal_bone_l/r` | styloid process of temporal bone | temporal bone |
+
+Licence: CC BY-SA 4.0. Credit: BodyParts3D © DBCLS, CC BY 4.0; Z-Anatomy by
+Gauthier Kervyn, CC BY-SA 4.0; this derivative CC BY-SA 4.0.

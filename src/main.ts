@@ -54,6 +54,7 @@ import {
 import { CARTILAGE, type CartilageRegion } from './data/cartilage'
 import { TISSUE, type TissueKind, type TissueRegion } from './data/tissue'
 import { ligamentQuizById, ligamentQuizItems } from './data/ligamentQuiz'
+import { BONE_LANDMARKS, type BoneLandmark } from './data/boneLandmarks'
 import { ThoraxScene, type FramingReport, type MaterialLook, type ViewSubjectFilter } from './scene/ThoraxScene'
 import { ANKLE_INJURY_U } from './scene/anklePose'
 import {
@@ -284,7 +285,7 @@ const VIEW_MUSCLE_REGION_LABEL: Record<MuscleRegion | ViewOnlyMuscleRegion, stri
   head: 'HEAD',
 }
 
-type Subject = 'bones' | 'muscles' | 'attachments' | 'ligaments'
+type Subject = 'bones' | 'muscles' | 'attachments' | 'ligaments' | 'landmarks'
 
 /** Unified quiz entry so HUD / match / highlight share one path. */
 type QuizEntry = {
@@ -557,6 +558,11 @@ app.innerHTML = `
             <span class="mode-key">A</span>
             <span class="mode-title">Attachments</span>
             <span class="mode-sub" id="attachment-count">94 origins · 74 insertions</span>
+          </button>
+          <button type="button" class="mode-card mode-card--span" data-subject="landmarks" id="subject-landmarks" aria-pressed="false">
+            <span class="mode-key">K</span>
+            <span class="mode-title">Bone landmarks</span>
+            <span class="mode-sub" id="landmark-count">99 landmarks</span>
           </button>
           <button type="button" class="mode-card mode-card--span" data-subject="ligaments" id="subject-ligaments" aria-pressed="false">
             <span class="mode-key">L</span>
@@ -1072,6 +1078,20 @@ function ligamentToEntry(id: string): QuizEntry {
   }
 }
 
+function landmarkToEntry(row: BoneLandmark): QuizEntry {
+  return {
+    id: row.id,
+    displayName: row.name,
+    hint: row.prompt.hint,
+    meshNames: [...row.meshNames],
+    regionLabel: 'LANDMARK',
+    aliases: [...row.prompt.aliases],
+    view: row.view,
+    prompts: [row.prompt],
+    match: (typed, mode = 'live') => matchAttachmentPrompt(row.prompt, typed, mode),
+  }
+}
+
 function attachmentToEntry(row: HipAttachment): QuizEntry {
   const first = row.prompts[0]!
   return {
@@ -1140,6 +1160,7 @@ function nextDrillMode(): QuizAnswerMode {
 
 function filteredPool(): QuizEntry[] {
   if (state.subject === 'attachments') return HIP_ATTACHMENTS.map(attachmentToEntry)
+  if (state.subject === 'landmarks') return BONE_LANDMARKS.map(landmarkToEntry)
   if (state.subject === 'ligaments') return ligamentQuizItems().map((row) => ligamentToEntry(row.id))
   if (state.subject === 'muscles') return filteredMuscles().map(muscleToEntry)
   return filteredBones().map(boneToEntry)
@@ -1396,7 +1417,7 @@ function updateHud(): void {
     const item = activePrompt(bone)
     if (item) {
       const verb = promptMode(item) === 'choice' ? 'TAP IT' : 'TYPE IT'
-      const what = item.ask === 'muscle' ? 'MUSCLE' : item.ask === 'ligament' ? 'LIGAMENT' : 'ATTACHMENT'
+      const what = item.ask === 'muscle' ? 'MUSCLE' : item.ask === 'ligament' ? 'LIGAMENT' : item.ask === 'landmark' ? 'LANDMARK' : 'ATTACHMENT'
       typeLabel.textContent = `${verb} · ${what}`
     } else {
       typeLabel.textContent = `TYPE IT · ${bone.regionLabel}`
@@ -1444,7 +1465,7 @@ function applyTarget(): void {
   const kind =
     state.subject === 'muscles'
       ? 'muscle'
-      : state.subject === 'attachments'
+      : state.subject === 'attachments' || state.subject === 'landmarks'
         ? 'attachment'
         : state.subject === 'ligaments'
           ? 'tissue'
@@ -2664,10 +2685,10 @@ async function startSession(): Promise<void> {
     statusEl.textContent = 'Loading ligaments…'
     await scene.setSubjectAsync('ligaments')
     statusEl.style.display = 'none'
-  } else if (state.subject === 'attachments') {
+  } else if (state.subject === 'attachments' || state.subject === 'landmarks') {
     statusEl.style.display = ''
-    statusEl.textContent = 'Loading attachments…'
-    await scene.setSubjectAsync('attachments')
+    statusEl.textContent = state.subject === 'landmarks' ? 'Loading landmarks…' : 'Loading attachments…'
+    await scene.setSubjectAsync(state.subject)
     statusEl.style.display = 'none'
   } else {
     scene.setSubject('bones')
@@ -3060,6 +3081,13 @@ function updatePoolCount(): void {
     poolCount.textContent = `${n} of ${total} muscles`
     muscleCountEl.textContent = `${total} · ${MUSCLE_REGIONS.length} regions`
     subjectCount.textContent = `${AXIAL_BONES.length} · ${BONE_REGIONS.length} regions`
+  } else if (state.subject === 'landmarks') {
+    const n = BONE_LANDMARKS.length
+    poolCount.textContent = `${n} of ${n} landmarks`
+    const landmarkCountEl = document.querySelector<HTMLElement>('#landmark-count')
+    if (landmarkCountEl) landmarkCountEl.textContent = `${n} landmarks`
+    subjectCount.textContent = `${AXIAL_BONES.length} · ${BONE_REGIONS.length} regions`
+    muscleCountEl.textContent = `${MUSCLES.length} · ${MUSCLE_REGIONS.length} regions`
   } else if (state.subject === 'attachments') {
     const n = HIP_ATTACHMENTS.length
     poolCount.textContent = `${n} of ${n} attachments`

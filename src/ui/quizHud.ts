@@ -6,7 +6,7 @@
 
 export type LevelId = 'see' | 'hint' | 'memory'
 export type PlayModeId = 'combined' | LevelId
-export type QuizSubject = 'bones' | 'muscles' | 'attachments' | 'ligaments' | 'rehab' | 'sport'
+export type QuizSubject = 'bones' | 'muscles' | 'attachments' | 'ligaments' | 'landmarks' | 'rehab' | 'sport'
 export type QuizActivity =
   | 'view'
   | 'learn'
@@ -52,7 +52,7 @@ export function playableCount(pool: number, sessionCount: number): number {
 
 export function startButtonLabel(
   count: number,
-  subject: 'bones' | 'muscles' | 'attachments' | 'ligaments' = 'bones',
+  subject: 'bones' | 'muscles' | 'attachments' | 'ligaments' | 'landmarks' = 'bones',
   pool = count,
 ): string {
   if (count <= 0) return 'Start'
@@ -61,16 +61,20 @@ export function startButtonLabel(
       ? 'muscles'
       : subject === 'attachments'
         ? 'attachments'
-        : subject === 'ligaments'
+         : subject === 'ligaments'
           ? 'ligaments'
+          : subject === 'landmarks'
+            ? 'landmarks'
           : 'bones'
   const one =
     subject === 'muscles'
       ? 'muscle'
       : subject === 'attachments'
         ? 'attachment'
-        : subject === 'ligaments'
+         : subject === 'ligaments'
           ? 'ligament'
+          : subject === 'landmarks'
+            ? 'landmark'
           : 'bone'
   if (pool > count) return `Start · ${count} of ${pool} ${many}`
   return `Start · ${count} ${count === 1 ? one : many}`
@@ -98,6 +102,7 @@ const SUBJECT_LABEL: Record<QuizSubject, string> = {
   muscles: 'Muscles',
   attachments: 'Attachments',
   ligaments: 'Ligaments',
+  landmarks: 'Bone landmarks',
   rehab: 'Rehab',
   sport: 'Sport',
 }

@@ -27,6 +27,7 @@ const GROUPS = [
   { name: 'tendons', manifest: 'models/extra/tendons/manifest.json' },
   { name: 'tissue', manifest: 'models/extra/tissue/manifest.json' },
   { name: 'attachments', manifest: 'models/extra/attachments/manifest.json' },
+  { name: 'landmarks', manifest: 'models/extra/landmarks/manifest.json' },
 ]
 
 function readPack(buf) {
