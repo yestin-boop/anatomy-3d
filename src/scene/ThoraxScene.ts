@@ -1093,6 +1093,7 @@ export class ThoraxScene {
    * that sits just inside the coarse hip surface readable, without moving vertices.
    * Browse shows every footprint. A selected muscle shows only its own films,
    * painted over that solid muscle so the belly does not hide them.
+   * One selected attachment row hides the other films.
    */
   private paintOriginInView(
     mesh: THREE.Mesh,
@@ -1108,12 +1109,11 @@ export class ThoraxScene {
       muscleSelection: hasSel && this.selectionIncludesMuscle,
       showAttachments: this.showAttachments,
       oppositeHidden: hideOppositePatellar(name, this.viewSelected),
+      attachmentRowSelected: browsing && hasSel && !this.selectionIncludesMuscle,
     })
     mesh.visible = show
     if (!show) return
     const paint = originPaintForMesh(name)
-    const hot = selected || (browsing && !hasSel)
-    const quiet = browsing && hasSel && !selected
     const onTop = footprintOnTop({
       selected,
       muscleSelection: this.selectionIncludesMuscle,
@@ -1122,14 +1122,14 @@ export class ThoraxScene {
     })
     mat.color.setHex(paint.color)
     mat.emissive.setHex(paint.emissive)
-    mat.emissiveIntensity = hot ? 0.62 : 0.16
+    mat.emissiveIntensity = 0.62
     mat.roughness = 0.42
     mat.metalness = 0.04
     // Faces wind out of the bone. FrontSide keeps the fossa readable from
     // inside and the gluteal surface from outside, without the back of the
     // film showing through the thin iliac blade.
     mat.transparent = true
-    mat.opacity = quiet ? 0.62 : 0.995
+    mat.opacity = 0.995
     mat.depthWrite = !onTop
     // Over the selected muscle the film ignores depth, so the solid belly
     // cannot cover it. Vertices stay where they were seated.

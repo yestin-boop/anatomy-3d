@@ -556,7 +556,7 @@ app.innerHTML = `
           <button type="button" class="mode-card mode-card--span" data-subject="attachments" id="subject-attachments" aria-pressed="false">
             <span class="mode-key">A</span>
             <span class="mode-title">Attachments</span>
-            <span class="mode-sub" id="attachment-count">17 origins · 9 insertions</span>
+            <span class="mode-sub" id="attachment-count">94 origins · 74 insertions</span>
           </button>
           <button type="button" class="mode-card mode-card--span" data-subject="ligaments" id="subject-ligaments" aria-pressed="false">
             <span class="mode-key">L</span>

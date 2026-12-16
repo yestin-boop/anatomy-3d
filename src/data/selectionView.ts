@@ -85,7 +85,8 @@ export function contextIsDimmed(input: {
 
 /**
  * A selected muscle shows only its own films.
- * Attachment browse still shows the other films, including while one attachment is selected.
+ * Attachment browse with nothing selected shows every film.
+ * One selected attachment row hides the other films.
  */
 export function originFilmVisible(input: {
   selected: boolean
@@ -93,10 +94,15 @@ export function originFilmVisible(input: {
   muscleSelection: boolean
   showAttachments: boolean
   oppositeHidden: boolean
+  /** An attachment row is selected, so the other films stay hidden. */
+  attachmentRowSelected?: boolean
 }): boolean {
   if (input.oppositeHidden) return false
   if (input.muscleSelection) return input.selected && input.showAttachments
-  if (input.browsing) return !input.selected || input.showAttachments
+  if (input.browsing) {
+    if (input.attachmentRowSelected) return input.selected && input.showAttachments
+    return !input.selected || input.showAttachments
+  }
   return input.selected && input.showAttachments
 }
 

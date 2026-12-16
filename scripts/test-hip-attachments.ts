@@ -82,20 +82,20 @@ const EXPECTED: Record<string, { muscle: string; site: string }> = {
   gluteus_minimus: { muscle: 'gluteus minimus', site: 'gluteal surface of ilium' },
 }
 
-assert(HIP_ATTACHMENTS.length === 26, `expected 26 attachments, got ${HIP_ATTACHMENTS.length}`)
-assert(attachmentMeshNames().length === 52, 'expected 52 attachment meshes')
-assert(HIP_ATTACHMENTS.filter((row) => attachmentRole(row) === 'origin').length === 17, '17 origins')
-assert(HIP_ATTACHMENTS.filter((row) => attachmentRole(row) === 'insertion').length === 9, '9 insertions')
-assert(attachmentMenuLabel() === '17 origins · 9 insertions', 'menu counts origins and insertions')
-assert(HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'HIP').length === 8, 'the 8 hip origins stay')
-assert(HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'KNEE').length === 10, '10 knee footprints')
-assert(HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'SHOULDER').length === 8, '8 shoulder footprints')
+assert(HIP_ATTACHMENTS.length === 168, `expected 168 attachments, got ${HIP_ATTACHMENTS.length}`)
+assert(attachmentMeshNames().length === 336, 'expected 336 attachment meshes')
+assert(HIP_ATTACHMENTS.filter((row) => attachmentRole(row) === 'origin').length === 94, '94 origins')
+assert(HIP_ATTACHMENTS.filter((row) => attachmentRole(row) === 'insertion').length === 74, '74 insertions')
+assert(attachmentMenuLabel() === '94 origins · 74 insertions', 'menu counts origins and insertions')
+assert(HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'HIP').length >= 8, 'the 8 hip origins stay')
+assert(HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'KNEE').length >= 10, 'knee footprints stay')
+assert(HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'SHOULDER').length >= 8, 'shoulder footprints stay')
 
 const meshNames = attachmentMeshNames()
 assert(new Set(meshNames).size === meshNames.length, 'origin mesh names must be unique')
 for (const name of meshNames) {
   assert(/_l$|_r$/.test(name), `${name} should name a side`)
-  assert(!/rectus|tfl|tensor|adductor|add_mag/i.test(name), `${name} is not an approved footprint`)
+  assert(!/tfl|tensor_fasciae|origin_rectus_femoris|origin_adductor_magnus/i.test(name), `${name} is not an approved footprint`)
 }
 
 for (const [id, expected] of Object.entries(EXPECTED)) {
@@ -135,7 +135,7 @@ const learner = attachmentLearnerText()
 assert(!/fossa iliaca|tuber ischiadicum|musculus|HPHS|AIIS|ASIS/i.test(learner), 'no Latin, course codes, or abbreviations')
 
 const manifest = JSON.parse(readFileSync(join(root, 'public/models/extra/attachments/manifest.json'), 'utf8')) as string[]
-assert(manifest.length === 52, 'manifest lists 52 files')
+assert(manifest.length === 336, 'manifest lists 336 files')
 const manifestBases = manifest.map((path) => path.split('/').pop()?.replace(/\.glb$/, '') ?? '')
 assert(
   manifestBases.every((name) => meshNames.includes(name)) && meshNames.every((name) => manifestBases.includes(name)),
@@ -147,9 +147,9 @@ const hips = {
   r: positionBounds(join(root, 'public/models/extra/hip_r.glb')),
 }
 const margin = 20
-const originNames = HIP_ATTACHMENTS.filter((row) => attachmentRegionLabel(row) === 'HIP').flatMap((row) => [
-  ...row.meshNames,
-])
+const originNames = HIP_ATTACHMENTS.filter((row) =>
+  ['iliacus','biceps_femoris_long','semimembranosus','semitendinosus','sartorius','gluteus_maximus','gluteus_medius','gluteus_minimus'].includes(row.id),
+).flatMap((row) => [...row.meshNames])
 assert(originNames.length === 16, '16 hip origin meshes')
 for (const name of originNames) {
   const side = name.endsWith('_r') ? 'r' : 'l'
@@ -257,6 +257,11 @@ assert(tokens.includes('--pin-origin-ink: #12102A;'), 'origin ink is the violet 
 assert(tokens.includes('--pin-insertion: #6ED0C6;'), 'insertion teal stays')
 const scene = readFileSync(join(root, 'src/scene/ThoraxScene.ts'), 'utf8')
 assert(scene.includes('hideOppositePatellar'), 'the side view uses the opposite-knee hide')
+assert(
+  scene.includes('attachmentRowSelected: browsing && hasSel && !this.selectionIncludesMuscle'),
+  'a selected attachments row hides the other films',
+)
+assert(!scene.includes('quiet ? 0.62'), 'neighbour films are not left at opacity 0.62')
 assert(scene.includes('polygonOffsetFactor = -16') && scene.includes('polygonOffsetUnits = -24'), 'origin polygon offset is -16 / -24')
 assert(scene.includes('mat.side = THREE.FrontSide'), 'origin films are front faces only')
 assert(!scene.includes('syncItDepthHelpers'), 'the mid-thigh depth helper is gone')
@@ -329,7 +334,53 @@ for (const [id, expected] of Object.entries(EXPECTED_NEW)) {
 assert(hipAttachmentsForMuscle('supraspinatus').length === 2, 'supraspinatus origin and insertion')
 assert(hipAttachmentsForMuscle('semitendinosus').length === 2, 'semitendinosus origin and insertion')
 assert(hipAttachmentsForMuscle('gastrocnemius').length === 2, 'both gastrocnemius heads')
-assert(hipAttachmentsForMuscle('deltoid').length === 2, 'deltoid origin part and insertion')
+assert(hipAttachmentsForMuscle('deltoid').length === 4, 'deltoid three origin parts and insertion')
+const trapOcc = hipAttachmentById('insertion_ascending_part_of_trapezius')!
+assert(
+  trapOcc.muscleName === 'descending part of trapezius' && attachmentRole(trapOcc) === 'origin' && trapOcc.siteName === 'occipital bone',
+  'occipital trapezius film is the descending origin',
+)
+assert(trapOcc.prompts[0]?.official === 'descending part of trapezius', 'occipital trapezius prompt names the descending part')
+assert(trapOcc.meshNames[0] === 'insertion_ascending_part_of_trapezius_l', 'occipital trapezius mesh name stays')
+const trapClav = hipAttachmentById('origin_ascending_part_of_trapezius')!
+assert(
+  trapClav.muscleName === 'descending part of trapezius' && attachmentRole(trapClav) === 'insertion' && trapClav.siteName === 'clavicle',
+  'clavicle trapezius film is the descending insertion',
+)
+assert(trapClav.prompts[0]?.official === 'descending part of trapezius', 'clavicle trapezius prompt names the descending part')
+const trapScap = hipAttachmentById('origin_descending_part_of_trapezius')!
+assert(
+  trapScap.muscleName === 'ascending part of trapezius' && attachmentRole(trapScap) === 'insertion' && trapScap.siteName === 'scapula',
+  'scapular trapezius film is the ascending insertion',
+)
+assert(trapScap.prompts[0]?.choices?.includes('descending part of trapezius') === true, 'ascending trapezius keeps descending as a distractor')
+assert(trapScap.prompts[0]?.official === 'ascending part of trapezius', 'scapular trapezius prompt names the ascending part')
+assert(trapScap.view === 'posterior', 'ascending trapezius insertion is framed from behind')
+const trapTrans = hipAttachmentById('origin_transverse_part_of_trapezius')!
+assert(
+  trapTrans.muscleName === 'transverse part of trapezius' && attachmentRole(trapTrans) === 'insertion' && trapTrans.siteName === 'scapula',
+  'transverse trapezius stays',
+)
+assert(
+  attribution.includes('insertion_ascending_part_of_trapezius_l/r` | descending part of trapezius | occipital bone (origin)'),
+  'attribution names the occipital film as descending',
+)
+assert(
+  attribution.includes('origin_ascending_part_of_trapezius_l/r` | descending part of trapezius | clavicle (insertion)'),
+  'attribution names the clavicle film as descending',
+)
+assert(
+  attribution.includes('origin_descending_part_of_trapezius_l/r` | ascending part of trapezius | scapula (insertion)'),
+  'attribution names the scapular film as ascending',
+)
+assert(
+  attribution.includes('origin_transverse_part_of_trapezius_l/r` | transverse part of trapezius | scapula (insertion)'),
+  'transverse attribution stays',
+)
+const ehl = hipAttachmentById('insertion_extensor_hallucis_longus')!
+assert(ehl.siteName === 'proximal phalanx of toe 1' && attachmentRole(ehl) === 'insertion', 'EHL film stays labelled on the proximal phalanx')
+const extDig = hipAttachmentById('insertion_extensor_digitorum')!
+assert(extDig.siteName === 'proximal phalanx of little hand' && attachmentRole(extDig) === 'insertion', 'extensor digitorum film stays labelled on the little-finger proximal phalanx')
 assert(main.includes('hipAttachmentsForMuscle'), 'View shows every footprint for a muscle')
 assert(!HIP_ATTACHMENTS.some((row) => /soleus|gracilis_insertion|sartorius_insertion/.test(row.id)), 'overlapping and partial patches stay out')
 

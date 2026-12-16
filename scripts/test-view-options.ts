@@ -156,7 +156,7 @@ assert(
     showAttachments: true,
     oppositeHidden: false,
   }),
-  'attachment browse still shows every film',
+  'attachment browse with nothing selected still shows every film',
 )
 assert(
   originFilmVisible({
@@ -167,6 +167,39 @@ assert(
     oppositeHidden: false,
   }),
   'selecting one attachment keeps that film',
+)
+assert(
+  !originFilmVisible({
+    selected: false,
+    browsing: true,
+    muscleSelection: false,
+    showAttachments: true,
+    oppositeHidden: false,
+    attachmentRowSelected: true,
+  }),
+  'one selected attachment hides the other films',
+)
+assert(
+  originFilmVisible({
+    selected: true,
+    browsing: true,
+    muscleSelection: false,
+    showAttachments: true,
+    oppositeHidden: false,
+    attachmentRowSelected: true,
+  }),
+  'one selected attachment keeps its own film',
+)
+assert(
+  !originFilmVisible({
+    selected: true,
+    browsing: true,
+    muscleSelection: false,
+    showAttachments: false,
+    oppositeHidden: false,
+    attachmentRowSelected: true,
+  }),
+  'attachments off hides the selected attachment film',
 )
 assert(
   !originFilmVisible({
