@@ -33,9 +33,17 @@ export function glbConcurrency(role: GlbRole): number {
   return Math.min(48, Math.max(32, cores * 4))
 }
 
-/** Drop decoded file bytes kept for this page. Cache API copies stay for the next visit. */
-export function releaseGlbSessionCache(): void {
-  sessionBuffers.clear()
+/**
+ * Drop decoded file bytes kept for this page. Cache API copies stay for the next visit.
+ * Pass the pack URL when another pack may still be parsing; clearing the whole map
+ * would drop that buffer.
+ */
+export function releaseGlbSessionCache(url?: string): void {
+  if (!url) {
+    sessionBuffers.clear()
+    return
+  }
+  sessionBuffers.delete(absoluteUrl(url))
 }
 
 function absoluteUrl(url: string): string {

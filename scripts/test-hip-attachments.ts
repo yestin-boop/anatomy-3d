@@ -214,7 +214,7 @@ assert(/adductor magnus/i.test(attribution) && /rectus femoris/i.test(attributio
 const main = readFileSync(join(root, 'src/main.ts'), 'utf8')
 assert(main.includes('data-subject="attachments"'), 'attachments drill card')
 assert(main.includes('data-view-subject="attachments"'), 'attachments view filter')
-assert(main.includes("scene.setSubject('attachments')"), 'drill uses the attachment subject')
+assert(main.includes("setSubjectAsync('attachments')"), 'drill waits for the attachment films')
 
 const viewFilters = main.slice(main.indexOf('id="view-filters"'), main.indexOf('id="view-panel"'))
 assert(!viewFilters.includes('data-look'), 'View has no X-ray / Solid toggle')

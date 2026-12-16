@@ -34,5 +34,17 @@
   "/models/extra/ligaments/pcl_r.glb",
   "/models/extra/ligaments/pcl_l.glb",
   "/models/extra/ligaments/lcl_r.glb",
-  "/models/extra/ligaments/lcl_l.glb"
+  "/models/extra/ligaments/lcl_l.glb",
+  "/models/extra/ligaments/post_talocalc_r.glb",
+  "/models/extra/ligaments/post_talocalc_l.glb",
+  "/models/extra/ligaments/med_talocalc_r.glb",
+  "/models/extra/ligaments/med_talocalc_l.glb",
+  "/models/extra/ligaments/ischiofemoral_r.glb",
+  "/models/extra/ligaments/ischiofemoral_l.glb",
+  "/models/extra/ligaments/iliofemoral_desc_r.glb",
+  "/models/extra/ligaments/iliofemoral_desc_l.glb",
+  "/models/extra/ligaments/trans_acetabular_r.glb",
+  "/models/extra/ligaments/trans_acetabular_l.glb",
+  "/models/extra/ligaments/sacrospinous_r.glb",
+  "/models/extra/ligaments/sacrospinous_l.glb"
 ]

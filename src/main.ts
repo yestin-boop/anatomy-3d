@@ -52,7 +52,8 @@ import {
   type HipAttachment,
 } from './data/hipAttachments'
 import { CARTILAGE, type CartilageRegion } from './data/cartilage'
-import { TISSUE, type TissueRegion } from './data/tissue'
+import { TISSUE, type TissueKind, type TissueRegion } from './data/tissue'
+import { ligamentQuizById, ligamentQuizItems } from './data/ligamentQuiz'
 import { ThoraxScene, type FramingReport, type MaterialLook, type ViewSubjectFilter } from './scene/ThoraxScene'
 import { ANKLE_INJURY_U } from './scene/anklePose'
 import {
@@ -272,6 +273,8 @@ const TISSUE_REGION_LABEL: Record<TissueRegion, string> = {
   ankle: 'ANKLE',
   foot: 'FOOT',
   knee: 'KNEE',
+  hip: 'HIP',
+  pelvis: 'PELVIS',
   leg: 'LEG',
   wrist: 'WRIST',
 }
@@ -281,7 +284,7 @@ const VIEW_MUSCLE_REGION_LABEL: Record<MuscleRegion | ViewOnlyMuscleRegion, stri
   head: 'HEAD',
 }
 
-type Subject = 'bones' | 'muscles' | 'attachments'
+type Subject = 'bones' | 'muscles' | 'attachments' | 'ligaments'
 
 /** Unified quiz entry so HUD / match / highlight share one path. */
 type QuizEntry = {
@@ -327,8 +330,8 @@ app.innerHTML = `
       <span><strong id="stat-acc">100%</strong> accuracy</span>
     </div>
     <div class="view-filter-group quiz-look" id="quiz-look" role="radiogroup" aria-label="Model look">
-      <button type="button" class="view-filter-btn" data-look="xray">X-ray</button>
-      <button type="button" class="view-filter-btn view-filter-btn--on" data-look="solid">Solid</button>
+      <button type="button" class="view-filter-btn" data-look="xray" aria-pressed="false">X-ray</button>
+      <button type="button" class="view-filter-btn view-filter-btn--on" data-look="solid" aria-pressed="true">Solid</button>
     </div>
   </div>
 
@@ -540,20 +543,25 @@ app.innerHTML = `
       <section class="menu-section">
         <h2>Subject</h2>
         <div class="mode-grid mode-grid--subjects">
-          <button type="button" class="mode-card mode-card--on" data-subject="bones" id="subject-bones">
+          <button type="button" class="mode-card mode-card--on" data-subject="bones" id="subject-bones" aria-pressed="true">
             <span class="mode-key">B</span>
             <span class="mode-title">Bones</span>
             <span class="mode-sub" id="subject-count">0 · 6 regions</span>
           </button>
-          <button type="button" class="mode-card" data-subject="muscles" id="subject-muscles">
+          <button type="button" class="mode-card" data-subject="muscles" id="subject-muscles" aria-pressed="false">
             <span class="mode-key">M</span>
             <span class="mode-title">Muscles</span>
             <span class="mode-sub" id="muscle-count">0 · 5 regions</span>
           </button>
-          <button type="button" class="mode-card mode-card--span" data-subject="attachments" id="subject-attachments">
+          <button type="button" class="mode-card mode-card--span" data-subject="attachments" id="subject-attachments" aria-pressed="false">
             <span class="mode-key">A</span>
             <span class="mode-title">Attachments</span>
             <span class="mode-sub" id="attachment-count">17 origins · 9 insertions</span>
+          </button>
+          <button type="button" class="mode-card mode-card--span" data-subject="ligaments" id="subject-ligaments" aria-pressed="false">
+            <span class="mode-key">L</span>
+            <span class="mode-title">Ligaments</span>
+            <span class="mode-sub" id="ligament-count">24 ligaments</span>
           </button>
         </div>
       </section>
@@ -626,18 +634,19 @@ app.innerHTML = `
   <div class="view-filters" id="view-filters" hidden>
     <div class="view-settings-grab" aria-hidden="true"></div>
     <div class="view-filter-group" role="radiogroup" aria-label="Show bones, muscles, or attachments">
-      <button type="button" class="view-filter-btn view-filter-btn--on" data-view-subject="both">Both</button>
-      <button type="button" class="view-filter-btn" data-view-subject="bones">Bones</button>
-      <button type="button" class="view-filter-btn" data-view-subject="muscles">Muscles</button>
-      <button type="button" class="view-filter-btn" data-view-subject="attachments">Attachments</button>
+      <button type="button" class="view-filter-btn view-filter-btn--on" data-view-subject="both" aria-pressed="true">Both</button>
+      <button type="button" class="view-filter-btn" data-view-subject="bones" aria-pressed="false">Bones</button>
+      <button type="button" class="view-filter-btn" data-view-subject="muscles" aria-pressed="false">Muscles</button>
+      <button type="button" class="view-filter-btn" data-view-subject="attachments" aria-pressed="false">Attachments</button>
     </div>
     <div class="view-filter-group" id="view-layer-group" role="radiogroup" aria-label="Muscle layers">
-      <button type="button" class="view-filter-btn view-filter-btn--on" data-view-layer="all">All</button>
-      <button type="button" class="view-filter-btn" data-view-layer="mid">Mid</button>
-      <button type="button" class="view-filter-btn" data-view-layer="deep">Deep</button>
+      <button type="button" class="view-filter-btn view-filter-btn--on" data-view-layer="all" aria-pressed="true">All</button>
+      <button type="button" class="view-filter-btn" data-view-layer="mid" aria-pressed="false">Mid</button>
+      <button type="button" class="view-filter-btn" data-view-layer="deep" aria-pressed="false">Deep</button>
     </div>
-    <div class="view-filter-group" role="group" aria-label="Cartilage and tissue">
+    <div class="view-filter-group" role="group" aria-label="Cartilage, ligaments, and tissue">
       <button type="button" class="view-filter-btn view-filter-btn--on" id="btn-view-cartilage" aria-pressed="true">Cartilage</button>
+      <button type="button" class="view-filter-btn view-filter-btn--on" id="btn-view-ligaments" aria-pressed="true">Ligaments</button>
       <button type="button" class="view-filter-btn view-filter-btn--on" id="btn-view-tissue" aria-pressed="true">Tissue</button>
     </div>
   </div>
@@ -657,18 +666,18 @@ app.innerHTML = `
           id="view-search"
           class="view-search"
           type="search"
-          placeholder="Bones, muscles, attachments"
+          placeholder="Bones, muscles, ligaments"
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
           enterkeyhint="search"
         />
-        <div class="view-list" id="view-list" role="listbox" aria-label="Bones, muscles, cartilage, and tissue"></div>
+        <div class="view-list" id="view-list" role="listbox" aria-label="Bones, muscles, cartilage, ligaments, and tissue"></div>
       </div>
       <p class="view-empty" id="view-empty">Search or tap a structure for its name and a short description.</p>
       <details class="view-help">
         <summary>How to look around</summary>
-        <p>Tap again near the same spot to cycle through what is underneath, or pick from the also-here list. Drag to rotate. Two-finger or right-drag pans. Scroll zooms. Both / Bones / Muscles / Attachments, All / Mid / Deep, and the Cartilage and Tissue chips peel layers. Focus dims the surroundings, Isolate keeps the bones it attaches to, Hide clears the selected muscle, and Attachments shows its patches. View stays solid. Tap empty space to clear.</p>
+        <p>Tap again near the same spot to cycle through what is underneath, or pick from the also-here list. Drag to rotate. Two-finger or right-drag pans. Scroll zooms. Both / Bones / Muscles / Attachments, All / Mid / Deep, and the Cartilage, Ligaments, and Tissue chips peel layers. Ligaments shows ligament meshes. Tissue shows tendons and fascia. Focus dims the surroundings, Isolate keeps the bones it attaches to, Hide clears the selected muscle, and Attachments shows its patches. View stays solid. Tap empty space to clear.</p>
       </details>
       <div class="view-card" id="view-card" hidden>
         <div class="view-kicker">
@@ -851,6 +860,7 @@ const viewEmpty = document.querySelector<HTMLParagraphElement>('#view-empty')!
 const viewSearch = document.querySelector<HTMLInputElement>('#view-search')!
 const viewList = document.querySelector<HTMLDivElement>('#view-list')!
 const btnViewCartilage = document.querySelector<HTMLButtonElement>('#btn-view-cartilage')!
+const btnViewLigaments = document.querySelector<HTMLButtonElement>('#btn-view-ligaments')!
 const btnViewTissue = document.querySelector<HTMLButtonElement>('#btn-view-tissue')!
 const viewCard = document.querySelector<HTMLDivElement>('#view-card')!
 const viewKind = document.querySelector<HTMLElement>('#view-kind')!
@@ -905,6 +915,7 @@ function syncLookButtons(): void {
     const on = btn.dataset.look === currentLook
     if (btn.classList.contains('view-filter-btn')) btn.classList.toggle('view-filter-btn--on', on)
     if (btn.classList.contains('filter-chip')) btn.classList.toggle('filter-chip--on', on)
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false')
   })
   viewSettings.classList.toggle('is-dirty', !viewFiltersAtDefaults())
 }
@@ -1045,6 +1056,22 @@ function muscleToEntry(m: Muscle): QuizEntry {
   }
 }
 
+function ligamentToEntry(id: string): QuizEntry {
+  const row = ligamentQuizById(id)
+  if (!row) throw new Error(`unknown ligament ${id}`)
+  return {
+    id: row.id,
+    displayName: row.displayName,
+    hint: row.hint,
+    meshNames: [...row.meshNames],
+    regionLabel: TISSUE_REGION_LABEL[row.region],
+    aliases: [...row.aliases],
+    view: row.view,
+    prompts: [row.prompt],
+    match: (typed, mode = 'live') => matchAttachmentPrompt(row.prompt, typed, mode),
+  }
+}
+
 function attachmentToEntry(row: HipAttachment): QuizEntry {
   const first = row.prompts[0]!
   return {
@@ -1113,6 +1140,7 @@ function nextDrillMode(): QuizAnswerMode {
 
 function filteredPool(): QuizEntry[] {
   if (state.subject === 'attachments') return HIP_ATTACHMENTS.map(attachmentToEntry)
+  if (state.subject === 'ligaments') return ligamentQuizItems().map((row) => ligamentToEntry(row.id))
   if (state.subject === 'muscles') return filteredMuscles().map(muscleToEntry)
   return filteredBones().map(boneToEntry)
 }
@@ -1201,7 +1229,14 @@ function renderTargetWord(bone: QuizEntry | null): void {
   const level = currentLevel()
   const compactTyped = compactLetters(state.typed)
   const wrongAt = firstWrongIndex(state.typed, acceptedNames(bone))
-  const painted = typedWordMarkup(answer, compactTyped, wrongAt, (index) => untypedLetterClass(level, index))
+  const showCaret = level !== 'see' || compactTyped.length > 0
+  const painted = typedWordMarkup(
+    answer,
+    compactTyped,
+    wrongAt,
+    (index) => untypedLetterClass(level, index),
+    showCaret,
+  )
   targetWord.innerHTML = (painted.sawWrong ? wrongMarkHtml() : '') + painted.html
 }
 
@@ -1406,7 +1441,14 @@ function applyTarget(): void {
   const bone = current()
   if (!bone) return
   syncFramingInsetsNow()
-  const kind = state.subject === 'muscles' ? 'muscle' : state.subject === 'attachments' ? 'attachment' : 'bone'
+  const kind =
+    state.subject === 'muscles'
+      ? 'muscle'
+      : state.subject === 'attachments'
+        ? 'attachment'
+        : state.subject === 'ligaments'
+          ? 'tissue'
+          : 'bone'
   scene.setTarget(bone.meshNames, bone.view ?? catalogViewFor(kind, bone.id))
 }
 
@@ -1846,7 +1888,7 @@ function buildPickIndex(): Map<string, PickEntry> {
 
 const pickIndex = buildPickIndex()
 
-type ListEntry = PickEntry & { aliases: string[]; hay: string }
+type ListEntry = PickEntry & { aliases: string[]; hay: string; tissueKind?: TissueKind }
 
 function normalizeSearch(raw: string): string {
   return raw.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -1854,10 +1896,11 @@ function normalizeSearch(raw: string): string {
 
 function buildListEntries(): ListEntry[] {
   const out: ListEntry[] = []
-  const add = (entry: PickEntry, aliases: string[]) => {
+  const add = (entry: PickEntry, aliases: string[], tissueKind?: TissueKind) => {
     out.push({
       ...entry,
       aliases,
+      tissueKind,
       hay: normalizeSearch([entry.displayName, entry.id, entry.regionLabel, ...aliases].join(' ')),
     })
   }
@@ -1920,6 +1963,7 @@ function buildListEntries(): ListEntry[] {
         meshNames: row.meshNames,
       },
       row.aliases,
+      row.kind,
     )
   }
   for (const row of HIP_ATTACHMENTS) {
@@ -1942,12 +1986,13 @@ function buildListEntries(): ListEntry[] {
 const listEntries = buildListEntries()
 const listEntryByKey = new Map(listEntries.map((e) => [`${e.kind}:${e.id}`, e]))
 
-const LIST_GROUPS: { kind: StructureKind; label: string }[] = [
-  { kind: 'bone', label: 'Bones' },
-  { kind: 'muscle', label: 'Muscles' },
-  { kind: 'attachment', label: 'Attachments' },
-  { kind: 'cartilage', label: 'Cartilage' },
-  { kind: 'tissue', label: 'Tissue' },
+const LIST_GROUPS: { key: string; label: string; take: (entry: ListEntry) => boolean }[] = [
+  { key: 'bone', label: 'Bones', take: (entry) => entry.kind === 'bone' },
+  { key: 'muscle', label: 'Muscles', take: (entry) => entry.kind === 'muscle' },
+  { key: 'attachment', label: 'Attachments', take: (entry) => entry.kind === 'attachment' },
+  { key: 'cartilage', label: 'Cartilage', take: (entry) => entry.kind === 'cartilage' },
+  { key: 'ligament', label: 'Ligaments', take: (entry) => entry.kind === 'tissue' && entry.tissueKind === 'ligament' },
+  { key: 'tissue', label: 'Tissue', take: (entry) => entry.kind === 'tissue' && entry.tissueKind !== 'ligament' },
 ]
 
 let viewSearchQuery = ''
@@ -1962,10 +2007,10 @@ function renderViewList(): void {
   const q = normalizeSearch(viewSearchQuery)
   const groups = LIST_GROUPS.map((g) => ({
     ...g,
-    items: listEntries.filter((e) => e.kind === g.kind && entryMatches(e, q)),
+    items: listEntries.filter((e) => g.take(e) && entryMatches(e, q)),
   })).filter((g) => {
     if (g.items.length === 0) return false
-    if (g.kind === 'attachment') return viewSubjectFilter === 'attachments' || q.length > 0
+    if (g.key === 'attachment') return viewSubjectFilter === 'attachments' || q.length > 0
     return !(viewSubjectFilter === 'attachments' && q.length === 0)
   })
 
@@ -2015,9 +2060,17 @@ function revealStructureFromList(entry: ListEntry): void {
     viewCartilageVisible = true
     filtersChanged = true
   }
-  if (entry.kind === 'tissue' && !viewTissueVisible) {
-    viewTissueVisible = true
-    filtersChanged = true
+  if (entry.kind === 'tissue') {
+    const tissueKind = TISSUE.find((row) => row.id === entry.id)?.kind
+    if (tissueKind === 'ligament') {
+      if (!viewLigamentsVisible) {
+        viewLigamentsVisible = true
+        filtersChanged = true
+      }
+    } else if (!viewTissueVisible) {
+      viewTissueVisible = true
+      filtersChanged = true
+    }
   }
   if (entry.kind === 'muscle' && muscleLayerFilter !== 'all') {
     const hidden = entry.meshNames.some((n) => !muscleVisibleAtLayer(n, muscleLayerFilter))
@@ -2031,6 +2084,7 @@ function revealStructureFromList(entry: ListEntry): void {
       subjectFilter: viewSubjectFilter,
       muscleLayer: muscleLayerFilter,
       cartilageVisible: viewCartilageVisible,
+      ligamentsVisible: viewLigamentsVisible,
       tissueVisible: viewTissueVisible,
     })
     syncViewFilterButtons()
@@ -2323,6 +2377,8 @@ let pickStack: ViewSelection[] = []
 let viewSubjectFilter: ViewSubjectFilter = 'both'
 let muscleLayerFilter: MuscleLayerFilter = 'all'
 let viewCartilageVisible = true
+let viewLigamentsVisible = true
+/** Tendons and fascia. Ligaments have their own chip. */
 let viewTissueVisible = true
 let viewSettingsOpen = false
 /** Focus is the shipped dimmed surroundings. Full leaves them solid. Isolate hides the rest. */
@@ -2336,6 +2392,7 @@ function viewFiltersAtDefaults(): boolean {
     viewSubjectFilter === 'both' &&
     muscleLayerFilter === 'all' &&
     viewCartilageVisible &&
+    viewLigamentsVisible &&
     viewTissueVisible
   )
 }
@@ -2367,16 +2424,22 @@ function syncViewChrome(): void {
 
 function syncViewFilterButtons(): void {
   document.querySelectorAll<HTMLButtonElement>('[data-view-subject]').forEach((btn) => {
-    btn.classList.toggle('view-filter-btn--on', btn.dataset.viewSubject === viewSubjectFilter)
+    const on = btn.dataset.viewSubject === viewSubjectFilter
+    btn.classList.toggle('view-filter-btn--on', on)
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false')
   })
   document.querySelectorAll<HTMLButtonElement>('[data-view-layer]').forEach((btn) => {
-    btn.classList.toggle('view-filter-btn--on', btn.dataset.viewLayer === muscleLayerFilter)
+    const on = btn.dataset.viewLayer === muscleLayerFilter
+    btn.classList.toggle('view-filter-btn--on', on)
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false')
   })
   const musclesOn = viewSubjectFilter === 'both' || viewSubjectFilter === 'muscles'
   viewLayerGroup.classList.toggle('is-disabled', !musclesOn)
   viewLayerGroup.setAttribute('aria-disabled', musclesOn ? 'false' : 'true')
   btnViewCartilage.classList.toggle('view-filter-btn--on', viewCartilageVisible)
   btnViewCartilage.setAttribute('aria-pressed', viewCartilageVisible ? 'true' : 'false')
+  btnViewLigaments.classList.toggle('view-filter-btn--on', viewLigamentsVisible)
+  btnViewLigaments.setAttribute('aria-pressed', viewLigamentsVisible ? 'true' : 'false')
   btnViewTissue.classList.toggle('view-filter-btn--on', viewTissueVisible)
   btnViewTissue.setAttribute('aria-pressed', viewTissueVisible ? 'true' : 'false')
   viewSettings.classList.toggle('is-dirty', !viewFiltersAtDefaults())
@@ -2387,6 +2450,7 @@ function applyViewDisplay(): void {
     subjectFilter: viewSubjectFilter,
     muscleLayer: muscleLayerFilter,
     cartilageVisible: viewCartilageVisible,
+    ligamentsVisible: viewLigamentsVisible,
     tissueVisible: viewTissueVisible,
   })
   syncViewFilterButtons()
@@ -2532,6 +2596,7 @@ async function startView(): Promise<void> {
     subjectFilter: viewSubjectFilter,
     muscleLayer: muscleLayerFilter,
     cartilageVisible: viewCartilageVisible,
+    ligamentsVisible: viewLigamentsVisible,
     tissueVisible: viewTissueVisible,
   })
   } catch (err) {
@@ -2594,8 +2659,15 @@ async function startSession(): Promise<void> {
     statusEl.textContent = 'Loading muscles…'
     await scene.setSubjectAsync('muscles')
     statusEl.style.display = 'none'
+  } else if (state.subject === 'ligaments') {
+    statusEl.style.display = ''
+    statusEl.textContent = 'Loading ligaments…'
+    await scene.setSubjectAsync('ligaments')
+    statusEl.style.display = 'none'
   } else if (state.subject === 'attachments') {
-    scene.setSubject('attachments')
+    statusEl.style.display = ''
+    statusEl.textContent = 'Loading attachments…'
+    await scene.setSubjectAsync('attachments')
     statusEl.style.display = 'none'
   } else {
     scene.setSubject('bones')
@@ -2993,6 +3065,13 @@ function updatePoolCount(): void {
     poolCount.textContent = `${n} of ${n} attachments`
     subjectCount.textContent = `${AXIAL_BONES.length} · ${BONE_REGIONS.length} regions`
     muscleCountEl.textContent = `${MUSCLES.length} · ${MUSCLE_REGIONS.length} regions`
+  } else if (state.subject === 'ligaments') {
+    const n = ligamentQuizItems().length
+    poolCount.textContent = `${n} of ${n} ligaments`
+    const ligamentCountEl = document.querySelector<HTMLElement>('#ligament-count')
+    if (ligamentCountEl) ligamentCountEl.textContent = `${n} ligaments`
+    subjectCount.textContent = `${AXIAL_BONES.length} · ${BONE_REGIONS.length} regions`
+    muscleCountEl.textContent = `${MUSCLES.length} · ${MUSCLE_REGIONS.length} regions`
   } else {
     const n = filteredBones().length
     const total = AXIAL_BONES.length
@@ -3041,7 +3120,9 @@ function renderMenuFilters(): void {
 
   // Subject cards
   document.querySelectorAll<HTMLButtonElement>('[data-subject]').forEach((btn) => {
-    btn.classList.toggle('mode-card--on', btn.dataset.subject === state.subject)
+    const on = btn.dataset.subject === state.subject
+    btn.classList.toggle('mode-card--on', on)
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false')
   })
 
   // Bone presets
@@ -3052,6 +3133,7 @@ function renderMenuFilters(): void {
       btn.type = 'button'
       const on = !commonBonesOnly && activePreset === id
       btn.className = 'filter-chip filter-chip--preset' + (on ? ' filter-chip--on' : '')
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false')
       const n = applyPreset(id).bones.length
       btn.innerHTML = `<span>${label}</span><em>${n}</em>`
       bindListTap(btn, () => {
@@ -3068,6 +3150,7 @@ function renderMenuFilters(): void {
         const commonN = filterCommonBones().length
         commonBtn.className =
           'filter-chip filter-chip--preset' + (commonBonesOnly ? ' filter-chip--on' : '')
+        commonBtn.setAttribute('aria-pressed', commonBonesOnly ? 'true' : 'false')
         commonBtn.innerHTML = `<span>Common</span><em>${commonN}</em>`
         bindListTap(commonBtn, () => {
           void unlockAudio()
@@ -3087,6 +3170,7 @@ function renderMenuFilters(): void {
     allBtn.type = 'button'
     const allOn = !commonMusclesOnly && selectedMuscleRegions.size === MUSCLE_REGIONS.length
     allBtn.className = 'filter-chip' + (allOn ? ' filter-chip--on' : '')
+    allBtn.setAttribute('aria-pressed', allOn ? 'true' : 'false')
     allBtn.innerHTML = `<span>All</span><em>${MUSCLES.length}</em>`
     bindListTap(allBtn, () => {
       void unlockAudio()
@@ -3102,6 +3186,7 @@ function renderMenuFilters(): void {
     const commonN = filterCommonMuscles().length
     commonBtn.className =
       'filter-chip filter-chip--preset' + (commonMusclesOnly ? ' filter-chip--on' : '')
+    commonBtn.setAttribute('aria-pressed', commonMusclesOnly ? 'true' : 'false')
     commonBtn.innerHTML = `<span>Common</span><em>${commonN}</em>`
     bindListTap(commonBtn, () => {
       void unlockAudio()
@@ -3117,6 +3202,7 @@ function renderMenuFilters(): void {
       const n = MUSCLES.filter((m) => m.region === id).length
       const regionOn = !commonMusclesOnly && selectedMuscleRegions.has(id)
       btn.className = 'filter-chip' + (regionOn ? ' filter-chip--on' : '')
+      btn.setAttribute('aria-pressed', regionOn ? 'true' : 'false')
       btn.innerHTML = `<span>${label}</span><em>${n}</em>`
       bindListTap(btn, () => {
         void unlockAudio()
@@ -3151,7 +3237,9 @@ function renderMenuFilters(): void {
   for (const { id, label } of BONE_REGIONS) {
     const btn = document.createElement('button')
     btn.type = 'button'
-    btn.className = 'filter-chip' + (!commonBonesOnly && selectedRegions.has(id) ? ' filter-chip--on' : '')
+    const regionOn = !commonBonesOnly && selectedRegions.has(id)
+    btn.className = 'filter-chip' + (regionOn ? ' filter-chip--on' : '')
+    btn.setAttribute('aria-pressed', regionOn ? 'true' : 'false')
     btn.innerHTML = `<span>${label}</span><em>${regionCounts[id] ?? 0}</em>`
     bindListTap(btn, () => {
       void unlockAudio()
@@ -3164,8 +3252,9 @@ function renderMenuFilters(): void {
   for (const { id, label } of BONE_PARTS) {
     const btn = document.createElement('button')
     btn.type = 'button'
-    btn.className =
-      'filter-chip filter-chip--part' + (!commonBonesOnly && selectedParts.has(id) ? ' filter-chip--on' : '')
+    const partOn = !commonBonesOnly && selectedParts.has(id)
+    btn.className = 'filter-chip filter-chip--part' + (partOn ? ' filter-chip--on' : '')
+    btn.setAttribute('aria-pressed', partOn ? 'true' : 'false')
     const preview = AXIAL_BONES.filter(
       (b) => selectedRegions.has(b.region) && b.part === id,
     ).length
@@ -3181,8 +3270,9 @@ function renderMenuFilters(): void {
   for (const n of SESSION_COUNTS) {
     const btn = document.createElement('button')
     btn.type = 'button'
-    btn.className =
-      'session-chip' + (state.sessionCount === n ? ' session-chip--on' : '')
+    const on = state.sessionCount === n
+    btn.className = 'session-chip' + (on ? ' session-chip--on' : '')
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false')
     btn.textContent = n === 0 ? 'All' : String(n)
     bindListTap(btn, () => {
       state.sessionCount = n
@@ -3477,6 +3567,13 @@ btnViewCartilage.addEventListener('pointerdown', (e) => {
   e.preventDefault()
   e.stopPropagation()
   viewCartilageVisible = !viewCartilageVisible
+  applyViewDisplay()
+})
+
+btnViewLigaments.addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  e.stopPropagation()
+  viewLigamentsVisible = !viewLigamentsVisible
   applyViewDisplay()
 })
 
@@ -5836,7 +5933,8 @@ function qaEntry(
   if (subject === 'tissue') {
     const row = TISSUE.find((t) => t.id === id)
     if (!row) throw new Error(`unknown tissue ${id}`)
-    const clicked = row.meshNames.find((n) => meshSide(n) === 'r') ?? row.meshNames[0]!
+    const want = side ?? 'r'
+    const clicked = row.meshNames.find((n) => meshSide(n) === want) ?? row.meshNames[0]!
     return {
       kind: 'tissue',
       id,
@@ -5883,7 +5981,7 @@ function pinForcedKeyboard(px: number): void {
 }
 
 async function qaShowQuiz(
-  subject: 'bones' | 'muscles' | 'attachments',
+  subject: 'bones' | 'muscles' | 'attachments' | 'ligaments',
   id: string,
   keyboardPx: number,
   level: Level = 'memory',
@@ -5929,23 +6027,28 @@ async function qaShowQuiz(
   scene.setLook('solid')
   syncLookButtons()
   if (subject === 'muscles') await scene.setSubjectAsync('muscles')
-  else if (subject === 'attachments') scene.setSubject('attachments')
+  else if (subject === 'ligaments') await scene.setSubjectAsync('ligaments')
+  else if (subject === 'attachments') await scene.setSubjectAsync('attachments')
   else scene.setSubject('bones')
   if (!state.playing) return scene.getFramingReport()
-  const sel = qaEntry(subject === 'attachments' ? 'attachments' : subject, id)
+  const sel = subject === 'ligaments' ? null : qaEntry(subject === 'attachments' ? 'attachments' : subject, id)
   const attachment = subject === 'attachments' ? hipAttachmentById(id) : undefined
+  const ligament = subject === 'ligaments' ? ligamentToEntry(id) : null
   state.queue = [
     subject === 'muscles'
       ? muscleToEntry(MUSCLES.find((m) => m.id === id)!)
       : subject === 'attachments'
         ? attachmentToEntry(attachment!)
-        : boneToEntry(AXIAL_BONES.find((b) => b.id === id)!),
+        : subject === 'ligaments'
+          ? ligament!
+          : boneToEntry(AXIAL_BONES.find((b) => b.id === id)!),
   ]
   state.index = 0
   state.promptIndex = attachment ? Math.min(promptIndex, attachment.prompts.length - 1) : 0
   updateHud()
   syncFramingInsetsNow()
-  scene.setTarget(sel.meshNames, catalogViewFor(sel.kind, sel.id))
+  if (ligament) scene.setTarget(ligament.meshNames, ligament.view ?? viewForTissueId(ligament.id))
+  else if (sel) scene.setTarget(sel.meshNames, catalogViewFor(sel.kind, sel.id))
   await scene.whenPoseSettled()
   syncFramingInsetsNow()
   await scene.whenPoseSettled()
@@ -5963,7 +6066,9 @@ async function qaShowView(
   scene.setLook('solid')
   syncLookButtons()
   if (subject === 'tissue') {
-    viewTissueVisible = true
+    const row = TISSUE.find((item) => item.id === id)
+    if (row?.kind === 'ligament') viewLigamentsVisible = true
+    else viewTissueVisible = true
     applyViewDisplay()
   }
   if (subject === 'cartilage') {
@@ -6416,22 +6521,26 @@ function qaSetViewDisplay(partial: {
   subjectFilter?: ViewSubjectFilter
   muscleLayer?: MuscleLayerFilter
   cartilageVisible?: boolean
+  ligamentsVisible?: boolean
   tissueVisible?: boolean
 }): {
   subjectFilter: ViewSubjectFilter
   muscleLayer: MuscleLayerFilter
   cartilageVisible: boolean
+  ligamentsVisible: boolean
   tissueVisible: boolean
 } {
   if (partial.subjectFilter !== undefined) viewSubjectFilter = partial.subjectFilter
   if (partial.muscleLayer !== undefined) muscleLayerFilter = partial.muscleLayer
   if (partial.cartilageVisible !== undefined) viewCartilageVisible = partial.cartilageVisible
+  if (partial.ligamentsVisible !== undefined) viewLigamentsVisible = partial.ligamentsVisible
   if (partial.tissueVisible !== undefined) viewTissueVisible = partial.tissueVisible
   applyViewDisplay()
   return {
     subjectFilter: viewSubjectFilter,
     muscleLayer: muscleLayerFilter,
     cartilageVisible: viewCartilageVisible,
+    ligamentsVisible: viewLigamentsVisible,
     tissueVisible: viewTissueVisible,
   }
 }
@@ -6457,6 +6566,7 @@ function qaViewChrome(): Record<string, unknown> {
   const canvas = document.querySelector('#main-canvas') ?? document.querySelector('canvas')
   const handle = document.querySelector('#view-panel-handle-label')
   const panel = document.querySelector('#view-panel')
+  const ligamentBtn = document.querySelector('#btn-view-ligaments')
   const tissueBtn = document.querySelector('#btn-view-tissue')
   const menuBtn = document.querySelector('#btn-menu-top')
   const licence = document.querySelector<HTMLElement>('.footer-attr')
@@ -6473,6 +6583,7 @@ function qaViewChrome(): Record<string, unknown> {
     uniqueChipRows: uniqueYs.length,
     filtersRect: box(filters),
     filtersDisplay: filters ? getComputedStyle(filters).display : null,
+    ligamentsPressed: ligamentBtn?.getAttribute('aria-pressed') ?? null,
     tissuePressed: tissueBtn?.getAttribute('aria-pressed') ?? null,
     canvasRect: box(canvas),
     handleRect: box(handle),
@@ -7838,6 +7949,7 @@ function qaSelectionReport(): Record<string, unknown> {
     subjectFilter: scene.getViewSubjectFilter(),
     muscleLayer: scene.getMuscleLayerFilter(),
     cartilage: scene.isCartilageVisible(),
+    ligaments: scene.isLigamentsVisible(),
     tissue: scene.isTissueVisible(),
   }
 }
@@ -7981,7 +8093,10 @@ function installQaHooks(): void {
     setKeyboardViewport: qaSetKeyboardViewport,
     report: () => scene.getFramingReport(),
     visibleOrigins: () => scene.visibleOriginNames(),
-    visibleKinds: (kind: 'cartilage' | 'tissue' | 'origin' | 'muscle' | 'bone') => scene.visibleKindNames(kind),
+    visibleKinds: (kind: 'cartilage' | 'tissue' | 'ligament' | 'tendon' | 'fascia' | 'origin' | 'muscle' | 'bone') =>
+      scene.visibleKindNames(kind),
+    quizLigamentPaint: () => scene.quizLigamentPaint(),
+    quizLigamentFrame: () => scene.quizLigamentFrame(),
     frameMeshes: async (names: string[], view: AnatomicalView) => {
       syncFramingInsetsNow()
       scene.frameViewSelection(names, view)

@@ -19,6 +19,7 @@ import {
   boxViewExtents,
   fitDistanceToExtents,
   insetsChanged,
+  ligamentPromptClearance,
   viewOffsetForBand,
   visibleBand,
   type FramingInsets,
@@ -442,6 +443,12 @@ export class ThoraxScene {
   private ligamentsLoaded = false
   private ligamentsLoading: Promise<void> | null = null
   private ligamentsInflated = false
+  private tendonsLoaded = false
+  private tendonsLoading: Promise<void> | null = null
+  private fasciaLoaded = false
+  private fasciaLoading: Promise<void> | null = null
+  private originsLoaded = false
+  private originsLoading: Promise<void> | null = null
   private ankleLabelsWanted = false
   private ankleLabelGroup = new THREE.Group()
   private studyCase = false
@@ -472,7 +479,7 @@ export class ThoraxScene {
   private studyHide = new Set<string>()
   private studyContext = new Set<string>()
   private targetIds = new Set<string>()
-  private subject: 'bones' | 'muscles' | 'attachments' = 'bones'
+  private subject: 'bones' | 'muscles' | 'attachments' | 'ligaments' = 'bones'
   private spinning = true
   private look: MaterialLook = 'solid'
   /** Drill look to restore when leaving View. View itself is always solid. */
@@ -512,6 +519,8 @@ export class ThoraxScene {
   private viewSubjectFilter: ViewSubjectFilter = 'both'
   private muscleLayerFilter: MuscleLayerFilter = 'all'
   private cartilageVisible = true
+  private ligamentsVisible = true
+  /** Tendons and fascia. Ligament meshes follow ligamentsVisible. */
   private tissueVisible = true
   private raycaster = new THREE.Raycaster()
   private pointerNdc = new THREE.Vector2()
@@ -532,6 +541,16 @@ export class ThoraxScene {
   private framingEnabled = false
   private framingTarget: FramingInsets = { top: 0, right: 0, bottom: 0, left: 0 }
   private framingCurrent: FramingInsets = { top: 0, right: 0, bottom: 0, left: 0 }
+  /**
+   * Extra insets so a ligament drill keeps the asked band above the prompt.
+   * Applied only after the catalog pose has settled and the band actually
+   * crosses the prompt. Other ligaments keep the usual frame.
+   */
+  private ligamentClearanceTop = 0
+  private ligamentClearanceBottom = 0
+  private ligamentLiftPx = 0
+  private ligamentClearanceKey = ''
+  private ligamentClearanceMeasured = true
   /** World AABB of that part. Null when the camera is on the whole body. */
   private framedBox: THREE.Box3 | null = null
   private framedExtents: ViewExtents | null = null
@@ -654,6 +673,7 @@ export class ThoraxScene {
   private musclesLoading: Promise<void> | null = null
   private muscleUrls: string[] = []
   private cartilageUrls: string[] = []
+  private originUrls: string[] = []
 
   async load(_ignoredThoraxUrl?: string): Promise<void> {
     const loader = new GLTFLoader()
@@ -662,6 +682,16 @@ export class ThoraxScene {
     this.materials.clear()
     this.kindByName.clear()
     this.musclesLoaded = false
+    this.musclesLoading = null
+    this.ligamentsLoaded = false
+    this.ligamentsLoading = null
+    this.ligamentsInflated = false
+    this.tendonsLoaded = false
+    this.tendonsLoading = null
+    this.fasciaLoaded = false
+    this.fasciaLoading = null
+    this.originsLoaded = false
+    this.originsLoading = null
 
     // thorax.glb and spine-360.glb are not in these manifests and are not fetched.
     const [boneUrls, muscleUrls, cartilageUrls, originUrls] = await Promise.all([
@@ -672,20 +702,22 @@ export class ThoraxScene {
     ])
     this.muscleUrls = muscleUrls
     this.cartilageUrls = cartilageUrls
+    this.originUrls = originUrls
 
     if (boneUrls.length === 0) {
       throw new Error('No skeleton meshes in /models/extra/manifest.json')
     }
 
-    await this.loadGroup(loader, boneUrls, 'bone', 'bones', 'bones')
-    if (this.cartilageUrls.length > 0) {
-      await this.loadGroup(loader, this.cartilageUrls, 'cartilage', 'cartilage', 'bones')
-    }
+    // Bones and cartilage are both on the first screen. Attachment films and
+    // muscles are not, so they wait until a mode that draws them.
+    await Promise.all([
+      this.loadGroup(loader, boneUrls, 'bone', 'bones', 'bones'),
+      this.cartilageUrls.length > 0
+        ? this.loadGroup(new GLTFLoader(), this.cartilageUrls, 'cartilage', 'cartilage', 'bones')
+        : Promise.resolve(),
+    ])
 
     this.applyDeterministicUpright()
-    if (originUrls.length > 0) {
-      await this.loadGroup(loader, originUrls, 'origin', 'attachments', 'bones')
-    }
     this.setSubject('bones')
     this.frameFullBody()
     this.updateSideCameras()
@@ -702,9 +734,6 @@ export class ThoraxScene {
       'bbox',
       this.lastBboxSize.toArray().map((v) => +v.toFixed(3)),
     )
-
-    // Warm muscles in background (non-blocking)
-    void this.ensureMusclesLoaded()
   }
 
   /**
@@ -746,6 +775,7 @@ export class ThoraxScene {
     packName: string,
     role: 'bones' | 'muscles',
   ): Promise<void> {
+    const packUrl = assetUrl(`models/packs/${packName}.pack`)
     try {
       await forEachGlb(urls, {
         packName,
@@ -753,11 +783,11 @@ export class ThoraxScene {
         onFile: (url, data) => this.ingestGlb(loader, url, data, kind),
       })
     } finally {
-      releaseGlbSessionCache()
+      releaseGlbSessionCache(packUrl)
     }
   }
 
-  /** Lazy-load muscle meshes (called on subject switch or in background). */
+  /** Lazy-load muscle meshes when a mode that draws them is opened. */
   async ensureMusclesLoaded(): Promise<void> {
     if (this.musclesLoaded) return
     if (this.musclesLoading) return this.musclesLoading
@@ -889,17 +919,25 @@ export class ThoraxScene {
     this.controls.update()
   }
 
-  setSubject(subject: 'bones' | 'muscles' | 'attachments'): void {
+  setSubject(subject: 'bones' | 'muscles' | 'attachments' | 'ligaments'): void {
     this.subject = subject
     if (subject === 'muscles') {
       void this.ensureMusclesLoaded().then(() => this.applySubjectVisibility())
     }
+    if (subject === 'ligaments') {
+      void this.ensureLigamentsLoaded().then(() => this.applySubjectVisibility())
+    }
+    if (subject === 'attachments') {
+      void this.ensureOriginsLoaded().then(() => this.applySubjectVisibility())
+    }
     this.applySubjectVisibility()
   }
 
-  async setSubjectAsync(subject: 'bones' | 'muscles' | 'attachments'): Promise<void> {
+  async setSubjectAsync(subject: 'bones' | 'muscles' | 'attachments' | 'ligaments'): Promise<void> {
     this.subject = subject
     if (subject === 'muscles') await this.ensureMusclesLoaded()
+    if (subject === 'ligaments') await this.ensureLigamentsLoaded()
+    if (subject === 'attachments') await this.ensureOriginsLoaded()
     this.applySubjectVisibility()
   }
 
@@ -950,6 +988,34 @@ export class ThoraxScene {
       const kind = this.kindByName.get(name) ?? 'bone'
       const mesh = this.meshByName.get(name)
       if (!mesh) continue
+      if (this.subject === 'ligaments') {
+        if (kind === 'ligament') {
+          mesh.visible = true
+          if (hasTarget && this.targetIds.has(name)) {
+            // Cool white, so the asked band is not another tan neighbour.
+            this.applyPalette(mat, TARGET, { transparent: false, depthWrite: true })
+            mesh.renderOrder = 12
+          } else if (hasTarget) {
+            this.applyPalette(mat, VIEW_TISSUE, { transparent: true, depthWrite: false })
+            mat.opacity = 0.22
+            mesh.renderOrder = 3
+          } else {
+            this.applyPalette(mat, VIEW_TISSUE, { transparent: false, depthWrite: true })
+            mesh.renderOrder = 3
+          }
+          continue
+        }
+        if (kind === 'bone') {
+          mesh.visible = true
+          const pal = hasTarget ? BONE_UNDER_MUSCLE_FADE : solid ? VIEW_BONE : GHOST
+          const fade = hasTarget || !solid
+          this.applyPalette(mat, pal, { transparent: fade, depthWrite: !fade })
+          mesh.renderOrder = 0
+          continue
+        }
+        mesh.visible = false
+        continue
+      }
       if (isTissueKind(kind)) {
         mesh.visible = false
         continue
@@ -1198,6 +1264,11 @@ export class ThoraxScene {
     confirmsLeft = 2,
   ): void {
     this.catalogView = view
+    this.ligamentClearanceTop = 0
+    this.ligamentClearanceBottom = 0
+    this.ligamentLiftPx = 0
+    this.ligamentClearanceKey = ''
+    this.ligamentClearanceMeasured = !(mode === 'quiz' && this.subject === 'ligaments')
     this.body.updateMatrixWorld(true)
     const box = new THREE.Box3()
     const present: string[] = []
@@ -1235,7 +1306,7 @@ export class ThoraxScene {
     const scored = this.scoreDirection(center, viewRadius, dir, present)
     this.occluderIds = new Set(scored.occluders)
     this.lastViewId = view
-    const dist = this.distanceForBox(box, dir)
+    const dist = view === 'medial' ? this.medialCavityDistance(box, dir, center) : this.distanceForBox(box, dir)
     const endPos = center.clone().addScaledVector(dir, dist)
     this.focusTarget.copy(center)
     this.focusDist = dist
@@ -1464,8 +1535,44 @@ export class ThoraxScene {
     return [...this.meshByName.keys()].sort()
   }
 
+  /** Where the asked ligament sits, and whether the prompt clearance lifted it. */
+  quizLigamentFrame(): {
+    clearanceTop: number
+    clearanceBottom: number
+    lift: number
+    measured: boolean
+    band: { top: number; bottom: number; left: number; right: number } | null
+  } {
+    const canvas = this.mainCanvas.getBoundingClientRect()
+    return {
+      clearanceTop: Math.round(this.ligamentClearanceTop),
+      clearanceBottom: Math.round(this.ligamentClearanceBottom),
+      lift: Math.round(this.ligamentLiftPx),
+      measured: this.ligamentClearanceMeasured,
+      band: this.targetLigamentScreen(canvas),
+    }
+  }
+
+  /** Paint of the ligaments drawn in the current drill, so QA can tell the asked band from its neighbours. */
+  quizLigamentPaint(): Array<{ name: string; color: number; emissive: number; opacity: number }> {
+    const rows: Array<{ name: string; color: number; emissive: number; opacity: number }> = []
+    for (const [name, mesh] of this.meshByName) {
+      if (this.kindByName.get(name) !== 'ligament' || !mesh.visible) continue
+      const mat = mesh.material as THREE.MeshStandardMaterial
+      rows.push({
+        name,
+        color: mat.color.getHex(),
+        emissive: mat.emissive.getHex(),
+        opacity: Math.round(mat.opacity * 100) / 100,
+      })
+    }
+    return rows.sort((a, b) => a.name.localeCompare(b.name))
+  }
+
   /** Names of one study kind that are currently drawn. Tissue includes ligament, tendon, and fascia. */
-  visibleKindNames(kind: 'cartilage' | 'tissue' | 'origin' | 'muscle' | 'bone'): string[] {
+  visibleKindNames(
+    kind: 'cartilage' | 'tissue' | 'ligament' | 'tendon' | 'fascia' | 'origin' | 'muscle' | 'bone',
+  ): string[] {
     const names: string[] = []
     for (const [name, mesh] of this.meshByName) {
       if (!mesh.visible) continue
@@ -1606,9 +1713,13 @@ export class ThoraxScene {
     this.controls.enablePan = true
     this.controls.screenSpacePanning = true
     this.applyViewLighting(true)
-    await this.ensureMusclesLoaded()
-    if (!this.viewMode || this.disposed) return
-    await this.ensureTissueLoaded()
+    // Muscles, ligaments, tendons, fascia, and origin films are on this screen.
+    // The packs are independent, so one slow pack does not hold the others.
+    await Promise.all([
+      this.ensureMusclesLoaded(),
+      this.ensureTissueLoaded(),
+      this.ensureOriginsLoaded(),
+    ])
     if (!this.viewMode || this.disposed) return
     this.applyViewPresentation()
     this.frameFullBody()
@@ -1771,6 +1882,10 @@ export class ThoraxScene {
   private tickViewFrame(dt: number): void {
     const frame = this.viewFrame
     if (!frame) return
+    if (this.prefersReducedMotion()) {
+      this.jumpViewPose(frame.endTarget, frame.endPos, frame.up)
+      return
+    }
     frame.elapsed += dt
     const u = Math.min(1, frame.elapsed / frame.duration)
     const e = u * u * (3 - 2 * u)
@@ -1822,11 +1937,13 @@ export class ThoraxScene {
     subjectFilter?: ViewSubjectFilter
     muscleLayer?: MuscleLayerFilter
     cartilageVisible?: boolean
+    ligamentsVisible?: boolean
     tissueVisible?: boolean
   }): void {
     if (opts.subjectFilter) this.viewSubjectFilter = opts.subjectFilter
     if (opts.muscleLayer) this.muscleLayerFilter = opts.muscleLayer
     if (opts.cartilageVisible !== undefined) this.cartilageVisible = opts.cartilageVisible
+    if (opts.ligamentsVisible !== undefined) this.ligamentsVisible = opts.ligamentsVisible
     if (opts.tissueVisible !== undefined) this.tissueVisible = opts.tissueVisible
     if (this.viewMode) this.applyViewPresentation()
   }
@@ -1845,6 +1962,10 @@ export class ThoraxScene {
 
   isCartilageVisible(): boolean {
     return this.cartilageVisible
+  }
+
+  isLigamentsVisible(): boolean {
+    return this.ligamentsVisible
   }
 
   isTissueVisible(): boolean {
@@ -1880,14 +2001,19 @@ export class ThoraxScene {
     const selected = this.viewSelected.has(name)
     if (this.hideSelected && kind === 'muscle' && selected) return false
     if (this.selectionMode === 'isolate' && this.viewSelected.size > 0) {
-      if (selected) return true
+      if (selected) {
+        if (kind === 'ligament') return this.ligamentsVisible
+        if (kind === 'tendon' || kind === 'fascia') return this.tissueVisible
+        return true
+      }
       return this.isolateKeep.has(name)
     }
-    // Attachments keeps cartilage and tissue when their chips are on.
+    // Attachments keeps cartilage, ligaments, and tendon/fascia when their chips are on.
     // Muscles stay off in that filter so the origin films can be read on the bone.
     // All / Mid / Deep still peel muscles in Both and Muscles.
     if (kind === 'cartilage') return this.cartilageVisible
-    if (isTissueKind(kind)) return this.tissueVisible
+    if (kind === 'ligament') return this.ligamentsVisible
+    if (kind === 'tendon' || kind === 'fascia') return this.tissueVisible
     if (kind === 'bone') return this.viewSubjectFilter !== 'muscles'
     if (this.viewSubjectFilter === 'bones' || this.viewSubjectFilter === 'attachments') return false
     return muscleVisibleAtLayer(name, this.muscleLayerFilter)
@@ -2517,7 +2643,10 @@ export class ThoraxScene {
           Math.abs(c.bottom - t.bottom) < 0.6 &&
           Math.abs(c.left - t.left) < 0.6 &&
           Math.abs(c.right - t.right) < 0.6
-        if ((!this.framePending && !this.viewFrame && insetsDone) || performance.now() - start > 3500) {
+        if (
+          (!this.framePending && !this.viewFrame && insetsDone && this.ligamentPromptReady()) ||
+          performance.now() - start > 3500
+        ) {
           finish()
           return
         }
@@ -2562,7 +2691,7 @@ export class ThoraxScene {
     if (!ext) return 0
     const w = Math.max(this.viewWidth, 1)
     const h = Math.max(this.viewHeight, 1)
-    const insets = this.framingEnabled ? this.framingCurrent : ZERO_INSETS
+    const insets = this.activeInsets('current')
     const band = visibleBand(w, h, insets)
     const dist = Math.max(this.camera.position.distanceTo(this.controls.target) - ext.depth, 0.05)
     const vFov = (this.camera.fov * Math.PI) / 180
@@ -2593,12 +2722,31 @@ export class ThoraxScene {
     return true
   }
 
+  /**
+   * A medial view of a hip ligament. The usual fit pulls back until the
+   * camera sits inside the other hip. Stop just past this side's midline,
+   * which is far enough for the notch band to fill the frame.
+   */
+  private medialCavityDistance(box: THREE.Box3, dir: THREE.Vector3, center: THREE.Vector3): number {
+    const fitted = this.distanceForBox(box, dir, 0.6, 0.05, VIEW_MIN_DISTANCE)
+    if (Math.abs(dir.x) < 0.2 || Math.abs(center.x) < 0.04) return Math.max(fitted, VIEW_MIN_DISTANCE)
+    const justPastMidline = (Math.abs(center.x) / Math.abs(dir.x)) * 1.22
+    const cavity = Math.max(justPastMidline, VIEW_MIN_DISTANCE)
+    return Math.min(Math.max(fitted, VIEW_MIN_DISTANCE), cavity)
+  }
+
   /** Fit the part's real projected box into the visible band. */
-  private distanceForBox(box: THREE.Box3, dir: THREE.Vector3, fill?: number, contextHalf = 0.11): number {
+  private distanceForBox(
+    box: THREE.Box3,
+    dir: THREE.Vector3,
+    fill?: number,
+    contextHalf = 0.11,
+    minDistance = VIEW_MIN_DISTANCE + 0.05,
+  ): number {
     this.readViewSize()
     const w = Math.max(this.viewWidth, 1)
     const h = Math.max(this.viewHeight, 1)
-    const insets = this.framingEnabled ? this.framingTarget : ZERO_INSETS
+    const insets = this.activeInsets('target')
     const band = visibleBand(w, h, insets)
     const size = box.getSize(this._scratchA)
     const ext = boxViewExtents(
@@ -2621,12 +2769,12 @@ export class ThoraxScene {
       canvasHeight: h,
       bandWidth: band.width,
       bandHeight: band.height,
-      fill: fill ?? (this.ankleCase ? ANKLE_FRAME_FILL : 0.66),
+      fill: fill ?? (this.ligamentClearanceBottom > 0 ? 0.7 : this.ankleCase ? ANKLE_FRAME_FILL : 0.66),
       marginPx: 12,
       minBandPx,
       // A carpal-sized part stays far enough to keep the neighbouring bones in frame.
       contextHalf,
-      minDistance: VIEW_MIN_DISTANCE + 0.05,
+      minDistance,
       // A ~50px strip needs a much longer pull-back before a thigh or the
       // erector spinae fits inside it. Taller bands keep the usual cap.
       maxDistance: limiting < 90 ? 48 : 14,
@@ -2641,7 +2789,15 @@ export class ThoraxScene {
       ? posing.endPos.clone().sub(posing.endTarget)
       : this.camera.position.clone().sub(this.controls.target)
     if (from.lengthSq() < 1e-8) from.set(0, 0.12, 1)
-    const dist = this.distanceForBox(box, from.clone().normalize(), this.studyFrameLocked ? 0.78 : undefined)
+    const dir = from.clone().normalize()
+    const dist =
+      this.catalogView === 'medial' && !this.studyFrameLocked
+        ? this.medialCavityDistance(box, dir, posing ? posing.endTarget : this.controls.target)
+        : this.distanceForBox(
+            box,
+            dir,
+            this.ligamentClearanceBottom > 0 ? 0.7 : this.studyFrameLocked ? 0.78 : undefined,
+          )
     const pivot = posing ? posing.endTarget : this.controls.target
     from.setLength(dist)
     const endPos = pivot.clone().add(from)
@@ -2654,12 +2810,28 @@ export class ThoraxScene {
     this.startViewPose(pivot.clone(), endPos, 0.34)
   }
 
+  private prefersReducedMotion(): boolean {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  }
+
+  private jumpViewPose(endTarget: THREE.Vector3, endPos: THREE.Vector3, up: THREE.Vector3): void {
+    this.controls.target.copy(endTarget)
+    this.camera.position.copy(endPos)
+    this.camera.up.copy(up)
+    this.viewFrame = null
+  }
+
   private startViewPose(
     endTarget: THREE.Vector3,
     endPos: THREE.Vector3,
     duration: number,
     up?: THREE.Vector3,
   ): void {
+    const poseUp = (up ?? new THREE.Vector3(0, 1, 0)).clone()
+    if (this.prefersReducedMotion()) {
+      this.jumpViewPose(endTarget, endPos, poseUp)
+      return
+    }
     this.viewFrame = {
       startTarget: this.controls.target.clone(),
       endTarget: endTarget.clone(),
@@ -2667,7 +2839,7 @@ export class ThoraxScene {
       endPos: endPos.clone(),
       elapsed: 0,
       duration,
-      up: (up ?? new THREE.Vector3(0, 1, 0)).clone(),
+      up: poseUp,
     }
   }
 
@@ -2682,6 +2854,140 @@ export class ThoraxScene {
     }
   }
 
+  /** Insets the fit and the view offset actually use, including a ligament prompt clearance. */
+  private activeInsets(which: 'current' | 'target'): FramingInsets {
+    const base = this.framingEnabled
+      ? which === 'current'
+        ? this.framingCurrent
+        : this.framingTarget
+      : { top: 0, right: 0, bottom: 0, left: 0 }
+    return {
+      top: Math.max(base.top, this.ligamentClearanceTop),
+      right: base.right,
+      bottom: Math.max(base.bottom, this.ligamentClearanceBottom),
+      left: base.left,
+    }
+  }
+
+  private ligamentPromptReady(): boolean {
+    if (this.subject !== 'ligaments' || this.viewMode || this.targetIds.size === 0) return true
+    return this.ligamentClearanceMeasured
+  }
+
+  /**
+   * After the catalog pose settles, lift a ligament whose screen box crosses
+   * the prompt. The decision is latched for that target and prompt size so
+   * the lift does not undo itself once the band has moved clear.
+   */
+  private relaxLigamentPrompt(): void {
+    if (this.subject !== 'ligaments' || this.viewMode || this.ankleCase) {
+      this.ligamentClearanceTop = 0
+      this.ligamentClearanceBottom = 0
+      this.ligamentLiftPx = 0
+      this.ligamentClearanceKey = ''
+      this.ligamentClearanceMeasured = true
+      return
+    }
+    if (this.viewFrame || this.framePending || this.targetIds.size === 0) return
+    const prompt = document.querySelector<HTMLElement>('#prompt-block')
+    if (!prompt || prompt.hidden) {
+      this.ligamentClearanceMeasured = true
+      return
+    }
+    const canvas = this.mainCanvas.getBoundingClientRect()
+    const promptRect = prompt.getBoundingClientRect()
+    if (promptRect.height < 8 || canvas.height < 8) return
+    const key = `${[...this.targetIds].sort().join(',')}|${Math.round(promptRect.top)}|${Math.round(promptRect.height)}|${Math.round(canvas.width)}x${Math.round(canvas.height)}`
+    if (key !== this.ligamentClearanceKey) {
+      this.ligamentClearanceKey = key
+      this.ligamentClearanceTop = 0
+      this.ligamentClearanceBottom = 0
+      this.ligamentLiftPx = 0
+      this.ligamentClearanceMeasured = false
+      return
+    }
+    if (this.ligamentClearanceMeasured) return
+    const screen = this.targetLigamentScreen(canvas)
+    if (!screen) {
+      this.ligamentClearanceMeasured = true
+      return
+    }
+    const chrome = document.querySelector<HTMLElement>('#chrome-top')
+    let chromeBottom = canvas.top
+    if (chrome && !chrome.hidden) {
+      const rect = chrome.getBoundingClientRect()
+      if (rect.height > 4) chromeBottom = rect.bottom
+    }
+    const shift = ligamentPromptClearance({
+      canvasBottom: canvas.bottom,
+      promptTop: promptRect.top,
+      promptBottom: promptRect.bottom,
+      promptLeft: promptRect.left,
+      promptRight: promptRect.right,
+      bandTop: screen.top,
+      bandBottom: screen.bottom,
+      bandLeft: screen.left,
+      bandRight: screen.right,
+      chromeBottom,
+    })
+    this.ligamentLiftPx = shift.lift
+    this.ligamentClearanceBottom = shift.bottom
+    this.ligamentClearanceTop =
+      shift.bottom > 0 ? Math.max(0, chromeBottom - canvas.top + 8) : 0
+    this.ligamentClearanceMeasured = true
+  }
+
+  /** Screen box of the asked ligament, in client pixels. */
+  private targetLigamentScreen(canvas: DOMRect): { top: number; bottom: number; left: number; right: number } | null {
+    const box = new THREE.Box3()
+    let any = false
+    for (const name of this.targetIds) {
+      if (this.kindByName.get(name) !== 'ligament') continue
+      const mesh = this.meshByName.get(name)
+      if (!mesh) continue
+      mesh.updateWorldMatrix(true, false)
+      box.expandByObject(mesh)
+      any = true
+    }
+    if (!any || box.isEmpty()) return null
+    const v = this._scratchA
+    let top = Infinity
+    let bottom = -Infinity
+    let left = Infinity
+    let right = -Infinity
+    const project = (x: number, y: number, z: number) => {
+      v.set(x, y, z).project(this.camera)
+      if (v.z < -1 || v.z > 1) return
+      const sx = canvas.left + (v.x * 0.5 + 0.5) * canvas.width
+      const sy = canvas.top + (-v.y * 0.5 + 0.5) * canvas.height
+      top = Math.min(top, sy)
+      bottom = Math.max(bottom, sy)
+      left = Math.min(left, sx)
+      right = Math.max(right, sx)
+    }
+    // The mesh itself, not the box corners. A corner past the camera can
+    // stick into the prompt when the white band does not.
+    let projected = false
+    for (const name of this.targetIds) {
+      if (this.kindByName.get(name) !== 'ligament') continue
+      const mesh = this.meshByName.get(name)
+      const pos = mesh?.geometry.getAttribute('position')
+      if (!mesh || !pos) continue
+      mesh.updateWorldMatrix(true, false)
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld)
+        project(v.x, v.y, v.z)
+        projected = true
+      }
+    }
+    if (!projected) {
+      project(box.min.x, box.min.y, box.min.z)
+      project(box.max.x, box.max.y, box.max.z)
+    }
+    if (!Number.isFinite(top)) return null
+    return { top, bottom, left, right }
+  }
+
   private applyFramingOffset(): void {
     this.readViewSize()
     // A pointerdown without a pointerup (focus changes, headless taps) leaves
@@ -2692,21 +2998,23 @@ export class ThoraxScene {
       this.holdUserOrbit = false
       if (this.pendingRefit) this.pendingRefit = false
     }
+    this.relaxLigamentPrompt()
     // Insets and the layout viewport can change after the first fit. Keep the
     // distance on the current band until the user is actually dragging.
     if (!this.userOrbiting && !this.holdUserOrbit) this.refitFramedDistance()
     const w = this.viewWidth
     const h = this.viewHeight
     if (w < 2 || h < 2) return
-    const c = this.framingCurrent
+    const c = this.activeInsets('current')
     const idle =
-      !this.framingEnabled && c.top < 0.5 && c.right < 0.5 && c.bottom < 0.5 && c.left < 0.5
+      c.top < 0.5 && c.right < 0.5 && c.bottom < 0.5 && c.left < 0.5 && this.ligamentLiftPx < 0.5
     if (idle) {
       if (this.camera.view?.enabled) this.camera.clearViewOffset()
       return
     }
     const band = visibleBand(w, h, c)
     const off = viewOffsetForBand(w, h, band)
+    off.offsetY += this.ligamentLiftPx
     this.camera.setViewOffset(off.fullWidth, off.fullHeight, off.offsetX, off.offsetY, off.width, off.height)
   }
 
@@ -2911,8 +3219,11 @@ export class ThoraxScene {
     this.controls.enablePan = true
     this.controls.screenSpacePanning = true
     this.controls.minDistance = VIEW_MIN_DISTANCE
-    await this.ensureLigamentsLoaded()
-    await this.ensureMusclesLoaded()
+    await Promise.all([
+      this.ensureLigamentsLoaded(),
+      this.ensureTendonsLoaded(),
+      this.ensureMusclesLoaded(),
+    ])
     if (this.disposed || !this.ankleCase || this.ankleProfile !== 'achilles') return
     this.buildAnklePivot()
     this.ankleEmphasis = 'none'
@@ -2948,7 +3259,7 @@ export class ThoraxScene {
     this.controls.enablePan = true
     this.controls.screenSpacePanning = true
     this.controls.minDistance = VIEW_MIN_DISTANCE
-    await this.ensureLigamentsLoaded()
+    await Promise.all([this.ensureLigamentsLoaded(), this.ensureTendonsLoaded()])
     if (this.disposed || !this.ankleCase || this.ankleProfile !== 'lisfranc') return
     this.buildAnklePivot()
     this.ankleEmphasis = 'none'
@@ -3670,26 +3981,70 @@ export class ThoraxScene {
     await this.ligamentsLoading
   }
 
+  /** Tendons and fascia. The ligament drill does not draw them. */
   private async ensureTissueLoaded(): Promise<void> {
-    return this.ensureLigamentsLoaded()
+    await Promise.all([
+      this.ensureLigamentsLoaded(),
+      this.ensureTendonsLoaded(),
+      this.ensureFasciaLoaded(),
+    ])
+  }
+
+  private async ensureTendonsLoaded(): Promise<void> {
+    if (this.tendonsLoaded) return
+    if (this.tendonsLoading) return this.tendonsLoading
+    this.tendonsLoading = this.loadTendonsInternal()
+    await this.tendonsLoading
+  }
+
+  private async ensureFasciaLoaded(): Promise<void> {
+    if (this.fasciaLoaded) return
+    if (this.fasciaLoading) return this.fasciaLoading
+    this.fasciaLoading = this.loadFasciaInternal()
+    await this.fasciaLoading
+  }
+
+  /** Origin films. The bone menu and the ligament drill do not draw them. */
+  private async ensureOriginsLoaded(): Promise<void> {
+    if (this.originsLoaded) return
+    if (this.originsLoading) return this.originsLoading
+    this.originsLoading = this.loadOriginsInternal()
+    await this.originsLoading
   }
 
   private async loadLigamentsInternal(): Promise<void> {
-    const loader = new GLTFLoader()
     const ligamentUrls = await fetchManifest('models/extra/ligaments/manifest.json')
     if (ligamentUrls.length > 0) {
-      await this.loadGroup(loader, ligamentUrls, 'ligament', 'ligaments', 'bones')
-    }
-    const tendonUrls = await fetchManifest('models/extra/tendons/manifest.json')
-    if (tendonUrls.length > 0) {
-      await this.loadGroup(loader, tendonUrls, 'tendon', 'tendons', 'bones')
-    }
-    const fasciaUrls = await fetchManifest('models/extra/tissue/manifest.json')
-    if (fasciaUrls.length > 0) {
-      await this.loadGroup(loader, fasciaUrls, 'fascia', 'tissue', 'bones')
+      await this.loadGroup(new GLTFLoader(), ligamentUrls, 'ligament', 'ligaments', 'bones')
     }
     this.inflateLoadedLigaments()
     this.ligamentsLoaded = true
+  }
+
+  private async loadTendonsInternal(): Promise<void> {
+    const tendonUrls = await fetchManifest('models/extra/tendons/manifest.json')
+    if (tendonUrls.length > 0) {
+      await this.loadGroup(new GLTFLoader(), tendonUrls, 'tendon', 'tendons', 'bones')
+    }
+    this.tendonsLoaded = true
+  }
+
+  private async loadFasciaInternal(): Promise<void> {
+    const fasciaUrls = await fetchManifest('models/extra/tissue/manifest.json')
+    if (fasciaUrls.length > 0) {
+      await this.loadGroup(new GLTFLoader(), fasciaUrls, 'fascia', 'tissue', 'bones')
+    }
+    this.fasciaLoaded = true
+  }
+
+  private async loadOriginsInternal(): Promise<void> {
+    if (this.originUrls.length > 0) {
+      await this.loadGroup(new GLTFLoader(), this.originUrls, 'origin', 'attachments', 'bones')
+    }
+    this.originsLoaded = true
+    if (this.disposed) return
+    if (this.viewMode) this.applyViewPresentation()
+    else this.applySubjectVisibility()
   }
 
   /**

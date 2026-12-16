@@ -26,7 +26,7 @@ function assertFile(rel: string) {
 const ids = TISSUE.map((t) => t.id)
 assert.deepEqual(
   ids,
-  ['atfl', 'cfl', 'ptfl', 'aitfl', 'pitfl', 'trans_tibfib', 'deltoid_ligament', 'cervical_ligament', 'interosseous_talocalcaneal', 'flexor_retinaculum_ankle', 'long_plantar', 'spring_ligament', 'bifurcate', 'dorsal_tarsometatarsal', 'plantar_tarsometatarsal', 'cuneometatarsal_interosseous', 'acl', 'pcl', 'lcl', 'calcaneal_tendon', 'it_tract', 'flexor_retinaculum_wrist'],
+  ['atfl', 'cfl', 'ptfl', 'aitfl', 'pitfl', 'trans_tibfib', 'deltoid_ligament', 'cervical_ligament', 'interosseous_talocalcaneal', 'posterior_talocalcaneal', 'medial_talocalcaneal', 'flexor_retinaculum_ankle', 'long_plantar', 'spring_ligament', 'bifurcate', 'dorsal_tarsometatarsal', 'plantar_tarsometatarsal', 'cuneometatarsal_interosseous', 'acl', 'pcl', 'lcl', 'ischiofemoral', 'iliofemoral_descending', 'transverse_acetabular', 'sacrospinous', 'calcaneal_tendon', 'it_tract', 'flexor_retinaculum_wrist'],
 )
 assert.equal(new Set(ids).size, ids.length, 'tissue ids are unique')
 assert.ok(!ids.includes('deltoid'), 'deltoid ligament must not use the muscle id')
@@ -53,6 +53,35 @@ assert.ok(byId.acl.aliases.includes('ACL'))
 assert.ok(byId.lcl.aliases.some((a) => /lateral collateral/i.test(a)))
 assert.deepEqual(byId.acl.meshNames, ['acl_l', 'acl_r'])
 assert.ok(byId.dorsal_tarsometatarsal.aliases.some((a) => /Lisfranc/i.test(a)))
+
+assert.equal(byId.posterior_talocalcaneal.kind, 'ligament')
+assert.equal(byId.posterior_talocalcaneal.region, 'ankle')
+assert.deepEqual(byId.posterior_talocalcaneal.meshNames, ['post_talocalc_l', 'post_talocalc_r'])
+assert.equal(byId.medial_talocalcaneal.kind, 'ligament')
+assert.deepEqual(byId.medial_talocalcaneal.meshNames, ['med_talocalc_l', 'med_talocalc_r'])
+assert.equal(byId.ischiofemoral.region, 'hip')
+assert.deepEqual(byId.ischiofemoral.meshNames, ['ischiofemoral_l', 'ischiofemoral_r'])
+assert.equal(byId.iliofemoral_descending.displayName, 'iliofemoral ligament, descending part')
+assert.equal(byId.iliofemoral_descending.region, 'hip')
+assert.deepEqual(byId.iliofemoral_descending.meshNames, ['iliofemoral_desc_l', 'iliofemoral_desc_r'])
+assert.equal(byId.transverse_acetabular.displayName, 'transverse acetabular ligament')
+assert.equal(viewForTissueId('transverse_acetabular'), 'medial')
+assert.equal(byId.sacrospinous.region, 'pelvis')
+assert.deepEqual(byId.sacrospinous.meshNames, ['sacrospinous_l', 'sacrospinous_r'])
+assert.equal(TISSUE.filter((item) => item.kind === 'ligament').length, 24)
+assert.deepEqual(
+  TISSUE.filter((item) => item.kind === 'tendon').map((item) => item.id),
+  ['calcaneal_tendon'],
+)
+assert.deepEqual(
+  TISSUE.filter((item) => item.kind === 'fascia').map((item) => item.id),
+  ['flexor_retinaculum_ankle', 'it_tract', 'flexor_retinaculum_wrist'],
+)
+for (const id of ['posterior_talocalcaneal', 'medial_talocalcaneal', 'ischiofemoral', 'iliofemoral_descending', 'transverse_acetabular', 'sacrospinous']) {
+  const info = getTissueView(id)
+  const copy = [byId[id].displayName, ...byId[id].aliases, info?.description, info?.attachments, info?.features].join(' ')
+  assert.ok(!/\b(EXSC|KINE|mal30|zhip)\b/i.test(copy), id + ' learner copy has a course or seat code')
+}
 
 assert.ok(byId.deltoid_ligament.aliases.includes('deltoid ligament'))
 assert.ok(!byId.deltoid_ligament.aliases.includes('deltoid'))
@@ -165,13 +194,20 @@ assert.equal(coverage.muscles, MUSCLES.length)
 
 // --- filter chip ---
 assert.ok(main.includes('id="btn-view-tissue"'), 'Tissue chip missing')
-assert.ok(main.includes('aria-label="Cartilage and tissue"'), 'Tissue should share the Cartilage group')
+assert.ok(main.includes('id="btn-view-ligaments"'), 'Ligaments chip missing')
+assert.ok(main.includes('aria-label="Cartilage, ligaments, and tissue"'), 'Ligaments should share the Cartilage group')
 const groups = main.match(/<div class="view-filter-group"/g) ?? []
-assert.equal(groups.length, 3, 'View keeps subject, layers, and cartilage/tissue. X-ray is drill-only.')
-assert.match(main, /Both \/ Bones \/ Muscles \/ Attachments, All \/ Mid \/ Deep, and the Cartilage and Tissue chips/)
-assert.ok(!main.includes('id="btn-view-tissue"') || main.includes('viewTissueVisible'))
+assert.equal(groups.length, 3, 'View keeps subject, layers, and cartilage/ligaments/tissue. X-ray is drill-only.')
+assert.match(main, /Both \/ Bones \/ Muscles \/ Attachments, All \/ Mid \/ Deep, and the Cartilage, Ligaments, and Tissue chips/)
+assert.ok(main.includes('viewTissueVisible'))
+assert.ok(main.includes('viewLigamentsVisible'))
+assert.ok(main.includes("tissueKind === 'ligament'"))
+assert.match(main, /Ligaments shows ligament meshes\. Tissue shows tendons and fascia\./)
 assert.ok(pack.includes("name: 'tendons'"))
 assert.ok(pack.includes("name: 'tissue'"))
+const scene = readFileSync(path.join(root, 'src/scene/ThoraxScene.ts'), 'utf8')
+assert.ok(scene.includes("if (kind === 'ligament') return this.ligamentsVisible"))
+assert.ok(scene.includes("if (kind === 'tendon' || kind === 'fascia') return this.tissueVisible"))
 
 const kinds = ['ligament', 'tendon', 'fascia', 'bone', 'muscle', 'cartilage'] as const
 assert.deepEqual(

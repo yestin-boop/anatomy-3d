@@ -5347,6 +5347,154 @@ async function assertPolish(cdp) {
   shots.push({ name: 'polish', report: { rows } })
 }
 
+async function assertLeftoverPolish(cdp) {
+  const fail = (msg, extra) => {
+    throw new Error(`${msg}${extra ? `\n${JSON.stringify(extra)}` : ''}`)
+  }
+  const freezeCaret = () =>
+    cdp.evaluate(`(() => {
+      let hold = document.getElementById('qa-caret-hold')
+      if (!hold) {
+        hold = document.createElement('style')
+        hold.id = 'qa-caret-hold'
+        document.head.appendChild(hold)
+      }
+      hold.textContent = '.tw-caret::after,.tw-cursor{animation:none!important;opacity:1!important}'
+    })()`)
+  const searchReport = () =>
+    cdp.evaluate(`(() => {
+      const input = document.querySelector('#view-search')
+      const style = getComputedStyle(input)
+      const ctx = document.createElement('canvas').getContext('2d')
+      ctx.font = style.font
+      const textWidth = ctx.measureText(input.placeholder).width
+      const inner = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+      const box = input.getBoundingClientRect()
+      return {
+        placeholder: input.placeholder,
+        value: input.value,
+        textWidth: Math.ceil(textWidth),
+        inner: Math.floor(inner),
+        fits: textWidth <= inner + 0.5,
+        visible: box.width > 40 && box.height > 20 && box.bottom > 0 && box.top < innerHeight,
+      }
+    })()`)
+  const openSearch = () =>
+    cdp.evaluate(`(async () => {
+      await window.__anatomyQA.showMenu()
+      await window.__anatomyQA.startView()
+      window.__anatomyQA.expandViewSheet()
+      const input = document.querySelector('#view-search')
+      input.value = ''
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      return true
+    })()`, true)
+  const wordReport = () =>
+    cdp.evaluate(`(() => {
+      const word = document.querySelector('#target-word')
+      const caretEl = word?.querySelector('.tw-caret, .tw-cursor')
+      const box = caretEl?.getBoundingClientRect()
+      const shown = Boolean(box && box.width > 1 && box.height > 8 && caretEl.offsetParent)
+      return {
+        text: (word?.innerText || '').replace(/\\s+/g, ' ').trim(),
+        caret: Boolean(caretEl),
+        caretShown: shown,
+        choices: [...document.querySelectorAll('.type-choice')].map((b) => b.textContent.trim()),
+        label: document.querySelector('#type-label')?.textContent || '',
+      }
+    })()`)
+
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }],
+  })
+
+  await setViewport(cdp, 1440, 900, false)
+  await openSearch()
+  const searchDesktop = await searchReport()
+  if (!searchDesktop.fits || !searchDesktop.visible) fail('desktop search placeholder', searchDesktop)
+  if (!/ligaments/i.test(searchDesktop.placeholder) || searchDesktop.value !== '') fail('desktop search text', searchDesktop)
+  await saveShot(cdp, 'polish-search-desktop')
+  console.log('ok desktop search', JSON.stringify(searchDesktop))
+
+  await setViewport(cdp, 430, 932, true)
+  await cdp.evaluate(`window.dispatchEvent(new Event('resize'))`)
+  await openSearch()
+  const searchPhone = await searchReport()
+  if (!searchPhone.fits || !searchPhone.visible) fail('phone search placeholder', searchPhone)
+  if (!/ligaments/i.test(searchPhone.placeholder)) fail('phone search text', searchPhone)
+  await saveShot(cdp, 'polish-search-phone')
+  console.log('ok phone search', JSON.stringify(searchPhone))
+
+  const showSee = () =>
+    cdp.evaluate(
+      `window.__anatomyQA.showQuiz('ligaments', 'iliofemoral_descending', 0, 'see')`,
+      true,
+    )
+  await setViewport(cdp, 1440, 900, false)
+  await cdp.evaluate(`window.dispatchEvent(new Event('resize'))`)
+  const seeDesktopFrame = await showSee()
+  const seeDesktop = await wordReport()
+  if (seeDesktop.caret || seeDesktop.caretShown) fail('desktop see-it still has a caret', seeDesktop)
+  if (!/iliofemoral ligament, descending part/i.test(seeDesktop.text)) fail('desktop see-it name', seeDesktop)
+  if (seeDesktop.choices.length < 2) fail('desktop see-it choices', seeDesktop)
+  await saveShot(cdp, 'polish-see-desktop-iliofemoral')
+  console.log('ok desktop see', JSON.stringify(seeDesktop))
+
+  await setViewport(cdp, 430, 932, true)
+  await cdp.evaluate(`window.dispatchEvent(new Event('resize'))`)
+  await showSee()
+  const seePhone = await wordReport()
+  if (seePhone.caret || seePhone.caretShown) fail('phone see-it still has a caret', seePhone)
+  if (!/iliofemoral ligament, descending part/i.test(seePhone.text)) fail('phone see-it name', seePhone)
+  await saveShot(cdp, 'polish-see-phone-iliofemoral')
+  console.log('ok phone see', JSON.stringify(seePhone))
+
+  await setViewport(cdp, 1440, 900, false)
+  await cdp.evaluate(`window.dispatchEvent(new Event('resize'))`)
+  await freezeCaret()
+  await cdp.evaluate(
+    `window.__anatomyQA.showQuiz('ligaments', 'iliofemoral_descending', 0, 'hint')`,
+    true,
+  )
+  const hint = await wordReport()
+  if (!hint.caretShown) fail('hint lost its caret', hint)
+  await saveShot(cdp, 'polish-hint-desktop-iliofemoral')
+  console.log('ok hint caret', JSON.stringify(hint))
+
+  await cdp.evaluate(
+    `window.__anatomyQA.showQuiz('ligaments', 'bifurcate', 0, 'memory')`,
+    true,
+  )
+  const memory = await wordReport()
+  if (!/TYPE IT/i.test(memory.label)) fail('memory is not a typed answer', memory)
+  if (!memory.caretShown) fail('memory lost its caret', memory)
+  await saveShot(cdp, 'polish-memory-desktop-bifurcate')
+  console.log('ok memory caret', JSON.stringify(memory))
+
+  await cdp.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value: 'reduce' }],
+  })
+  const reduced = await cdp.evaluate(`(async () => {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const samples = []
+    const id = setInterval(() => samples.push(window.__anatomyQA.report().distance), 30)
+    await window.__anatomyQA.showMenu()
+    await window.__anatomyQA.showQuiz('ligaments', 'iliofemoral_descending', 0, 'see')
+    clearInterval(id)
+    const settled = window.__anatomyQA.report()
+    const mid = samples.filter((d) => d > 1.2 && d < 8).length
+    return { reduce, mid, sampleCount: samples.length, settled }
+  })()`, true)
+  if (!reduced.reduce) fail('reduced motion was not applied', reduced)
+  if (reduced.mid > 1) fail('reduced motion still eased the camera', reduced)
+  if (reduced.settled.viewId !== seeDesktopFrame.viewId) fail('reduced motion changed the view', { reduced, seeDesktopFrame })
+  if (Math.abs(reduced.settled.distance - seeDesktopFrame.distance) > 0.03) {
+    fail('reduced motion changed the settled distance', { reduced: reduced.settled, see: seeDesktopFrame })
+  }
+  await saveShot(cdp, 'polish-see-reduced-desktop')
+  console.log('ok reduced motion', JSON.stringify({ mid: reduced.mid, distance: reduced.settled.distance, view: reduced.settled.viewId }))
+}
+
 async function main() {
   await mkdir(OUT, { recursive: true })
   const chrome = launchChrome()
@@ -5381,6 +5529,11 @@ async function main() {
         `window.__anatomyQA.showQuiz(${JSON.stringify(subject)}, ${JSON.stringify(id)}, ${keyboard})`,
         true,
       )
+
+    if (process.env.QA_ASSERT_LEFTOVER === '1') {
+      await assertLeftoverPolish(cdp)
+      return
+    }
 
     if (process.env.QA_ASSERT_DELTOID === '1') {
       await assertDeltoidScene(cdp, quiz)
@@ -6079,7 +6232,7 @@ async function assertPack() {
   const packRes = await fetch(`${BASE}/models/packs/ligaments.pack`)
   if (!packRes.ok) throw new Error(`ligaments.pack HTTP ${packRes.status}`)
   const buf = Buffer.from(await packRes.arrayBuffer())
-  if (buf.length !== 53668) throw new Error(`ligaments.pack is ${buf.length} bytes, expected 53668`)
+  if (buf.length !== 794218) throw new Error(`ligaments.pack is ${buf.length} bytes, expected 794218`)
   if (buf.toString('latin1', 0, 4) !== 'ANPK') throw new Error('ligaments.pack is not ANPK')
   console.log(`ok ligaments.pack ${buf.length} ANPK revision ${rev.id}`)
 }

@@ -10,6 +10,7 @@ export type AnatomicalView =
   | 'posterior'
   | 'posterior-lateral'
   | 'lateral'
+  | 'medial'
   | 'anterior'
   | 'anterior-medial'
   | 'anterior-lateral'
@@ -18,6 +19,7 @@ export const ANATOMICAL_VIEWS: readonly AnatomicalView[] = [
   'posterior',
   'posterior-lateral',
   'lateral',
+  'medial',
   'anterior',
   'anterior-medial',
   'anterior-lateral',
@@ -179,6 +181,14 @@ const TISSUE_VIEW_FACE: Record<string, AnatomicalView> = {
   acl: 'anterior',
   pcl: 'posterior',
   lcl: 'lateral',
+  posterior_talocalcaneal: 'posterior',
+  medial_talocalcaneal: 'anterior-medial',
+  ischiofemoral: 'posterior',
+  iliofemoral_descending: 'anterior',
+  // The band runs anterior to posterior across the notch. An anterior camera
+  // looks along it, so the face is the medial wall of the hip.
+  transverse_acetabular: 'medial',
+  sacrospinous: 'posterior',
 }
 
 export function viewForTissue(item: TissueItem): AnatomicalView {
@@ -228,6 +238,8 @@ export function directionFor(view: AnatomicalView, side: -1 | 0 | 1): Vec3 {
       return norm(s * 0.18, 0.16, -1)
     case 'lateral':
       return norm(s, 0.14, 0.08)
+    case 'medial':
+      return norm(-s, 0.18, 0.32)
     case 'anterior-medial':
       return norm(-s * 0.7, 0.16, 0.86)
     case 'anterior-lateral':

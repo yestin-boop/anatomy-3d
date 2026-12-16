@@ -70,14 +70,16 @@ function escapeWord(text: string): string {
  * Typographic type-it word on the open well. Memory blanks are one
  * underscore-shaped mark per letter, with a caret at the first untyped
  * letter. The model shows through — no fade layer. See-it and hint still
- * show their letters as text. Not a box grid, a filled pill, or a connected
- * hangman line.
+ * show their letters as text. See-it omits the caret until a letter is
+ * typed, because the name is already on screen. Not a box grid, a filled
+ * pill, or a connected hangman line.
  */
 export function typedWordMarkup(
   answer: string,
   compactTyped: string,
   wrongAt: number,
   untypedClass: (letterIndex: number) => string,
+  caret = true,
 ): { html: string; sawWrong: boolean } {
   const chars = [...answer]
   let html = ''
@@ -107,7 +109,7 @@ export function typedWordMarkup(
       const cls = untypedClass(letterIdx)
       if (cls === 'tw-blank') {
         flushSpace()
-        if (!caretPlaced) {
+        if (caret && !caretPlaced) {
           html += `<span class="tw-mark tw-caret"></span>`
           caretPlaced = true
         } else {
@@ -116,7 +118,7 @@ export function typedWordMarkup(
       } else {
         flushSpace()
         const inner = escapeWord(ch.toLowerCase())
-        if (!caretPlaced) {
+        if (caret && !caretPlaced) {
           html += `<span class="${cls} tw-caret">${inner}</span>`
           caretPlaced = true
         } else html += `<span class="${cls}">${inner}</span>`
@@ -132,6 +134,6 @@ export function typedWordMarkup(
       .map((ch) => `<span class="tw-wrong">${escapeWord(ch)}</span>`)
       .join('')
   }
-  if (!caretPlaced) html += `<span class="tw-cursor"></span>`
+  if (caret && !caretPlaced) html += `<span class="tw-cursor"></span>`
   return { html, sawWrong }
 }
