@@ -729,8 +729,8 @@ patch, extensor carpi ulnaris triquetral patch).
 | `extra/attachments/insertion_anconeus_l/r` | anconeus | ulna (insertion) |
 | `extra/attachments/origin_anconeus_l/r` | anconeus | humerus (origin) |
 | `extra/attachments/insertion_anterior_belly_of_digastric_l/r` | anterior belly of digastric | mandible (insertion) |
-| `extra/attachments/insertion_ascending_part_of_trapezius_l/r` | ascending part of trapezius | occipital bone (origin) |
-| `extra/attachments/origin_ascending_part_of_trapezius_l/r` | ascending part of trapezius | clavicle (insertion) |
+| `extra/attachments/insertion_ascending_part_of_trapezius_l/r` | descending part of trapezius | occipital bone (origin) |
+| `extra/attachments/origin_ascending_part_of_trapezius_l/r` | descending part of trapezius | clavicle (insertion) |
 | `extra/attachments/insertion_biceps_brachii_l/r` | biceps brachii | radius (insertion) |
 | `extra/attachments/insertion_brachialis_l/r` | brachialis | ulna (insertion) |
 | `extra/attachments/origin_brachialis_l/r` | brachialis | humerus (origin) |
@@ -739,7 +739,7 @@ patch, extensor carpi ulnaris triquetral patch).
 | `extra/attachments/origin_clavicular_part_of_deltoid_l/r` | clavicular part of deltoid | clavicle (origin) |
 | `extra/attachments/origin_coracobrachialis_l/r` | coracobrachialis | scapula (origin) |
 | `extra/attachments/origin_deep_head_of_flexor_pollicis_brevis_l/r` | deep head of flexor pollicis brevis | trapezium (origin) |
-| `extra/attachments/origin_descending_part_of_trapezius_l/r` | descending part of trapezius | scapula (insertion) |
+| `extra/attachments/origin_descending_part_of_trapezius_l/r` | ascending part of trapezius | scapula (insertion) |
 | `extra/attachments/insertion_extensor_carpi_radialis_brevis_l/r` | extensor carpi radialis brevis | metacarpal 3 (insertion) |
 | `extra/attachments/insertion_extensor_carpi_radialis_longus_l/r` | extensor carpi radialis longus | metacarpal 2 (insertion) |
 | `extra/attachments/origin_extensor_carpi_radialis_longus_l/r` | extensor carpi radialis longus | humerus (origin) |

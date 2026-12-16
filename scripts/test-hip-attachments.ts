@@ -257,6 +257,8 @@ assert(tokens.includes('--pin-origin-ink: #12102A;'), 'origin ink is the violet 
 assert(tokens.includes('--pin-insertion: #6ED0C6;'), 'insertion teal stays')
 const scene = readFileSync(join(root, 'src/scene/ThoraxScene.ts'), 'utf8')
 assert(scene.includes('hideOppositePatellar'), 'the side view uses the opposite-knee hide')
+assert(scene.includes('(selected || (browsing && !hasSel))'), 'a selected attachments row hides the other films')
+assert(!scene.includes('quiet ? 0.62'), 'neighbour films are not left at opacity 0.62')
 assert(scene.includes('polygonOffsetFactor = -16') && scene.includes('polygonOffsetUnits = -24'), 'origin polygon offset is -16 / -24')
 assert(scene.includes('mat.side = THREE.FrontSide'), 'origin films are front faces only')
 assert(!scene.includes('syncItDepthHelpers'), 'the mid-thigh depth helper is gone')
@@ -330,6 +332,51 @@ assert(hipAttachmentsForMuscle('supraspinatus').length === 2, 'supraspinatus ori
 assert(hipAttachmentsForMuscle('semitendinosus').length === 2, 'semitendinosus origin and insertion')
 assert(hipAttachmentsForMuscle('gastrocnemius').length === 2, 'both gastrocnemius heads')
 assert(hipAttachmentsForMuscle('deltoid').length === 4, 'deltoid three origin parts and insertion')
+const trapOcc = hipAttachmentById('insertion_ascending_part_of_trapezius')!
+assert(
+  trapOcc.muscleName === 'descending part of trapezius' && attachmentRole(trapOcc) === 'origin' && trapOcc.siteName === 'occipital bone',
+  'occipital trapezius film is the descending origin',
+)
+assert(trapOcc.prompts[0]?.official === 'descending part of trapezius', 'occipital trapezius prompt names the descending part')
+assert(trapOcc.meshNames[0] === 'insertion_ascending_part_of_trapezius_l', 'occipital trapezius mesh name stays')
+const trapClav = hipAttachmentById('origin_ascending_part_of_trapezius')!
+assert(
+  trapClav.muscleName === 'descending part of trapezius' && attachmentRole(trapClav) === 'insertion' && trapClav.siteName === 'clavicle',
+  'clavicle trapezius film is the descending insertion',
+)
+assert(trapClav.prompts[0]?.official === 'descending part of trapezius', 'clavicle trapezius prompt names the descending part')
+const trapScap = hipAttachmentById('origin_descending_part_of_trapezius')!
+assert(
+  trapScap.muscleName === 'ascending part of trapezius' && attachmentRole(trapScap) === 'insertion' && trapScap.siteName === 'scapula',
+  'scapular trapezius film is the ascending insertion',
+)
+assert(trapScap.prompts[0]?.choices?.includes('descending part of trapezius') === true, 'ascending trapezius keeps descending as a distractor')
+assert(trapScap.prompts[0]?.official === 'ascending part of trapezius', 'scapular trapezius prompt names the ascending part')
+const trapTrans = hipAttachmentById('origin_transverse_part_of_trapezius')!
+assert(
+  trapTrans.muscleName === 'transverse part of trapezius' && attachmentRole(trapTrans) === 'insertion' && trapTrans.siteName === 'scapula',
+  'transverse trapezius stays',
+)
+assert(
+  attribution.includes('insertion_ascending_part_of_trapezius_l/r` | descending part of trapezius | occipital bone (origin)'),
+  'attribution names the occipital film as descending',
+)
+assert(
+  attribution.includes('origin_ascending_part_of_trapezius_l/r` | descending part of trapezius | clavicle (insertion)'),
+  'attribution names the clavicle film as descending',
+)
+assert(
+  attribution.includes('origin_descending_part_of_trapezius_l/r` | ascending part of trapezius | scapula (insertion)'),
+  'attribution names the scapular film as ascending',
+)
+assert(
+  attribution.includes('origin_transverse_part_of_trapezius_l/r` | transverse part of trapezius | scapula (insertion)'),
+  'transverse attribution stays',
+)
+const ehl = hipAttachmentById('insertion_extensor_hallucis_longus')!
+assert(ehl.siteName === 'proximal phalanx of toe 1' && attachmentRole(ehl) === 'insertion', 'EHL film stays labelled on the proximal phalanx')
+const extDig = hipAttachmentById('insertion_extensor_digitorum')!
+assert(extDig.siteName === 'proximal phalanx of little hand' && attachmentRole(extDig) === 'insertion', 'extensor digitorum film stays labelled on the little-finger proximal phalanx')
 assert(main.includes('hipAttachmentsForMuscle'), 'View shows every footprint for a muscle')
 assert(!HIP_ATTACHMENTS.some((row) => /soleus|gracilis_insertion|sartorius_insertion/.test(row.id)), 'overlapping and partial patches stay out')
 
