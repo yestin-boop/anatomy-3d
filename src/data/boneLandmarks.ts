@@ -90,16 +90,7 @@ export const BONE_LANDMARKS: BoneLandmark[] = [
     summary: 'Superior angle of scapula of the scapula.',
     prompt: prompt('landmark', 'superior angle of scapula', ['superior angle of scapula'], 'scapula · bone landmark', ['superior angle of scapula', 'acromial end', 'acromion']),
   },
-  {
-    id: 'landmark_inferior_angle_of_scapula',
-    name: 'inferior angle of scapula',
-    boneName: 'scapula',
-    meshNames: ['landmark_inferior_angle_of_scapula_l', 'landmark_inferior_angle_of_scapula_r'],
-    boneMeshes: ['scapula_l', 'scapula_r'],
-    view: 'posterior',
-    summary: 'Inferior angle of scapula of the scapula.',
-    prompt: prompt('landmark', 'inferior angle of scapula', ['inferior angle of scapula'], 'scapula · bone landmark', ['inferior angle of scapula', 'radial styloid process', 'radial tuberosity']),
-  },
+
   {
     id: 'landmark_medial_border_of_scapula',
     name: 'medial border of scapula',
@@ -400,16 +391,7 @@ export const BONE_LANDMARKS: BoneLandmark[] = [
     summary: 'Radial tuberosity of the radius.',
     prompt: prompt('landmark', 'radial tuberosity', ['radial tuberosity'], 'radius · bone landmark'),
   },
-  {
-    id: 'landmark_radial_styloid_process',
-    name: 'radial styloid process',
-    boneName: 'radius',
-    meshNames: ['landmark_radial_styloid_process_l', 'landmark_radial_styloid_process_r'],
-    boneMeshes: ['radius_l', 'radius_r'],
-    view: 'lateral',
-    summary: 'Radial styloid process of the radius.',
-    prompt: prompt('landmark', 'radial styloid process', ['radial styloid process'], 'radius · bone landmark'),
-  },
+
   {
     id: 'landmark_dorsal_radial_tubercle',
     name: 'dorsal radial tubercle',
@@ -480,16 +462,7 @@ export const BONE_LANDMARKS: BoneLandmark[] = [
     summary: 'Head of ulna of the ulna.',
     prompt: prompt('landmark', 'head of ulna', ['head of ulna'], 'ulna · bone landmark'),
   },
-  {
-    id: 'landmark_ulnar_styloid_process',
-    name: 'ulnar styloid process',
-    boneName: 'ulna',
-    meshNames: ['landmark_ulnar_styloid_process_l', 'landmark_ulnar_styloid_process_r'],
-    boneMeshes: ['ulna_l', 'ulna_r'],
-    view: 'anterior',
-    summary: 'Ulnar styloid process of the ulna.',
-    prompt: prompt('landmark', 'ulnar styloid process', ['ulnar styloid process'], 'ulna · bone landmark'),
-  },
+
   {
     id: 'landmark_supinator_crest',
     name: 'supinator crest',
@@ -990,16 +963,7 @@ export const BONE_LANDMARKS: BoneLandmark[] = [
     summary: 'Trochlea of talus of the talus.',
     prompt: prompt('landmark', 'trochlea of talus', ['trochlea of talus'], 'talus · bone landmark'),
   },
-  {
-    id: 'landmark_tuberosity_of_cuboid_bone',
-    name: 'tuberosity of cuboid bone',
-    boneName: 'cuboid',
-    meshNames: ['landmark_tuberosity_of_cuboid_bone_l', 'landmark_tuberosity_of_cuboid_bone_r'],
-    boneMeshes: ['cuboid_l', 'cuboid_r'],
-    view: 'lateral',
-    summary: 'Tuberosity of cuboid bone of the cuboid.',
-    prompt: prompt('landmark', 'tuberosity of cuboid bone', ['tuberosity of cuboid bone'], 'cuboid · bone landmark', ['tuberosity of cuboid bone', 'medial malleolus', 'medial supracondylar ridge']),
-  },
+
   {
     id: 'landmark_styloid_process_of_temporal_bone',
     name: 'styloid process of temporal bone',
