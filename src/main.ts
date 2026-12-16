@@ -562,7 +562,7 @@ app.innerHTML = `
           <button type="button" class="mode-card mode-card--span" data-subject="landmarks" id="subject-landmarks" aria-pressed="false">
             <span class="mode-key">K</span>
             <span class="mode-title">Bone landmarks</span>
-            <span class="mode-sub" id="landmark-count">95 landmarks</span>
+            <span class="mode-sub" id="landmark-count">99 landmarks</span>
           </button>
           <button type="button" class="mode-card mode-card--span" data-subject="ligaments" id="subject-ligaments" aria-pressed="false">
             <span class="mode-key">L</span>

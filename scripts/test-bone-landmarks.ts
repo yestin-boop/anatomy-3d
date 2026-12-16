@@ -9,11 +9,11 @@ function assert(cond: unknown, msg: string): void {
   if (cond) { passed += 1; return }
   failed += 1; console.error(`FAIL  ${msg}`)
 }
-assert(BONE_LANDMARKS.length === 95, `expected 95 landmarks, got ${BONE_LANDMARKS.length}`)
+assert(BONE_LANDMARKS.length === 99, `expected 99 landmarks, got ${BONE_LANDMARKS.length}`)
 const names = BONE_LANDMARKS.flatMap((r) => [...r.meshNames])
-assert(names.length === 190 && new Set(names).size === 190, '190 unique landmark meshes')
+assert(names.length === 198 && new Set(names).size === 198, '198 unique landmark meshes')
 const manifest = JSON.parse(readFileSync(join(root, 'public/models/extra/landmarks/manifest.json'), 'utf8')) as string[]
-assert(manifest.length === 190, 'manifest lists 190 files')
+assert(manifest.length === 198, 'manifest lists 198 files')
 for (const row of BONE_LANDMARKS) {
   assert(row.meshNames.length === 2 && row.meshNames[0]!.endsWith('_l') && row.meshNames[1]!.endsWith('_r'), `${row.id} both sides`)
   assert(row.prompt.ask === 'landmark' && row.prompt.official === row.name, `${row.id} prompt`)

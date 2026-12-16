@@ -910,7 +910,9 @@ Gauthier Kervyn, CC BY-SA 4.0; this derivative CC BY-SA 4.0.
 
 ## Bone landmarks (2026-12-16)
 
-95 named bone landmarks, both sides (190 marker meshes).
+99 named bone landmarks, both sides (198 marker meshes).
+
+Marker discs for inferior angle of scapula, ulnar and radial styloid, deltoid tuberosity, and cuboid tuberosity were re-projected onto the packed BodyParts3D bone surface from Muse's registered centres and faced toward each landmark's anatomical view (2026-12-16 seat fix).
 Source: Z-Anatomy `Startup.blend` landmark leader lines (CC BY-SA 4.0),
 seated with the same per-bone rigid registration already used for the
 Z-Anatomy attachment footprints on the packed BodyParts3D bones (CC BY 4.0).
@@ -921,21 +923,19 @@ a small disc at the source landmark point — it marks the point and does not
 claim a painted region. Existing attachment footprints and ligaments were
 not moved.
 
-On 2026-12-16 a box-side reseat kept Muse's registered centre for the deltoid
-tuberosity and rebuilt the disc facing laterally on the packed humerus so it
-stays on the shaft in a rotated view. Inferior angle of scapula, ulnar and
-radial styloid processes, and tuberosity of cuboid bone could not be made to
-sit visibly on the packed bone from the existing source and registration, so
-they were left out rather than inventing positions. Left out: spinous and transverse processes and other vertebral
+On 2026-12-16 a box-side reseat fixed five markers that failed a normal visual
+check (inferior angle of scapula, ulnar and radial styloid processes, deltoid
+tuberosity, tuberosity of cuboid bone): the Muse-registered centres were kept,
+re-projected onto the packed bone surface, given a 1 mm outward offset with tip
+correction so markers at bone extremities do not hang into empty space, and
+rebuilt as 5 mm discs facing the outward normal. No new landmark geometry was
+invented. Left out: spinous and transverse processes and other vertebral
 landmarks (source has only generic text labels, no per-vertebra geometry),
 landmarks whose leader line reaches neither packed bone (surgical neck of
 humerus, tubercle of scaphoid, hook of hamate, obturator foramen, head and
 neck of talus, calcaneal tuberosity, sustentaculum tali, tuberosity of
-navicular, mastoid process), landmarks that could not be seated visibly on
-the packed bone after a box-side reseat (inferior angle of scapula, ulnar
-styloid process, radial styloid process, tuberosity of cuboid bone), and
-generic surfaces, teeth, ear ossicles and articular facets not used to find
-an attachment.
+navicular, mastoid process), and generic surfaces, teeth, ear ossicles and
+articular facets not used to find an attachment.
 
 | GLB (left / right) | Landmark | Bone |
 | --- | --- | --- |
@@ -946,6 +946,7 @@ an attachment.
 | `extra/landmarks/landmark_supraglenoid_tubercle_l/r` | supraglenoid tubercle | scapula |
 | `extra/landmarks/landmark_infraglenoid_tubercle_l/r` | infraglenoid tubercle | scapula |
 | `extra/landmarks/landmark_superior_angle_of_scapula_l/r` | superior angle of scapula | scapula |
+| `extra/landmarks/landmark_inferior_angle_of_scapula_l/r` | inferior angle of scapula | scapula |
 | `extra/landmarks/landmark_medial_border_of_scapula_l/r` | medial border of scapula | scapula |
 | `extra/landmarks/landmark_lateral_border_of_scapula_l/r` | lateral border of scapula | scapula |
 | `extra/landmarks/landmark_superior_border_of_scapula_l/r` | superior border of scapula | scapula |
@@ -976,6 +977,7 @@ an attachment.
 | `extra/landmarks/landmark_head_of_radius_l/r` | head of radius | radius |
 | `extra/landmarks/landmark_neck_of_radius_l/r` | neck of radius | radius |
 | `extra/landmarks/landmark_radial_tuberosity_l/r` | radial tuberosity | radius |
+| `extra/landmarks/landmark_radial_styloid_process_l/r` | radial styloid process | radius |
 | `extra/landmarks/landmark_dorsal_radial_tubercle_l/r` | dorsal radial tubercle | radius |
 | `extra/landmarks/landmark_ulnar_notch_l/r` | ulnar notch | radius |
 | `extra/landmarks/landmark_olecranon_l/r` | olecranon | ulna |
@@ -983,6 +985,7 @@ an attachment.
 | `extra/landmarks/landmark_trochlear_notch_l/r` | trochlear notch | ulna |
 | `extra/landmarks/landmark_radial_notch_l/r` | radial notch | ulna |
 | `extra/landmarks/landmark_head_of_ulna_l/r` | head of ulna | ulna |
+| `extra/landmarks/landmark_ulnar_styloid_process_l/r` | ulnar styloid process | ulna |
 | `extra/landmarks/landmark_supinator_crest_l/r` | supinator crest | ulna |
 | `extra/landmarks/landmark_iliac_crest_l/r` | iliac crest | hip bone |
 | `extra/landmarks/landmark_anterior_superior_iliac_spine_l/r` | anterior superior iliac spine | hip bone |
@@ -1033,6 +1036,7 @@ an attachment.
 | `extra/landmarks/landmark_lateral_malleolus_l/r` | lateral malleolus | fibula |
 | `extra/landmarks/landmark_tubercle_of_iliotibial_tract_l/r` | tubercle of iliotibial tract | tibia |
 | `extra/landmarks/landmark_trochlea_of_talus_l/r` | trochlea of talus | talus |
+| `extra/landmarks/landmark_tuberosity_of_cuboid_bone_l/r` | tuberosity of cuboid bone | cuboid |
 | `extra/landmarks/landmark_styloid_process_of_temporal_bone_l/r` | styloid process of temporal bone | temporal bone |
 
 Licence: CC BY-SA 4.0. Credit: BodyParts3D © DBCLS, CC BY 4.0; Z-Anatomy by
