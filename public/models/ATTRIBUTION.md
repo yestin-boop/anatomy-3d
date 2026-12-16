@@ -919,7 +919,15 @@ surface; where the line stops short, it was extended along its own direction
 to the bone, or the symmetric counterpart point was mirrored. Each marker is
 a small disc at the source landmark point — it marks the point and does not
 claim a painted region. Existing attachment footprints and ligaments were
-not moved. Left out: spinous and transverse processes and other vertebral
+not moved.
+
+On 2026-12-16 a box-side reseat fixed five markers that failed a normal visual
+check (inferior angle of scapula, ulnar and radial styloid processes, deltoid
+tuberosity, tuberosity of cuboid bone): the Muse-registered centres were kept,
+re-projected onto the packed bone surface, given a 1 mm outward offset with tip
+correction so markers at bone extremities do not hang into empty space, and
+rebuilt as 5 mm discs facing the outward normal. No new landmark geometry was
+invented. Left out: spinous and transverse processes and other vertebral
 landmarks (source has only generic text labels, no per-vertebra geometry),
 landmarks whose leader line reaches neither packed bone (surgical neck of
 humerus, tubercle of scaphoid, hook of hamate, obturator foramen, head and
