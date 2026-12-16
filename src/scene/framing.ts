@@ -426,6 +426,14 @@ export function preferredViewId(center: Vec3, bodyHalfWidth: number, span?: View
   return best.id
 }
 
+/**
+ * A foot bone. Used to tell the selected foot from the other one when a
+ * small ligament would otherwise leave the opposite heel in frame.
+ */
+export function isFootBoneName(name: string): boolean {
+  return /^(calcaneus|talus|navicular|cuboid|cuneiform_|metatarsal\d|phal_foot_)/.test(name)
+}
+
 /** Frame one side of a bilateral target so that side fills the view. */
 export function namesForOneSide(names: string[]): string[] {
   const left: string[] = []
