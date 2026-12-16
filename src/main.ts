@@ -666,7 +666,7 @@ app.innerHTML = `
           id="view-search"
           class="view-search"
           type="search"
-          placeholder="Bones, muscles, attachments"
+          placeholder="Bones, muscles, ligaments"
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
@@ -1229,7 +1229,14 @@ function renderTargetWord(bone: QuizEntry | null): void {
   const level = currentLevel()
   const compactTyped = compactLetters(state.typed)
   const wrongAt = firstWrongIndex(state.typed, acceptedNames(bone))
-  const painted = typedWordMarkup(answer, compactTyped, wrongAt, (index) => untypedLetterClass(level, index))
+  const showCaret = level !== 'see' || compactTyped.length > 0
+  const painted = typedWordMarkup(
+    answer,
+    compactTyped,
+    wrongAt,
+    (index) => untypedLetterClass(level, index),
+    showCaret,
+  )
   targetWord.innerHTML = (painted.sawWrong ? wrongMarkHtml() : '') + painted.html
 }
 

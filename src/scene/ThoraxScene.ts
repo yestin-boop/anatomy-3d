@@ -1882,6 +1882,10 @@ export class ThoraxScene {
   private tickViewFrame(dt: number): void {
     const frame = this.viewFrame
     if (!frame) return
+    if (this.prefersReducedMotion()) {
+      this.jumpViewPose(frame.endTarget, frame.endPos, frame.up)
+      return
+    }
     frame.elapsed += dt
     const u = Math.min(1, frame.elapsed / frame.duration)
     const e = u * u * (3 - 2 * u)
@@ -2806,12 +2810,28 @@ export class ThoraxScene {
     this.startViewPose(pivot.clone(), endPos, 0.34)
   }
 
+  private prefersReducedMotion(): boolean {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  }
+
+  private jumpViewPose(endTarget: THREE.Vector3, endPos: THREE.Vector3, up: THREE.Vector3): void {
+    this.controls.target.copy(endTarget)
+    this.camera.position.copy(endPos)
+    this.camera.up.copy(up)
+    this.viewFrame = null
+  }
+
   private startViewPose(
     endTarget: THREE.Vector3,
     endPos: THREE.Vector3,
     duration: number,
     up?: THREE.Vector3,
   ): void {
+    const poseUp = (up ?? new THREE.Vector3(0, 1, 0)).clone()
+    if (this.prefersReducedMotion()) {
+      this.jumpViewPose(endTarget, endPos, poseUp)
+      return
+    }
     this.viewFrame = {
       startTarget: this.controls.target.clone(),
       endTarget: endTarget.clone(),
@@ -2819,7 +2839,7 @@ export class ThoraxScene {
       endPos: endPos.clone(),
       elapsed: 0,
       duration,
-      up: (up ?? new THREE.Vector3(0, 1, 0)).clone(),
+      up: poseUp,
     }
   }
 
