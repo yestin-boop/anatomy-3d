@@ -479,7 +479,7 @@ export class ThoraxScene {
   private studyHide = new Set<string>()
   private studyContext = new Set<string>()
   private targetIds = new Set<string>()
-  private subject: 'bones' | 'muscles' | 'attachments' | 'ligaments' = 'bones'
+  private subject: 'bones' | 'muscles' | 'attachments' | 'ligaments' | 'landmarks' = 'bones'
   private spinning = true
   private look: MaterialLook = 'solid'
   /** Drill look to restore when leaving View. View itself is always solid. */
@@ -919,7 +919,7 @@ export class ThoraxScene {
     this.controls.update()
   }
 
-  setSubject(subject: 'bones' | 'muscles' | 'attachments' | 'ligaments'): void {
+  setSubject(subject: 'bones' | 'muscles' | 'attachments' | 'ligaments' | 'landmarks'): void {
     this.subject = subject
     if (subject === 'muscles') {
       void this.ensureMusclesLoaded().then(() => this.applySubjectVisibility())
@@ -927,17 +927,17 @@ export class ThoraxScene {
     if (subject === 'ligaments') {
       void this.ensureLigamentsLoaded().then(() => this.applySubjectVisibility())
     }
-    if (subject === 'attachments') {
+    if (subject === 'attachments' || subject === 'landmarks') {
       void this.ensureOriginsLoaded().then(() => this.applySubjectVisibility())
     }
     this.applySubjectVisibility()
   }
 
-  async setSubjectAsync(subject: 'bones' | 'muscles' | 'attachments' | 'ligaments'): Promise<void> {
+  async setSubjectAsync(subject: 'bones' | 'muscles' | 'attachments' | 'ligaments' | 'landmarks'): Promise<void> {
     this.subject = subject
     if (subject === 'muscles') await this.ensureMusclesLoaded()
     if (subject === 'ligaments') await this.ensureLigamentsLoaded()
-    if (subject === 'attachments') await this.ensureOriginsLoaded()
+    if (subject === 'attachments' || subject === 'landmarks') await this.ensureOriginsLoaded()
     this.applySubjectVisibility()
   }
 
@@ -1021,14 +1021,15 @@ export class ThoraxScene {
         continue
       }
       if (kind === 'origin') {
-        if (this.subject !== 'attachments') {
+        const isLandmark = name.startsWith('landmark_')
+        if (isLandmark ? this.subject !== 'landmarks' : this.subject !== 'attachments') {
           mesh.visible = false
           continue
         }
         this.paintOrigin(mesh, mat, name, hasTarget)
         continue
       }
-      if (this.subject === 'bones' || this.subject === 'attachments') {
+      if (this.subject === 'bones' || this.subject === 'attachments' || this.subject === 'landmarks') {
         // Hide muscles in bone and attachment drills. Cartilage stays a faint
         // rib context for bones only. Attachment drills show the origin patch.
         mesh.visible = kind === 'bone' || (this.subject === 'bones' && kind === 'cartilage')
@@ -1113,7 +1114,7 @@ export class ThoraxScene {
     })
     mesh.visible = show
     if (!show) return
-    const paint = originPaintForMesh(name)
+    const paint = name.startsWith('landmark_') ? { color: 0xf2b544, emissive: 0x6b4400 } : originPaintForMesh(name)
     const onTop = footprintOnTop({
       selected,
       muscleSelection: this.selectionIncludesMuscle,
@@ -1152,7 +1153,7 @@ export class ThoraxScene {
     const show = !isolate || selected
     mesh.visible = show
     if (!show) return
-    const paint = originPaintForMesh(name)
+    const paint = name.startsWith('landmark_') ? { color: 0xf2b544, emissive: 0x6b4400 } : originPaintForMesh(name)
     const hot = isolate && selected
     mat.color.setHex(paint.color)
     mat.emissive.setHex(paint.emissive)
@@ -4040,6 +4041,10 @@ export class ThoraxScene {
   private async loadOriginsInternal(): Promise<void> {
     if (this.originUrls.length > 0) {
       await this.loadGroup(new GLTFLoader(), this.originUrls, 'origin', 'attachments', 'bones')
+    }
+    const landmarkUrls = await fetchManifest('models/extra/landmarks/manifest.json')
+    if (landmarkUrls.length > 0) {
+      await this.loadGroup(new GLTFLoader(), landmarkUrls, 'origin', 'landmarks', 'bones')
     }
     this.originsLoaded = true
     if (this.disposed) return
