@@ -650,10 +650,11 @@ app.innerHTML = `
       <button type="button" class="view-filter-btn" data-view-layer="mid" aria-pressed="false">Mid</button>
       <button type="button" class="view-filter-btn" data-view-layer="deep" aria-pressed="false">Deep</button>
     </div>
-    <div class="view-filter-group" role="group" aria-label="Cartilage, ligaments, and tissue">
+    <div class="view-filter-group" role="group" aria-label="Cartilage, ligaments, tissue, and landmarks">
       <button type="button" class="view-filter-btn view-filter-btn--on" id="btn-view-cartilage" aria-pressed="true">Cartilage</button>
       <button type="button" class="view-filter-btn view-filter-btn--on" id="btn-view-ligaments" aria-pressed="true">Ligaments</button>
       <button type="button" class="view-filter-btn view-filter-btn--on" id="btn-view-tissue" aria-pressed="true">Tissue</button>
+      <button type="button" class="view-filter-btn view-filter-btn--on" id="btn-view-landmarks" aria-pressed="true">Landmarks</button>
     </div>
   </div>
   <aside class="view-panel" id="view-panel" hidden>
@@ -683,7 +684,7 @@ app.innerHTML = `
       <p class="view-empty" id="view-empty">Search or tap a structure for its name and a short description.</p>
       <details class="view-help">
         <summary>How to look around</summary>
-        <p>Tap again near the same spot to cycle through what is underneath, or pick from the also-here list. Drag to rotate. Two-finger or right-drag pans. Scroll zooms. Both / Bones / Muscles / Attachments, All / Mid / Deep, and the Cartilage, Ligaments, and Tissue chips peel layers. Ligaments shows ligament meshes. Tissue shows tendons and fascia. Focus dims the surroundings, Isolate keeps the bones it attaches to, Hide clears the selected muscle, and Attachments shows its patches. View stays solid. Tap empty space to clear.</p>
+        <p>Tap again near the same spot to cycle through what is underneath, or pick from the also-here list. Drag to rotate. Two-finger or right-drag pans. Scroll zooms. Both / Bones / Muscles / Attachments, All / Mid / Deep, and the Cartilage, Ligaments, Tissue, and Landmarks chips peel layers. Ligaments shows ligament meshes. Tissue shows tendons and fascia. Landmarks shows the bone-landmark discs in Attachments. Focus dims the surroundings, Isolate keeps the bones it attaches to, Hide clears the selected muscle, and Attachments shows its patches. View stays solid. Tap empty space to clear.</p>
       </details>
       <div class="view-card" id="view-card" hidden>
         <div class="view-kicker">
@@ -868,6 +869,7 @@ const viewList = document.querySelector<HTMLDivElement>('#view-list')!
 const btnViewCartilage = document.querySelector<HTMLButtonElement>('#btn-view-cartilage')!
 const btnViewLigaments = document.querySelector<HTMLButtonElement>('#btn-view-ligaments')!
 const btnViewTissue = document.querySelector<HTMLButtonElement>('#btn-view-tissue')!
+const btnViewLandmarks = document.querySelector<HTMLButtonElement>('#btn-view-landmarks')!
 const viewCard = document.querySelector<HTMLDivElement>('#view-card')!
 const viewKind = document.querySelector<HTMLElement>('#view-kind')!
 const viewRegion = document.querySelector<HTMLElement>('#view-region')!
@@ -2107,6 +2109,7 @@ function revealStructureFromList(entry: ListEntry): void {
       cartilageVisible: viewCartilageVisible,
       ligamentsVisible: viewLigamentsVisible,
       tissueVisible: viewTissueVisible,
+      landmarksVisible: viewLandmarksVisible,
     })
     syncViewFilterButtons()
   }
@@ -2401,6 +2404,8 @@ let viewCartilageVisible = true
 let viewLigamentsVisible = true
 /** Tendons and fascia. Ligaments have their own chip. */
 let viewTissueVisible = true
+/** Amber bone-landmark discs in Attachments. On keeps the current view. */
+let viewLandmarksVisible = true
 let viewSettingsOpen = false
 /** Focus is the shipped dimmed surroundings. Full leaves them solid. Isolate hides the rest. */
 let selectionMode: SelectionViewMode = 'focus'
@@ -2414,7 +2419,8 @@ function viewFiltersAtDefaults(): boolean {
     muscleLayerFilter === 'all' &&
     viewCartilageVisible &&
     viewLigamentsVisible &&
-    viewTissueVisible
+    viewTissueVisible &&
+    viewLandmarksVisible
   )
 }
 
@@ -2463,6 +2469,8 @@ function syncViewFilterButtons(): void {
   btnViewLigaments.setAttribute('aria-pressed', viewLigamentsVisible ? 'true' : 'false')
   btnViewTissue.classList.toggle('view-filter-btn--on', viewTissueVisible)
   btnViewTissue.setAttribute('aria-pressed', viewTissueVisible ? 'true' : 'false')
+  btnViewLandmarks.classList.toggle('view-filter-btn--on', viewLandmarksVisible)
+  btnViewLandmarks.setAttribute('aria-pressed', viewLandmarksVisible ? 'true' : 'false')
   viewSettings.classList.toggle('is-dirty', !viewFiltersAtDefaults())
 }
 
@@ -2473,6 +2481,7 @@ function applyViewDisplay(): void {
     cartilageVisible: viewCartilageVisible,
     ligamentsVisible: viewLigamentsVisible,
     tissueVisible: viewTissueVisible,
+    landmarksVisible: viewLandmarksVisible,
   })
   syncViewFilterButtons()
   if (state.viewing && !scene.viewSelectionVisible()) {
@@ -2619,6 +2628,7 @@ async function startView(): Promise<void> {
     cartilageVisible: viewCartilageVisible,
     ligamentsVisible: viewLigamentsVisible,
     tissueVisible: viewTissueVisible,
+    landmarksVisible: viewLandmarksVisible,
   })
   } catch (err) {
     console.error(err)
@@ -3609,6 +3619,13 @@ btnViewTissue.addEventListener('pointerdown', (e) => {
   e.preventDefault()
   e.stopPropagation()
   viewTissueVisible = !viewTissueVisible
+  applyViewDisplay()
+})
+
+btnViewLandmarks.addEventListener('pointerdown', (e) => {
+  e.preventDefault()
+  e.stopPropagation()
+  viewLandmarksVisible = !viewLandmarksVisible
   applyViewDisplay()
 })
 
@@ -6009,7 +6026,7 @@ function pinForcedKeyboard(px: number): void {
 }
 
 async function qaShowQuiz(
-  subject: 'bones' | 'muscles' | 'attachments' | 'ligaments',
+  subject: 'bones' | 'muscles' | 'attachments' | 'ligaments' | 'landmarks',
   id: string,
   keyboardPx: number,
   level: Level = 'memory',
@@ -6057,9 +6074,14 @@ async function qaShowQuiz(
   if (subject === 'muscles') await scene.setSubjectAsync('muscles')
   else if (subject === 'ligaments') await scene.setSubjectAsync('ligaments')
   else if (subject === 'attachments') await scene.setSubjectAsync('attachments')
+  else if (subject === 'landmarks') await scene.setSubjectAsync('landmarks')
   else scene.setSubject('bones')
   if (!state.playing) return scene.getFramingReport()
-  const sel = subject === 'ligaments' ? null : qaEntry(subject === 'attachments' ? 'attachments' : subject, id)
+  const landmark = subject === 'landmarks' ? BONE_LANDMARKS.find((row) => row.id === id) : undefined
+  const sel =
+    subject === 'ligaments' || subject === 'landmarks'
+      ? null
+      : qaEntry(subject === 'attachments' ? 'attachments' : subject, id)
   const attachment = subject === 'attachments' ? hipAttachmentById(id) : undefined
   const ligament = subject === 'ligaments' ? ligamentToEntry(id) : null
   state.queue = [
@@ -6069,13 +6091,16 @@ async function qaShowQuiz(
         ? attachmentToEntry(attachment!)
         : subject === 'ligaments'
           ? ligament!
-          : boneToEntry(AXIAL_BONES.find((b) => b.id === id)!),
+          : subject === 'landmarks'
+            ? landmarkToEntry(landmark!)
+            : boneToEntry(AXIAL_BONES.find((b) => b.id === id)!),
   ]
   state.index = 0
   state.promptIndex = attachment ? Math.min(promptIndex, attachment.prompts.length - 1) : 0
   updateHud()
   syncFramingInsetsNow()
   if (ligament) scene.setTarget(ligament.meshNames, ligament.view ?? viewForTissueId(ligament.id))
+  else if (landmark) scene.setTarget([...landmark.meshNames], landmark.view)
   else if (sel) scene.setTarget(sel.meshNames, catalogViewFor(sel.kind, sel.id))
   await scene.whenPoseSettled()
   syncFramingInsetsNow()
@@ -6551,18 +6576,21 @@ function qaSetViewDisplay(partial: {
   cartilageVisible?: boolean
   ligamentsVisible?: boolean
   tissueVisible?: boolean
+  landmarksVisible?: boolean
 }): {
   subjectFilter: ViewSubjectFilter
   muscleLayer: MuscleLayerFilter
   cartilageVisible: boolean
   ligamentsVisible: boolean
   tissueVisible: boolean
+  landmarksVisible: boolean
 } {
   if (partial.subjectFilter !== undefined) viewSubjectFilter = partial.subjectFilter
   if (partial.muscleLayer !== undefined) muscleLayerFilter = partial.muscleLayer
   if (partial.cartilageVisible !== undefined) viewCartilageVisible = partial.cartilageVisible
   if (partial.ligamentsVisible !== undefined) viewLigamentsVisible = partial.ligamentsVisible
   if (partial.tissueVisible !== undefined) viewTissueVisible = partial.tissueVisible
+  if (partial.landmarksVisible !== undefined) viewLandmarksVisible = partial.landmarksVisible
   applyViewDisplay()
   return {
     subjectFilter: viewSubjectFilter,
@@ -6570,6 +6598,7 @@ function qaSetViewDisplay(partial: {
     cartilageVisible: viewCartilageVisible,
     ligamentsVisible: viewLigamentsVisible,
     tissueVisible: viewTissueVisible,
+    landmarksVisible: viewLandmarksVisible,
   }
 }
 
@@ -6596,6 +6625,7 @@ function qaViewChrome(): Record<string, unknown> {
   const panel = document.querySelector('#view-panel')
   const ligamentBtn = document.querySelector('#btn-view-ligaments')
   const tissueBtn = document.querySelector('#btn-view-tissue')
+  const landmarkBtn = document.querySelector('#btn-view-landmarks')
   const menuBtn = document.querySelector('#btn-menu-top')
   const licence = document.querySelector<HTMLElement>('.footer-attr')
   const licenceStyle = licence ? getComputedStyle(licence) : null
@@ -6613,6 +6643,7 @@ function qaViewChrome(): Record<string, unknown> {
     filtersDisplay: filters ? getComputedStyle(filters).display : null,
     ligamentsPressed: ligamentBtn?.getAttribute('aria-pressed') ?? null,
     tissuePressed: tissueBtn?.getAttribute('aria-pressed') ?? null,
+    landmarksPressed: landmarkBtn?.getAttribute('aria-pressed') ?? null,
     canvasRect: box(canvas),
     handleRect: box(handle),
     handleText: handle?.textContent ?? null,
@@ -7979,6 +8010,7 @@ function qaSelectionReport(): Record<string, unknown> {
     cartilage: scene.isCartilageVisible(),
     ligaments: scene.isLigamentsVisible(),
     tissue: scene.isTissueVisible(),
+    landmarks: scene.isLandmarksVisible(),
   }
 }
 

@@ -106,6 +106,16 @@ export function originFilmVisible(input: {
   return input.selected && input.showAttachments
 }
 
+/**
+ * Bone-landmark discs share the origin kind and the `landmark_` name prefix.
+ * The View chip hides those discs only. Origin films, insertion films, and
+ * every other mesh stay. The bone-landmark drill does not call this.
+ */
+export function landmarkMarkerShown(meshName: string, landmarksVisible: boolean): boolean {
+  if (!meshName.startsWith('landmark_')) return true
+  return landmarksVisible
+}
+
 /** The selected muscle's own films paint over that solid muscle. Hiding the muscle seats them on the bone again. */
 export function footprintOnTop(input: {
   selected: boolean

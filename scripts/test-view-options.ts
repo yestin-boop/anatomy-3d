@@ -9,6 +9,7 @@ import {
   contextIsDimmed,
   footprintOnTop,
   isolateKeepNames,
+  landmarkMarkerShown,
   originFilmVisible,
   selectionHasAttachments,
 } from '../src/data/selectionView.ts'
@@ -223,6 +224,13 @@ assert(
 assert(ORIGIN_PAINT.color === 0x7e7bff, 'origin stays violet')
 assert(INSERTION_PAINT.color === 0x6ed0c6, 'insertion stays teal')
 
+assert(landmarkMarkerShown('landmark_tibial_tuberosity_l', true), 'Landmarks on keeps the disc')
+assert(landmarkMarkerShown('landmark_tibial_tuberosity_r', true), 'both sides stay when Landmarks is on')
+assert(!landmarkMarkerShown('landmark_inferior_angle_of_scapula_l', false), 'Landmarks off hides every landmark disc')
+assert(landmarkMarkerShown('origin_gluteus_maximus_l', false), 'an origin film stays when Landmarks is off')
+assert(landmarkMarkerShown('insertion_biceps_brachii_l', false), 'an insertion film stays when Landmarks is off')
+assert(landmarkMarkerShown('iliofemoral_desc_l', false), 'a ligament is not treated as a landmark disc')
+
 const main = readFileSync(join(root, 'src/main.ts'), 'utf8')
 const card = main.slice(main.indexOf('id="view-card"'), main.indexOf('id="view-facts"'))
 assert(card.includes('>Focus<') && card.includes('>Isolate<'), 'the selection card offers Focus and Isolate')
@@ -236,6 +244,11 @@ assert(filters.includes('data-view-subject="attachments"'), 'Attachments filter 
 assert(filters.includes('data-view-layer="all"') && filters.includes('data-view-layer="deep"'), 'All / Mid / Deep stay')
 assert(filters.includes('id="btn-view-cartilage"') && filters.includes('id="btn-view-tissue"'), 'Cartilage and Tissue stay')
 assert(filters.includes('id="btn-view-ligaments"'), 'Ligaments stays with Cartilage and Tissue')
+assert(filters.includes('id="btn-view-landmarks" aria-pressed="true">Landmarks'), 'Landmarks chip starts on')
+assert(
+  filters.includes('aria-label="Cartilage, ligaments, tissue, and landmarks"'),
+  'Landmarks shares the Cartilage chip group',
+)
 assert(!filters.includes('data-look'), 'View has no X-ray control')
 assert(filters.includes('data-view-subject="both" aria-pressed="true"'), 'Both reports pressed')
 assert(filters.includes('data-view-layer="all" aria-pressed="true"'), 'All reports pressed')
@@ -245,6 +258,15 @@ assert(
 )
 
 const scene = readFileSync(join(root, 'src/scene/ThoraxScene.ts'), 'utf8')
+assert(scene.includes("name.startsWith('landmark_') ? { color: 0xf2b544, emissive: 0x6b4400 }"), 'landmark discs stay amber')
+assert(scene.includes('landmarkMarkerShown(name, this.landmarksVisible)'), 'View hides landmark discs through the chip')
+const viewPaint = scene.slice(scene.indexOf('private paintOriginInView'), scene.indexOf('private paintOrigin('))
+const drillPaint = scene.slice(scene.indexOf('private paintOrigin('), scene.indexOf('setTarget('))
+assert(viewPaint.includes('landmarkMarkerShown'), 'the View painter is the one that reads the chip')
+assert(
+  !drillPaint.includes('landmarksVisible') && !drillPaint.includes('landmarkMarkerShown'),
+  'the bone landmark drill ignores the View chip',
+)
 assert(scene.includes('polygonOffsetFactor = -16') && scene.includes('polygonOffsetUnits = -24'), 'films are not moved, only offset')
 assert(scene.includes('mat.side = THREE.FrontSide'), 'films stay front faces')
 assert(scene.includes('opacity = dim ? this.fadedOpacity(name, VIEW_DIM_OPACITY_MUSCLE) : 1'), 'a selected muscle stays opaque')

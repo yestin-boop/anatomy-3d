@@ -11,6 +11,7 @@ import { hideOppositePatellar, originPaintForMesh } from '../data/hipAttachments
 import {
   contextIsDimmed,
   footprintOnTop,
+  landmarkMarkerShown,
   originFilmVisible,
   type SelectionViewMode,
 } from '../data/selectionView'
@@ -524,6 +525,8 @@ export class ThoraxScene {
   private ligamentsVisible = true
   /** Tendons and fascia. Ligament meshes follow ligamentsVisible. */
   private tissueVisible = true
+  /** Amber bone-landmark discs in View. The landmark drill does not read this. */
+  private landmarksVisible = true
   private raycaster = new THREE.Raycaster()
   private pointerNdc = new THREE.Vector2()
   private _scratchA = new THREE.Vector3()
@@ -1108,14 +1111,15 @@ export class ThoraxScene {
   ): void {
     const selected = this.viewSelected.has(name)
     const browsing = this.viewSubjectFilter === 'attachments'
-    const show = originFilmVisible({
-      selected,
-      browsing,
-      muscleSelection: hasSel && this.selectionIncludesMuscle,
-      showAttachments: this.showAttachments,
-      oppositeHidden: hideOppositePatellar(name, this.viewSelected),
-      attachmentRowSelected: browsing && hasSel && !this.selectionIncludesMuscle,
-    })
+    const show =
+      originFilmVisible({
+        selected,
+        browsing,
+        muscleSelection: hasSel && this.selectionIncludesMuscle,
+        showAttachments: this.showAttachments,
+        oppositeHidden: hideOppositePatellar(name, this.viewSelected),
+        attachmentRowSelected: browsing && hasSel && !this.selectionIncludesMuscle,
+      }) && landmarkMarkerShown(name, this.landmarksVisible)
     mesh.visible = show
     if (!show) return
     const paint = name.startsWith('landmark_') ? { color: 0xf2b544, emissive: 0x6b4400 } : originPaintForMesh(name)
@@ -2111,12 +2115,14 @@ export class ThoraxScene {
     cartilageVisible?: boolean
     ligamentsVisible?: boolean
     tissueVisible?: boolean
+    landmarksVisible?: boolean
   }): void {
     if (opts.subjectFilter) this.viewSubjectFilter = opts.subjectFilter
     if (opts.muscleLayer) this.muscleLayerFilter = opts.muscleLayer
     if (opts.cartilageVisible !== undefined) this.cartilageVisible = opts.cartilageVisible
     if (opts.ligamentsVisible !== undefined) this.ligamentsVisible = opts.ligamentsVisible
     if (opts.tissueVisible !== undefined) this.tissueVisible = opts.tissueVisible
+    if (opts.landmarksVisible !== undefined) this.landmarksVisible = opts.landmarksVisible
     if (this.viewMode) this.applyViewPresentation()
   }
 
@@ -2142,6 +2148,10 @@ export class ThoraxScene {
 
   isTissueVisible(): boolean {
     return this.tissueVisible
+  }
+
+  isLandmarksVisible(): boolean {
+    return this.landmarksVisible
   }
 
   getViewSubjectFilter(): ViewSubjectFilter {
