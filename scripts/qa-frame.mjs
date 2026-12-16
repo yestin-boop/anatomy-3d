@@ -5595,6 +5595,210 @@ async function assertAttachmentFilms(cdp) {
   }
 }
 
+async function landmarkChipLayout(cdp) {
+  return cdp.evaluate(`(() => {
+    const visible = (el) => {
+      if (!el) return false
+      const cs = getComputedStyle(el)
+      const r = el.getBoundingClientRect()
+      return cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 2 && r.height > 2
+    }
+    const filters = document.querySelector('#view-filters')
+    const btns = [...filters.querySelectorAll('.view-filter-btn')].filter(visible)
+    const rects = btns.map((b) => {
+      const r = b.getBoundingClientRect()
+      return {
+        label: (b.textContent || '').replace(/\\s+/g, ' ').trim(),
+        pressed: b.getAttribute('aria-pressed'),
+        x: r.x,
+        y: r.y,
+        right: r.right,
+        bottom: r.bottom,
+        w: r.width,
+        h: r.height,
+      }
+    })
+    const hits = (box) => {
+      if (!box) return []
+      return rects.filter((r) => {
+        const ox = Math.min(r.right, box.right) - Math.max(r.x, box.left)
+        const oy = Math.min(r.bottom, box.bottom) - Math.max(r.y, box.top)
+        return ox > 1 && oy > 1
+      }).map((r) => r.label)
+    }
+    const overlaps = []
+    for (let i = 0; i < rects.length; i++) {
+      for (let j = i + 1; j < rects.length; j++) {
+        const a = rects[i]
+        const c = rects[j]
+        const ox = Math.min(a.right, c.right) - Math.max(a.x, c.x)
+        const oy = Math.min(a.bottom, c.bottom) - Math.max(a.y, c.y)
+        if (ox > 1 && oy > 1) overlaps.push(a.label + ' ∩ ' + c.label)
+      }
+    }
+    const clipped = rects
+      .filter((r) => r.x < -1 || r.y < -1 || r.right > window.innerWidth + 1 || r.bottom > window.innerHeight + 1 || r.w < 24 || r.h < 24)
+      .map((r) => r.label)
+    const menu = document.querySelector('#btn-menu-top')
+    const settings = document.querySelector('#view-settings')
+    const panel = document.querySelector('#view-panel')
+    const panelRect = panel && visible(panel) && panel.getBoundingClientRect().width > 40 ? panel.getBoundingClientRect() : null
+    return {
+      labels: rects.map((r) => r.label),
+      overlaps,
+      clipped,
+      menuHits: hits(menu && visible(menu) ? menu.getBoundingClientRect() : null),
+      settingsHits: hits(settings && visible(settings) ? settings.getBoundingClientRect() : null),
+      panelHits: hits(panelRect),
+      landmark: rects.find((r) => r.label === 'Landmarks') ?? null,
+    }
+  })()`)
+}
+
+async function openLandmarkSettings(cdp) {
+  await cdp.evaluate(`(() => {
+    const btn = document.querySelector('#view-settings')
+    if (!btn || btn.hidden) return
+    const filters = document.querySelector('#view-filters')
+    if (filters && filters.classList.contains('is-open')) return
+    btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))
+  })()`)
+  await delay(250)
+}
+
+async function landmarkCounts(cdp) {
+  return cdp.evaluate(`(() => {
+    const origins = window.__anatomyQA.visibleOrigins()
+    const films = origins.filter((name) => !name.startsWith('landmark_'))
+    return {
+      landmarks: origins.filter((name) => name.startsWith('landmark_')).length,
+      films: films.length,
+      hasOrigin: films.some((name) => name.startsWith('origin_')),
+      hasInsertion: films.some((name) => name.startsWith('insertion_')),
+      cartilage: window.__anatomyQA.visibleKinds('cartilage').length,
+      ligament: window.__anatomyQA.visibleKinds('ligament').length,
+      tendon: window.__anatomyQA.visibleKinds('tendon').length,
+      fascia: window.__anatomyQA.visibleKinds('fascia').length,
+      bone: window.__anatomyQA.visibleKinds('bone').length,
+      muscle: window.__anatomyQA.visibleKinds('muscle').length,
+      pressed: window.__anatomyQA.viewChrome().landmarksPressed,
+    }
+  })()`)
+}
+
+function assertLandmarkLayout(label, layout) {
+  if (!layout.labels.includes('Landmarks')) {
+    throw new Error(`${label} Landmarks chip missing: ${layout.labels.join(', ')}`)
+  }
+  if (layout.overlaps.length || layout.clipped.length || layout.menuHits.length || layout.settingsHits.length || layout.panelHits.length) {
+    throw new Error(`${label} chip layout ${JSON.stringify(layout)}`)
+  }
+}
+
+/** View Landmarks chip. Stills stay in /opt/cursor/artifacts, not qa/. */
+async function assertLandmarkToggle(cdp) {
+  const layouts = [
+    ['desktop', 1440, 900, false],
+    ['phone', 430, 932, true],
+  ]
+  for (const [label, width, height, mobile] of layouts) {
+    await setViewport(cdp, width, height, mobile)
+    await openApp(cdp, mobile)
+    await delay(400)
+    await cdp.evaluate(`(async () => {
+      await window.__anatomyQA.startView()
+      window.__anatomyQA.setViewDisplay({ subjectFilter: 'attachments', landmarksVisible: true })
+      window.__anatomyQA.collapseViewSheet()
+      await window.__anatomyQA.frameMeshes(['hip_l', 'femur_l', 'tibia_l', 'fibula_l'], 'lateral')
+    })()`, true)
+    await openLandmarkSettings(cdp)
+    const on = await landmarkCounts(cdp)
+    console.log(label, 'on', JSON.stringify(on))
+    if (on.pressed !== 'true' || on.landmarks !== 198) {
+      throw new Error(`${label} landmarks on: pressed ${on.pressed} discs ${on.landmarks}`)
+    }
+    if (!on.hasOrigin || !on.hasInsertion || on.films < 100) {
+      throw new Error(`${label} attachment films missing ${JSON.stringify(on)}`)
+    }
+    assertLandmarkLayout(`${label} on`, await landmarkChipLayout(cdp))
+    await saveShot(cdp, `landmarks-attachments-on-${label}`)
+    console.log('shot', `${OUT}/landmarks-attachments-on-${label}.png`)
+
+    await cdp.evaluate(`document.querySelector('#btn-view-landmarks').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))`)
+    await delay(300)
+    const off = await landmarkCounts(cdp)
+    console.log(label, 'off', JSON.stringify(off))
+    if (off.pressed !== 'false' || off.landmarks !== 0) {
+      throw new Error(`${label} landmarks off: pressed ${off.pressed} discs ${off.landmarks}`)
+    }
+    if (off.films !== on.films || !off.hasOrigin || !off.hasInsertion) {
+      throw new Error(`${label} films changed ${on.films} -> ${off.films}`)
+    }
+    for (const key of ['cartilage', 'ligament', 'tendon', 'fascia', 'bone', 'muscle']) {
+      if (off[key] !== on[key]) throw new Error(`${label} ${key} changed ${on[key]} -> ${off[key]}`)
+    }
+    const offLayout = await landmarkChipLayout(cdp)
+    assertLandmarkLayout(`${label} off`, offLayout)
+    if (offLayout.landmark?.pressed !== 'false') throw new Error(`${label} Landmarks chip stayed pressed`)
+    await saveShot(cdp, `landmarks-attachments-off-${label}`)
+    console.log('shot', `${OUT}/landmarks-attachments-off-${label}.png`)
+
+    await cdp.evaluate(`document.querySelector('#btn-view-landmarks').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))`)
+    await delay(300)
+    const restored = await landmarkCounts(cdp)
+    if (restored.pressed !== 'true' || restored.landmarks !== 198 || restored.films !== on.films) {
+      throw new Error(`${label} restore failed ${JSON.stringify(restored)}`)
+    }
+    console.log(`ok ${label} toggle ${on.landmarks} discs, ${on.films} films`)
+  }
+
+  await setViewport(cdp, 1440, 900, false)
+  await openApp(cdp, false)
+  await delay(300)
+  await cdp.evaluate(`(async () => {
+    await window.__anatomyQA.startView()
+    window.__anatomyQA.setViewDisplay({ landmarksVisible: false })
+  })()`, true)
+  const drill = await cdp.evaluate(`(async () => {
+    await window.__anatomyQA.showQuiz('landmarks', 'landmark_tibial_tuberosity', 0, 'see')
+    const origins = window.__anatomyQA.visibleOrigins()
+    const word = (document.querySelector('#target-word')?.textContent ?? '').replace(/\\s+/g, ' ').trim()
+    const prompt = (document.querySelector('#gloss-line')?.textContent ?? '').replace(/\\s+/g, ' ').trim()
+    return { origins, word, prompt }
+  })()`, true)
+  console.log('drill', JSON.stringify(drill))
+  const origins = drill.origins ?? []
+  const shown = origins.filter((name) => name.startsWith('landmark_tibial_tuberosity_'))
+  const extra = origins.filter((name) => !name.startsWith('landmark_tibial_tuberosity_'))
+  if (shown.length < 1 || extra.length) {
+    throw new Error(`drill films shown ${shown.join(',')} extra ${extra.join(',')}`)
+  }
+  if (!/tibial/i.test(drill.word) || !/tuberosity/i.test(drill.word)) {
+    throw new Error(`drill did not show the See it name: ${drill.word} / ${drill.prompt}`)
+  }
+  await saveShot(cdp, 'landmarks-drill-tibial-tuberosity-desktop')
+  console.log('shot', `${OUT}/landmarks-drill-tibial-tuberosity-desktop.png`)
+
+  await setViewport(cdp, 1440, 900, false)
+  await openApp(cdp, false)
+  await delay(300)
+  await cdp.evaluate(`(async () => {
+    await window.__anatomyQA.startView()
+    window.__anatomyQA.setViewDisplay({ subjectFilter: 'both', landmarksVisible: true })
+    window.__anatomyQA.collapseViewSheet()
+    await window.__anatomyQA.awaitPose()
+  })()`, true)
+  const both = await landmarkCounts(cdp)
+  console.log('both', JSON.stringify(both))
+  if (both.landmarks !== 0) throw new Error(`Both showed ${both.landmarks} landmark discs`)
+  if (both.bone < 10 || both.muscle < 10) throw new Error(`Both hid the body ${JSON.stringify(both)}`)
+  if (both.pressed !== 'true') throw new Error(`Both Landmarks chip was ${both.pressed}`)
+  assertLandmarkLayout('both', await landmarkChipLayout(cdp))
+  await saveShot(cdp, 'landmarks-both-desktop')
+  console.log('shot', `${OUT}/landmarks-both-desktop.png`)
+  console.log('ok landmark toggle')
+}
+
 async function main() {
   await mkdir(OUT, { recursive: true })
   const chrome = launchChrome()
@@ -5637,6 +5841,11 @@ async function main() {
 
     if (process.env.QA_ASSERT_ATTACHMENTS === '1') {
       await assertAttachmentFilms(cdp)
+      return
+    }
+
+    if (process.env.QA_ASSERT_LANDMARKS === '1') {
+      await assertLandmarkToggle(cdp)
       return
     }
 

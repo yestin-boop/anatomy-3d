@@ -1376,6 +1376,8 @@ html.touch-quiz.phone-landscape.keyboard-open .view-filters.is-quiz {
   }
   .view-filters:not(.is-quiz) .view-filter-group {
     flex: 0 0 auto;
+    flex-wrap: wrap;
+    max-width: 100%;
     padding: 2px;
     gap: 1px;
   }
