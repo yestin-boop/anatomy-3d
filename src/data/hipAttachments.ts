@@ -24,7 +24,7 @@ import type { AnatomicalView } from './anatomicalViews'
 
 export const ATTACHMENT_TYPE_MAX_CHARS = 22
 
-export type AttachmentAsk = 'muscle' | 'ligament' | 'site'
+export type AttachmentAsk = 'muscle' | 'ligament' | 'site' | 'landmark'
 export type AttachmentRole = 'origin' | 'insertion'
 
 export type AttachmentPrompt = {
@@ -82,7 +82,7 @@ export function promptMode(prompt: AttachmentPrompt): 'type' | 'choice' {
   return prompt.choices && prompt.choices.length > 0 ? 'choice' : 'type'
 }
 
-function prompt(
+export function prompt(
   ask: AttachmentAsk,
   official: string,
   aliases: readonly string[],
