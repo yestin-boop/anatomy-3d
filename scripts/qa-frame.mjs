@@ -5364,22 +5364,31 @@ async function assertAttachmentFilms(cdp) {
     ['1440x900', 1440, 900, false],
     ['430x932', 430, 932, true],
   ]
+  const only = new Set(
+    (process.env.QA_ATTACH_ONLY ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+  )
   for (const [label, width, height, mobile] of layouts) {
     await setViewport(cdp, width, height, mobile)
     await openApp(cdp, mobile)
     await delay(350)
-    await cdp.evaluate(`window.__anatomyQA.showView('attachments', 'browse')`, true)
-    await delay(250)
-    const browse = await cdp.evaluate(`window.__anatomyQA.visibleOrigins()`)
-    if (!Array.isArray(browse) || browse.length < 300) {
-      throw new Error(`${label} browse hid films: ${Array.isArray(browse) ? browse.length : browse}`)
+    if (only.size === 0 || only.has('browse')) {
+      await cdp.evaluate(`window.__anatomyQA.showView('attachments', 'browse')`, true)
+      await delay(250)
+      const browse = await cdp.evaluate(`window.__anatomyQA.visibleOrigins()`)
+      if (!Array.isArray(browse) || browse.length < 300) {
+        throw new Error(`${label} browse hid films: ${Array.isArray(browse) ? browse.length : browse}`)
+      }
+      const browsePng = await cdp.send('Page.captureScreenshot', { format: 'png' })
+      const browseFile = `${OUT}/attach-browse-${label}.png`
+      await writeFile(browseFile, Buffer.from(browsePng.data, 'base64'))
+      console.log(`ok ${label} browse ${browse.length} films ${browseFile}`)
     }
-    const browsePng = await cdp.send('Page.captureScreenshot', { format: 'png' })
-    const browseFile = `${OUT}/attach-browse-${label}.png`
-    await writeFile(browseFile, Buffer.from(browsePng.data, 'base64'))
-    console.log(`ok ${label} browse ${browse.length} films ${browseFile}`)
 
     for (const [id, muscle, site, role, mesh, slug] of rows) {
+      if (only.size > 0 && !only.has(slug) && !only.has(id)) continue
       await cdp.evaluate(`window.__anatomyQA.showView('attachments', ${JSON.stringify(id)})`, true)
       await delay(200)
       const card = await cdp.evaluate(`(() => ({

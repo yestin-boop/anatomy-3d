@@ -352,6 +352,7 @@ assert(
 )
 assert(trapScap.prompts[0]?.choices?.includes('descending part of trapezius') === true, 'ascending trapezius keeps descending as a distractor')
 assert(trapScap.prompts[0]?.official === 'ascending part of trapezius', 'scapular trapezius prompt names the ascending part')
+assert(trapScap.view === 'posterior', 'ascending trapezius insertion is framed from behind')
 const trapTrans = hipAttachmentById('origin_transverse_part_of_trapezius')!
 assert(
   trapTrans.muscleName === 'transverse part of trapezius' && attachmentRole(trapTrans) === 'insertion' && trapTrans.siteName === 'scapula',

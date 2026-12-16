@@ -1115,7 +1115,9 @@ export const HIP_ATTACHMENTS: readonly HipAttachment[] = [
     meshNames: ['origin_descending_part_of_trapezius_l', 'origin_descending_part_of_trapezius_r'],
     muscleMeshes: ['trap_asc_l', 'trap_trans_l', 'trap_desc_l', 'trap_asc_r', 'trap_trans_r', 'trap_desc_r'],
     boneMeshes: ['scapula_l', 'scapula_r'],
-    view: 'lateral',
+    // The film faces the midline. A lateral camera looks at the back of
+    // FrontSide faces, so the patch is framed from behind, on the scapula.
+    view: 'posterior',
     summary: 'Insertion of ascending part of trapezius on the scapula.',
     prompts: [
       prompt('muscle', 'ascending part of trapezius', ['ascending part of trapezius', 'ascending part of trapezius muscle'], 'ascending part of trapezius · insertion footprint', ['ascending part of trapezius', 'anterior belly of digastric', 'descending part of trapezius']),
