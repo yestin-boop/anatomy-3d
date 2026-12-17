@@ -55,6 +55,13 @@ import { CARTILAGE, type CartilageRegion } from './data/cartilage'
 import { TISSUE, type TissueKind, type TissueRegion } from './data/tissue'
 import { ligamentQuizById, ligamentQuizItems } from './data/ligamentQuiz'
 import { BONE_LANDMARKS, type BoneLandmark } from './data/boneLandmarks'
+import {
+  SPECIAL_TESTS,
+  SPECIAL_TEST_BY_ID,
+  SPECIAL_VIEW_MODES,
+  type SpecialTest,
+  type SpecialViewMode,
+} from './data/specialTests'
 import { ThoraxScene, type FramingReport, type MaterialLook, type ViewSubjectFilter } from './scene/ThoraxScene'
 import { ANKLE_INJURY_U } from './scene/anklePose'
 import {
@@ -523,6 +530,18 @@ app.innerHTML = `
               </div>
             </div>
           </div>
+          <div class="region-group" data-region="special-tests">
+            <h3 class="region-label">Special tests</h3>
+            <div class="module-row" id="btn-special-tests">
+              <div class="module-copy">
+                <span class="mode-title">Special test animations</span>
+                <span class="mode-sub">knee · foot &amp; ankle · from the notes</span>
+              </div>
+              <div class="module-actions">
+                <button type="button" class="module-btn" id="btn-special-tests-open"><span class="module-btn-label">Open</span></button>
+              </div>
+            </div>
+          </div>
           <div class="region-group" data-region="knee">
             <h3 class="region-label">Knee</h3>
             <div class="module-row" id="btn-acl-rupture-case">
@@ -723,6 +742,19 @@ app.innerHTML = `
     </div>
   </aside>
 
+  <aside class="case-panel special-panel" id="special-panel" hidden>
+    <p class="case-kicker" id="special-kicker">Special tests · knee and foot/ankle notes</p>
+    <h2 id="special-title">Special test animations</h2>
+    <div class="case-body special-body" id="special-body"></div>
+    <p class="special-caption" id="special-caption" aria-live="polite"></p>
+    <div class="special-views" id="special-views" role="group" aria-label="Special test view" hidden></div>
+    <div class="case-actions">
+      <button type="button" class="case-btn case-btn--ghost" id="special-back">Menu</button>
+      <button type="button" class="case-btn case-btn--ghost" id="special-list" hidden>All tests</button>
+      <button type="button" class="case-btn" id="special-replay" hidden>Replay</button>
+    </div>
+  </aside>
+
   <!-- In-play typing HUD -->
   <div class="hud" id="play-hud" hidden>
     <div class="prompt-block" id="prompt-block">
@@ -860,6 +892,16 @@ const caseBack = document.querySelector<HTMLButtonElement>('#case-back')!
 const caseReplay = document.querySelector<HTMLButtonElement>('#case-replay')!
 const caseNext = document.querySelector<HTMLButtonElement>('#case-next')!
 const caseQuizJump = document.querySelector<HTMLButtonElement>('#case-quiz-jump')!
+const btnSpecialTestsOpen = document.querySelector<HTMLButtonElement>('#btn-special-tests-open')!
+const specialPanel = document.querySelector<HTMLElement>('#special-panel')!
+const specialKicker = document.querySelector<HTMLElement>('#special-kicker')!
+const specialTitle = document.querySelector<HTMLElement>('#special-title')!
+const specialBody = document.querySelector<HTMLElement>('#special-body')!
+const specialCaption = document.querySelector<HTMLElement>('#special-caption')!
+const specialViews = document.querySelector<HTMLElement>('#special-views')!
+const specialBack = document.querySelector<HTMLButtonElement>('#special-back')!
+const specialListBtn = document.querySelector<HTMLButtonElement>('#special-list')!
+const specialReplay = document.querySelector<HTMLButtonElement>('#special-replay')!
 const viewPanel = document.querySelector<HTMLElement>('#view-panel')!
 const viewPanelToggle = document.querySelector<HTMLButtonElement>('#view-panel-toggle')!
 const viewPanelHandleLabel = document.querySelector<HTMLElement>('#view-panel-handle-label')!
@@ -1671,6 +1713,134 @@ function wait(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms))
 }
 
+
+/** Special-test animations (knee + foot/ankle notes). Own panel, study stage. */
+let specialActive = false
+let specialCurrent: SpecialTest | null = null
+let specialViewMode: SpecialViewMode = 'close'
+let specialSoftTissue = true
+
+async function startSpecialTests(): Promise<void> {
+  specialActive = true
+  state.caseActive = false
+  state.playing = false
+  state.viewing = false
+  menuOverlay.hidden = true
+  casePanel.hidden = true
+  playHud.hidden = true
+  viewPanel.hidden = true
+  viewFilters.hidden = true
+  sideViews.hidden = true
+  // Hide the quiz header (Bones · memory / 0 / 0 / accuracy) during tests.
+  chromeTop.hidden = true
+  chromeTop.classList.remove('is-view')
+  document.documentElement.classList.remove('ankle-case', 'book-read')
+  document.documentElement.classList.add('study-quiet')
+  setMenuSheet(false)
+  statusEl.style.display = ''
+  statusEl.textContent = 'Loading special tests…'
+  scene.setLook('solid')
+  await scene.enterSpecialTests()
+  if (!specialActive) return
+  statusEl.style.display = 'none'
+  specialPanel.hidden = false
+  scene.onSpecialCaption = (caption) => {
+    specialCaption.textContent = caption
+  }
+  renderSpecialList()
+  const first = SPECIAL_TESTS[0]!
+  selectSpecialTest(first, false)
+  renderSpecialList()
+  syncFramingInsetsNow()
+  scheduleFramingSync()
+}
+
+function renderSpecialList(): void {
+  specialKicker.textContent = 'Special tests · knee and foot/ankle notes'
+  specialTitle.textContent = 'Special test animations'
+  specialCaption.textContent = specialCurrent
+    ? `Now showing: ${specialCurrent.name}`
+    : 'Pick a test to animate it.'
+  specialViews.hidden = specialCurrent === null
+  specialReplay.hidden = specialCurrent === null
+  specialListBtn.hidden = true
+  const group = (region: SpecialTest['region'], label: string): string => {
+    const items = SPECIAL_TESTS.filter((t) => t.region === region)
+      .map(
+        (t) =>
+          `<button type="button" class="special-item${t.id === specialCurrent?.id ? ' special-item--on' : ''}" data-special-id="${t.id}"><span>${t.name}</span><small>${t.target}</small></button>`,
+      )
+      .join('')
+    return `<h3 class="special-group">${label}</h3><div class="special-items">${items}</div>`
+  }
+  specialBody.innerHTML =
+    `<p>Every special test named in the knee and foot/ankle notes, animated on the packed bones. Pick a test, then choose Close view, Isolate, Only bone or Full view, and show or hide the surrounding soft tissue.</p>` +
+    group('knee', 'Knee') +
+    group('foot-ankle', 'Foot and ankle')
+  specialBody.querySelectorAll<HTMLButtonElement>('[data-special-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const test = SPECIAL_TEST_BY_ID.get(btn.dataset.specialId ?? '')
+      if (test) selectSpecialTest(test, true)
+    })
+  })
+  renderSpecialViews()
+}
+
+function renderSpecialViews(): void {
+  const chips = SPECIAL_VIEW_MODES.map(
+    (m) =>
+      `<button type="button" class="view-filter-btn${m.id === specialViewMode ? ' view-filter-btn--on' : ''}" data-special-view="${m.id}" aria-pressed="${m.id === specialViewMode}">${m.label}</button>`,
+  ).join('')
+  specialViews.innerHTML =
+    chips +
+    `<button type="button" class="view-filter-btn${specialSoftTissue ? ' view-filter-btn--on' : ''}" data-special-soft="1" aria-pressed="${specialSoftTissue}">Soft tissue</button>`
+  specialViews.querySelectorAll<HTMLButtonElement>('[data-special-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      specialViewMode = btn.dataset.specialView as SpecialViewMode
+      scene.setSpecialView(specialViewMode, specialSoftTissue)
+      renderSpecialViews()
+    })
+  })
+  specialViews.querySelector<HTMLButtonElement>('[data-special-soft]')?.addEventListener('click', () => {
+    specialSoftTissue = !specialSoftTissue
+    scene.setSpecialView(specialViewMode, specialSoftTissue)
+    renderSpecialViews()
+  })
+}
+
+function selectSpecialTest(test: SpecialTest, play: boolean): void {
+  specialCurrent = test
+  scene.setSpecialTest(test, specialViewMode, specialSoftTissue)
+  specialKicker.textContent =
+    test.region === 'knee' ? 'Special test · knee' : 'Special test · foot and ankle'
+  specialTitle.textContent = test.name
+  specialBody.innerHTML =
+    `<p><strong>Target:</strong> ${test.target}</p>` +
+    `<p><strong>Procedure:</strong> ${test.procedure}</p>` +
+    `<p><strong>Positive:</strong> ${test.positive}</p>` +
+    (test.limit ? `<p><strong>Not shown:</strong> ${test.limit}</p>` : '')
+  specialViews.hidden = false
+  specialReplay.hidden = false
+  specialListBtn.hidden = false
+  renderSpecialViews()
+  if (play) scene.replaySpecialTest()
+  syncFramingInsetsNow()
+  scheduleFramingSync()
+}
+
+btnSpecialTestsOpen.addEventListener('click', () => {
+  void startSpecialTests()
+})
+specialBack.addEventListener('click', () => {
+  showMenu()
+})
+specialListBtn.addEventListener('click', () => {
+  renderSpecialList()
+})
+specialReplay.addEventListener('click', () => {
+  scene.replaySpecialTest()
+})
+
 function showMenu(): void {
   if (state.caseActive || scene.isAnkleCase() || scene.isStudyCase() || scene.isKneeCase()) {
     scene.exitAnkleCase()
@@ -1693,6 +1863,8 @@ function showMenu(): void {
   state.revealing = false
   state.missed = false
   casePanel.hidden = true
+  specialPanel.hidden = true
+  specialActive = false
   menuOverlay.hidden = false
   playHud.hidden = true
   viewPanel.hidden = true
@@ -4114,6 +4286,7 @@ if (window.visualViewport) {
 }
 
 function framingActive(): boolean {
+  if (specialActive && !specialPanel.hidden) return true
   if (state.caseActive) return true
   if (state.viewing && !viewPanel.hidden) return true
   return touchQuiz && state.playing && !playHud.hidden
@@ -4167,12 +4340,17 @@ function measureOcclusionInsets(): FramingInsets {
     bottom = Math.max(bottom, keyboard + control)
   }
 
-  if (state.caseActive && !casePanel.hidden) {
-    const rect = casePanel.getBoundingClientRect()
+  const studyPanelEl = specialActive && !specialPanel.hidden ? specialPanel : casePanel
+  if ((state.caseActive || specialActive) && !studyPanelEl.hidden) {
+    const rect = studyPanelEl.getBoundingClientRect()
     const overlapW = Math.min(rect.right, canvas.right) - Math.max(rect.left, canvas.left)
     const overlapH = Math.min(rect.bottom, canvas.bottom) - Math.max(rect.top, canvas.top)
     if (overlapW > 8 && overlapH > 8) {
-      const bottomSheet = rect.top > canvas.top + height * 0.28
+      // A desktop side card sits low-left but leaves the right of the stage
+      // open. Treating it as a bottom sheet reserved half the height and
+      // pulled special-test close views back to the whole lower leg.
+      const sideCard = specialActive && studyPanelEl === specialPanel && rect.width < width * 0.5
+      const bottomSheet = !sideCard && rect.top > canvas.top + height * 0.28
       if (bottomSheet) bottom = Math.max(bottom, canvas.bottom - rect.top)
       else if (rect.left > canvas.left + width * 0.45) right = Math.max(right, canvas.right - rect.left)
       else left = Math.max(left, rect.right - canvas.left)
@@ -8121,6 +8299,18 @@ function installQaHooks(): void {
     showChanging: qaShowChanging,
     showRecovering: qaShowRecovering,
     showAcl: qaShowAcl,
+    showSpecialTest: async (id: string, view?: SpecialViewMode, u?: number) => {
+      if (!specialActive) await startSpecialTests()
+      const test = SPECIAL_TEST_BY_ID.get(id)
+      if (!test) return { error: `unknown special test ${id}` }
+      if (view) specialViewMode = view
+      selectSpecialTest(test, false)
+      if (u !== undefined) scene.holdSpecialTest(u)
+      await scene.whenPoseSettled()
+      return scene.getSpecialReport()
+    },
+    specialReport: () => scene.getSpecialReport(),
+    specialTests: () => SPECIAL_TESTS.map((t) => t.id),
     answer: qaAnswer,
     choose: qaChoose,
     skip: qaSkip,
