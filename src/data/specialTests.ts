@@ -586,9 +586,9 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     ],
     keys: [
       { u: 0, pose: [{}, {}], caption: 'Knee extended, foot at 90°' },
-      { u: 0.25, pose: [{}, { rot: [-30 * DEG, 0, 0] }], caption: 'Dorsiflex with the knee straight — gastrocnemius on stretch' },
-      { u: 0.5, pose: [{ rot: [45 * DEG, 0, 0] }, { rot: [-64 * DEG, 0, 0] }], caption: 'Flex the knee to relax the gastrocnemius' },
-      { u: 0.78, pose: [{ rot: [45 * DEG, 0, 0] }, { rot: [-70 * DEG, 0, 0] }], caption: 'Dorsiflex again — more range implicates gastrocnemius' },
+      { u: 0.25, pose: [{}, { rot: [-50 * DEG, 0, 0] }], caption: 'Dorsiflex with the knee straight — gastrocnemius on stretch' },
+      { u: 0.5, pose: [{ rot: [45 * DEG, 0, 0] }, { rot: [-82 * DEG, 0, 0] }], caption: 'Flex the knee to relax the gastrocnemius' },
+      { u: 0.78, pose: [{ rot: [45 * DEG, 0, 0] }, { rot: [-90 * DEG, 0, 0] }], caption: 'Dorsiflex again — more range implicates gastrocnemius' },
       { u: 1, pose: [{}, {}], caption: 'Compare the two measurements' },
     ],
   },
