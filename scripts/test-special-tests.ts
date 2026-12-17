@@ -105,6 +105,30 @@ for (const id of ['valgus-0', 'valgus-30', 'hoffa', 'windlass']) {
   assert(bent.rot[0] < straight.rot[0], 'silfverskiold dorsiflexes more with knee flexed')
 }
 
+// Visual QA locks: Ober extends (not flexes) the hip, Apley compression is
+// axial, the patella is not buried by grind pressure, and the ACL does not
+// ride the shank in Lachman / anterior drawer (it spiked out of the joint).
+{
+  const byId = (id: string) => SPECIAL_TESTS.find((t) => t.id === id)!
+  assert(specialPoseAt(byId('ober'), 0.3).pose[0]!.rot[0] < 0, 'ober hip extends')
+  const apley = specialPoseAt(byId('apley-compression'), 0.55).pose[0]!
+  assert(apley.move[2] > 0.01 && apley.move[1] === 0, 'apley compression is axial')
+  const grind = specialPoseAt(byId('patellar-grind'), 0.65).pose[0]!
+  assert(grind.move[2] > -0.006 && grind.move[1] > 0, 'patellar grind patella stays visible')
+  for (const id of ['lachman', 'anterior-drawer-knee']) {
+    assert(
+      !byId(id).pivots.some((pv) => pv.meshes.includes('acl_r')),
+      `${id} ACL does not ride the shank`,
+    )
+  }
+  for (const id of ['thompson', 'silfverskiold']) {
+    assert(
+      byId(id).highlight.join(',') === 'calcaneal_r',
+      `${id} highlights the tendon only (calf muscles are unrigged)`,
+    )
+  }
+}
+
 if (failed > 0) {
   console.error(`\n${failed} failed, ${passed} passed`)
   process.exit(1)
