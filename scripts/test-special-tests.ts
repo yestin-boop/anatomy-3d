@@ -82,6 +82,8 @@ for (const test of SPECIAL_TESTS) {
     ...test.pivots.flatMap((p) => [p.anchor, ...p.meshes]),
   ])
   for (const name of referenced) assert(meshPacked(name), `${test.id} mesh ${name} is packed`)
+  assert(Boolean(test.focus) && meshPacked(test.focus!), `${test.id} close-view focus is packed`)
+  assert((test.focusHalf ?? 0) >= 0.1 && (test.focusHalf ?? 1) <= 0.22, `${test.id} close view stays close`)
   for (const pivot of test.pivots) {
     if (pivot.parent !== undefined) assert(pivot.parent < test.pivots.length, `${test.id} parent pivot exists`)
   }
@@ -91,6 +93,16 @@ for (const test of SPECIAL_TESTS) {
 for (const id of ['valgus-0', 'valgus-30', 'hoffa', 'windlass']) {
   const test = SPECIAL_TESTS.find((t) => t.id === id)!
   assert(Boolean(test.limit), `${id} states what is not shown`)
+}
+
+// Silfverskiöld dorsiflexes (negative X rotation of the foot), more with the
+// knee flexed than with it straight.
+{
+  const silf = SPECIAL_TESTS.find((t) => t.id === 'silfverskiold')!
+  const straight = specialPoseAt(silf, 0.25).pose[1]!
+  const bent = specialPoseAt(silf, 0.78).pose[1]!
+  assert(straight.rot[0] < -0.3, 'silfverskiold dorsiflexes with knee straight')
+  assert(bent.rot[0] < straight.rot[0], 'silfverskiold dorsiflexes more with knee flexed')
 }
 
 if (failed > 0) {
