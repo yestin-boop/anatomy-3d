@@ -1731,7 +1731,8 @@ async function startSpecialTests(): Promise<void> {
   viewPanel.hidden = true
   viewFilters.hidden = true
   sideViews.hidden = true
-  chromeTop.hidden = false
+  // Hide the quiz header (Bones · memory / 0 / 0 / accuracy) during tests.
+  chromeTop.hidden = true
   chromeTop.classList.remove('is-view')
   document.documentElement.classList.remove('ankle-case', 'book-read')
   document.documentElement.classList.add('study-quiet')
