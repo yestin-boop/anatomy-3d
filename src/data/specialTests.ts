@@ -76,6 +76,10 @@ export type SpecialTest = {
   /** Meshes framed in close / isolate / only-bone views. */
   frame: readonly string[]
   view: AnatomicalView
+  /** Mesh the close view centres on. Defaults to the first highlight. */
+  focus?: string
+  /** Half-extent in metres of the close-view box around the focus. */
+  focusHalf?: number
   pivots: readonly SpecialPivot[]
   keys: readonly SpecialKey[]
   /** Honest limit: a part of the test that cannot be shown. */
@@ -121,6 +125,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: KNEE_CONTEXT,
     frame: ['femur_r', 'tibia_r', 'acl_r'],
     view: 'lateral',
+    focus: 'acl_r',
+    focusHalf: 0.15,
     pivots: [shankPivot(['acl_r', 'pcl_r', 'lcl_r'])],
     keys: [
       { u: 0, pose: [{ rot: [25 * DEG, 0, 0] }], caption: 'Knee flexed about 25°, femur stabilised' },
@@ -142,6 +148,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: KNEE_CONTEXT,
     frame: ['femur_r', 'tibia_r', 'acl_r'],
     view: 'lateral',
+    focus: 'acl_r',
+    focusHalf: 0.16,
     pivots: [shankPivot(['acl_r', 'pcl_r', 'lcl_r'])],
     keys: [
       { u: 0, pose: [{ rot: [90 * DEG, 0, 0] }], caption: 'Knee flexed 90°, foot stabilised' },
@@ -163,6 +171,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: KNEE_CONTEXT,
     frame: ['femur_r', 'tibia_r'],
     view: 'anterior',
+    focus: 'patella_r',
+    focusHalf: 0.16,
     pivots: [shankPivot(['acl_r', 'pcl_r', 'lcl_r'])],
     keys: [
       { u: 0, pose: [{}], caption: 'Knee in full extension, 0°' },
@@ -185,6 +195,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: KNEE_CONTEXT,
     frame: ['femur_r', 'tibia_r'],
     view: 'anterior',
+    focus: 'patella_r',
+    focusHalf: 0.16,
     pivots: [shankPivot(['acl_r', 'pcl_r', 'lcl_r'])],
     keys: [
       { u: 0, pose: [{ rot: [30 * DEG, 0, 0] }], caption: 'Knee flexed 30°' },
@@ -207,6 +219,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: KNEE_CONTEXT,
     frame: ['femur_r', 'tibia_r', ...MENISCI],
     view: 'anterior-lateral',
+    focus: 'med_meniscus_r',
+    focusHalf: 0.16,
     pivots: [shankPivot(['acl_r', 'pcl_r', 'lcl_r'])],
     keys: [
       { u: 0, pose: [{ rot: [120 * DEG, 0, 0] }], caption: 'Knee fully flexed' },
@@ -229,6 +243,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: KNEE_CONTEXT,
     frame: ['femur_r', 'tibia_r', ...MENISCI],
     view: 'posterior-lateral',
+    focus: 'med_meniscus_r',
+    focusHalf: 0.16,
     pivots: [shankPivot(['acl_r', 'pcl_r', 'lcl_r'])],
     keys: [
       { u: 0, pose: [{ rot: [90 * DEG, 0, 0] }], caption: 'Prone, knee flexed 90°' },
@@ -251,6 +267,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: KNEE_CONTEXT,
     frame: ['femur_r', 'tibia_r', ...MENISCI],
     view: 'anterior',
+    focus: 'med_meniscus_r',
+    focusHalf: 0.16,
     pivots: [shankPivot(['acl_r', 'pcl_r', 'lcl_r'])],
     keys: [
       { u: 0, pose: [{ rot: [20 * DEG, 0, 0] }], caption: 'Single-leg stance, knee flexed about 20°' },
@@ -272,6 +290,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: KNEE_CONTEXT,
     frame: ['femur_r', 'patella_r', 'tibia_r'],
     view: 'anterior-lateral',
+    focus: 'patella_r',
+    focusHalf: 0.12,
     pivots: [
       { anchor: 'patella_r', end: 'center', meshes: ['patella_r'] },
     ],
@@ -295,6 +315,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: ['hip_r', 'femur_r', 'patella_r', 'tibia_r', 'fibula_r'],
     frame: ['hip_r', 'femur_r', 'tibia_r', 'it_tract_r'],
     view: 'lateral',
+    focus: 'patella_r',
+    focusHalf: 0.2,
     pivots: [
       {
         anchor: 'femur_r',
@@ -323,6 +345,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: KNEE_CONTEXT,
     frame: ['femur_r', 'patella_r', 'tibia_r'],
     view: 'anterior-lateral',
+    focus: 'patella_r',
+    focusHalf: 0.13,
     pivots: [shankPivot(['acl_r', 'pcl_r', 'lcl_r']), { anchor: 'patella_r', end: 'center', meshes: ['patella_r'] }],
     keys: [
       { u: 0, pose: [{ rot: [70 * DEG, 0, 0] }, { move: [0, -0.01, 0.004] }], caption: 'Supine, knee flexed; press beside the patellar tendon' },
@@ -344,6 +368,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: ANKLE_CONTEXT,
     frame: ['tibia_r', 'fibula_r', 'talus_r', 'calcaneus_r', 'atfl_r'],
     view: 'lateral',
+    focus: 'atfl_r',
+    focusHalf: 0.14,
     pivots: [footPivot(['atfl_r', 'cfl_r', 'deltoid_r'])],
     keys: [
       { u: 0, pose: [{ rot: [20 * DEG, 0, 0] }], caption: 'Foot in 20° plantarflexion, leg stabilised' },
@@ -365,6 +391,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: ANKLE_CONTEXT,
     frame: ['tibia_r', 'fibula_r', 'talus_r', 'calcaneus_r', 'cfl_r'],
     view: 'anterior',
+    focus: 'cfl_r',
+    focusHalf: 0.14,
     pivots: [footPivot(['atfl_r', 'cfl_r', 'deltoid_r'])],
     keys: [
       { u: 0, pose: [{}], caption: 'Foot at 90°, knee flexed, gastrocnemius relaxed' },
@@ -386,6 +414,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: ANKLE_CONTEXT,
     frame: ['tibia_r', 'fibula_r', 'talus_r', 'calcaneus_r', 'deltoid_r'],
     view: 'anterior-medial',
+    focus: 'deltoid_r',
+    focusHalf: 0.14,
     pivots: [footPivot(['atfl_r', 'cfl_r', 'deltoid_r'])],
     keys: [
       { u: 0, pose: [{}], caption: 'Foot at 90°, leg stabilised' },
@@ -407,6 +437,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: ANKLE_CONTEXT,
     frame: ['tibia_r', 'fibula_r', 'talus_r', ...SYNDESMOSIS],
     view: 'anterior',
+    focus: 'aitfl_r',
+    focusHalf: 0.16,
     pivots: [{ anchor: 'fibula_r', end: 'center', meshes: ['fibula_r'] }],
     keys: [
       { u: 0, pose: [{}], caption: 'Supine, hands at mid-calf' },
@@ -428,6 +460,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: ANKLE_CONTEXT,
     frame: ['tibia_r', 'fibula_r', 'talus_r', ...SYNDESMOSIS],
     view: 'anterior',
+    focus: 'aitfl_r',
+    focusHalf: 0.16,
     pivots: [footPivot(['atfl_r', 'cfl_r', 'deltoid_r', ...SYNDESMOSIS])],
     keys: [
       { u: 0, pose: [{}], caption: 'Tibia stabilised, foot at 90°' },
@@ -449,6 +483,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: ['tibia_r', 'fibula_r', ...FOOT],
     frame: ['tibia_r', 'calcaneus_r', 'talus_r', 'calcaneal_r'],
     view: 'posterior-lateral',
+    focus: 'calcaneus_r',
+    focusHalf: 0.17,
     pivots: [footPivot(['calcaneal_r'])],
     keys: [
       { u: 0, pose: [{}], caption: 'Prone, foot hanging free' },
@@ -470,6 +506,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: ANKLE_CONTEXT,
     frame: ['calcaneus_r', 'navicular_r', 'metatarsal1_r', 'phal_foot_prox_1_r', 'long_plantar_r'],
     view: 'medial',
+    focus: 'long_plantar_r',
+    focusHalf: 0.15,
     pivots: [
       {
         anchor: 'phal_foot_prox_1_r',
@@ -480,8 +518,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     keys: [
       { u: 0, pose: [{}], caption: 'Non-weight-bearing, foot relaxed' },
       { u: 0.35, pose: [{}], caption: 'Hold the heel, take the big toe' },
-      { u: 0.7, pose: [{ rot: [-45 * DEG, 0, 0] }], caption: 'Passively dorsiflex the first MTP joint' },
-      { u: 0.88, pose: [{ rot: [-45 * DEG, 0, 0] }], caption: 'Familiar heel pain is positive' },
+      { u: 0.7, pose: [{ rot: [-55 * DEG, 0, 0] }], caption: 'Passively dorsiflex the first MTP joint' },
+      { u: 0.88, pose: [{ rot: [-55 * DEG, 0, 0] }], caption: 'Familiar heel pain is positive' },
       { u: 1, pose: [{}], caption: 'Release' },
     ],
     limit: 'No plantar fascia mesh is packed, so the packed long plantar ligament is highlighted to show the tension path; no fascia mesh is invented.',
@@ -499,15 +537,17 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: ['femur_r', 'patella_r', 'tibia_r', 'fibula_r', ...FOOT],
     frame: ['tibia_r', 'fibula_r', 'talus_r', 'calcaneus_r', 'calcaneal_r'],
     view: 'lateral',
+    focus: 'calcaneus_r',
+    focusHalf: 0.18,
     pivots: [
       shankPivot(['acl_r', 'pcl_r', 'lcl_r']),
       { anchor: 'talus_r', end: 'center', meshes: [...FOOT, 'atfl_r', 'cfl_r', 'deltoid_r'], parent: 0 },
     ],
     keys: [
       { u: 0, pose: [{}, {}], caption: 'Knee extended, foot at 90°' },
-      { u: 0.25, pose: [{}, { rot: [-14 * DEG, 0, 0] }], caption: 'Dorsiflex with the knee straight — gastrocnemius on stretch' },
-      { u: 0.5, pose: [{ rot: [45 * DEG, 0, 0] }, { rot: [-14 * DEG, 0, 0] }], caption: 'Flex the knee to relax the gastrocnemius' },
-      { u: 0.78, pose: [{ rot: [45 * DEG, 0, 0] }, { rot: [-26 * DEG, 0, 0] }], caption: 'Dorsiflex again — more range implicates gastrocnemius' },
+      { u: 0.25, pose: [{}, { rot: [-22 * DEG, 0, 0] }], caption: 'Dorsiflex with the knee straight — gastrocnemius on stretch' },
+      { u: 0.5, pose: [{ rot: [45 * DEG, 0, 0] }, { rot: [-22 * DEG, 0, 0] }], caption: 'Flex the knee to relax the gastrocnemius' },
+      { u: 0.78, pose: [{ rot: [45 * DEG, 0, 0] }, { rot: [-36 * DEG, 0, 0] }], caption: 'Dorsiflex again — more range implicates gastrocnemius' },
       { u: 1, pose: [{}, {}], caption: 'Compare the two measurements' },
     ],
   },
@@ -523,6 +563,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: ANKLE_CONTEXT,
     frame: ['tibia_r', 'fibula_r', 'talus_r', ...SYNDESMOSIS],
     view: 'lateral',
+    focus: 'aitfl_r',
+    focusHalf: 0.15,
     pivots: [{ anchor: 'fibula_r', end: 'distal', meshes: ['fibula_r'] }],
     keys: [
       { u: 0, pose: [{}], caption: 'Tibia stabilised, thumb on the distal fibula' },
@@ -544,6 +586,8 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     context: ANKLE_CONTEXT,
     frame: ['navicular_r', 'cuneiform_med_r', 'cuboid_r', 'metatarsal1_r', 'metatarsal2_r', 'metatarsal5_r', ...LISFRANC],
     view: 'anterior',
+    focus: 'dorsal_tmt_r',
+    focusHalf: 0.15,
     pivots: [
       {
         anchor: 'metatarsal1_r',
