@@ -3422,4 +3422,10 @@ html.study-quiet .special-body { max-height: none; }
   gap: 2px;
 }
 .special-item small { font-weight: 400; color: var(--text-secondary); }
+/* Phone list: drop the intro paragraph so more than one test name shows
+   when the list opens. The desktop list keeps its intro. */
+@media (max-width: 900px) {
+  .special-panel .special-body > p:first-child { display: none; }
+  .special-panel .special-body > .special-group:first-of-type { margin-top: 0; }
+}
 .special-item--on { border-color: var(--accent); }

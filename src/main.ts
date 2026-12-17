@@ -4346,7 +4346,11 @@ function measureOcclusionInsets(): FramingInsets {
     const overlapW = Math.min(rect.right, canvas.right) - Math.max(rect.left, canvas.left)
     const overlapH = Math.min(rect.bottom, canvas.bottom) - Math.max(rect.top, canvas.top)
     if (overlapW > 8 && overlapH > 8) {
-      const bottomSheet = rect.top > canvas.top + height * 0.28
+      // A desktop side card sits low-left but leaves the right of the stage
+      // open. Treating it as a bottom sheet reserved half the height and
+      // pulled special-test close views back to the whole lower leg.
+      const sideCard = specialActive && studyPanelEl === specialPanel && rect.width < width * 0.5
+      const bottomSheet = !sideCard && rect.top > canvas.top + height * 0.28
       if (bottomSheet) bottom = Math.max(bottom, canvas.bottom - rect.top)
       else if (rect.left > canvas.left + width * 0.45) right = Math.max(right, canvas.right - rect.left)
       else left = Math.max(left, rect.right - canvas.left)

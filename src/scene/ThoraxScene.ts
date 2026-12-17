@@ -5172,8 +5172,55 @@ export class ThoraxScene {
     this.applySpecialPose(0)
     this.applySpecialLook()
     this.bindStudyMuscles()
+    this.bindSpecialTendon(test)
     this.frameSpecial()
     this.applySpecialPose(0)
+  }
+
+  /**
+   * Silfverskiöld: the Achilles tendon is one rigid mesh. Parented to the foot
+   * it swung off the calf whenever the foot dorsiflexed. Bind its lower end to
+   * the heel (foot pivot) and its upper part to the shank, blending between,
+   * so it stays on the heel and along the back of the leg.
+   */
+  private bindSpecialTendon(test: SpecialTest): void {
+    if (test.id !== 'silfverskiold' || this.studyPivots.length < 2) return
+    const mesh = this.meshByName.get('calcaneal_r')
+    if (!mesh) return
+    const pos = mesh.geometry.getAttribute('position')
+    if (!pos || pos.count < 3) return
+    mesh.updateWorldMatrix(true, false)
+    const count = pos.count
+    const restWorld = new Float32Array(count * 3)
+    const pivotA = new Int16Array(count)
+    const pivotB = new Int16Array(count)
+    const blend = new Float32Array(count)
+    const ys = new Float32Array(count)
+    const v = new THREE.Vector3()
+    let minY = Infinity
+    let maxY = -Infinity
+    for (let i = 0; i < count; i += 1) {
+      v.fromBufferAttribute(pos, i)
+      mesh.localToWorld(v)
+      restWorld[i * 3] = v.x
+      restWorld[i * 3 + 1] = v.y
+      restWorld[i * 3 + 2] = v.z
+      ys[i] = v.y
+      minY = Math.min(minY, v.y)
+      maxY = Math.max(maxY, v.y)
+    }
+    const span = Math.max(maxY - minY, 1e-4)
+    for (let i = 0; i < count; i += 1) {
+      const h = ((ys[i] ?? minY) - minY) / span
+      // Foot pivot is 1, shank pivot is 0.
+      pivotA[i] = 1
+      pivotB[i] = 0
+      blend[i] = h <= 0.12 ? 0 : h >= 0.42 ? 1 : (h - 0.12) / 0.3
+    }
+    const original = mesh.geometry
+    const clone = original.clone()
+    mesh.geometry = clone
+    this.studySkins.push({ mesh, original, clone, restWorld, pivotA, pivotB, t: blend })
   }
 
   /** Change close / isolate / only-bone / full and soft-tissue visibility. */
@@ -5322,6 +5369,15 @@ export class ThoraxScene {
     const box = new THREE.Box3()
     for (const key of test.keys) {
       this.applySpecialPose(key.u)
+      if (test.frameParts) {
+        for (const name of test.frameParts) {
+          const part = this.meshByName.get(name)
+          if (!part) continue
+          part.updateWorldMatrix(true, false)
+          box.expandByObject(part)
+        }
+        continue
+      }
       const mesh = this.meshByName.get(focusName)
       if (!mesh) continue
       mesh.updateWorldMatrix(true, false)
@@ -5329,6 +5385,10 @@ export class ThoraxScene {
       box.union(
         new THREE.Box3(centre.clone().addScalar(-half), centre.clone().addScalar(half)),
       )
+    }
+    if (test.frameParts && !box.isEmpty()) {
+      const size = box.getSize(new THREE.Vector3())
+      box.expandByScalar(Math.max(0.02, Math.max(size.x, size.y, size.z) * 0.08))
     }
     this.applySpecialPose(this.specialU)
     if (box.isEmpty()) return
@@ -5371,6 +5431,10 @@ export class ThoraxScene {
         continue
       }
       if (kind === 'bone') {
+        if (test.hideLeft && view === 'close' && name.endsWith('_l')) {
+          mesh.visible = false
+          continue
+        }
         if (context.has(name) || view === 'full') {
           mesh.visible = true
           this.applyPalette(mat, VIEW_BONE, { transparent: false, depthWrite: true })

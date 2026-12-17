@@ -80,6 +80,13 @@ export type SpecialTest = {
   focus?: string
   /** Half-extent in metres of the close-view box around the focus. */
   focusHalf?: number
+  /**
+   * Meshes whose full extent (not just the centre) is framed in close /
+   * isolate / only-bone views, sampled across the procedure.
+   */
+  frameParts?: readonly string[]
+  /** Hide the other (left) limb in close view, so no grey ghost leg shows. */
+  hideLeft?: boolean
   pivots: readonly SpecialPivot[]
   keys: readonly SpecialKey[]
   /** Honest limit: a part of the test that cannot be shown. */
@@ -93,6 +100,26 @@ const ANKLE_CONTEXT: readonly string[] = ['tibia_r', 'fibula_r', ...FOOT]
 const MENISCI: readonly string[] = ['med_meniscus_r', 'lat_meniscus_r']
 const SYNDESMOSIS: readonly string[] = ['aitfl_r', 'pitfl_r', 'trans_tibfib_r']
 const LISFRANC: readonly string[] = ['dorsal_tmt_r', 'plantar_tmt_r', 'cuneometatarsal_io_r']
+/** Packed right ankle / foot ligaments, the flexor retinaculum and the Achilles tendon. */
+const FOOT_SOFT: readonly string[] = [
+  'atfl_r',
+  'cfl_r',
+  'deltoid_r',
+  'ptfl_r',
+  'aitfl_r',
+  'pitfl_r',
+  'trans_tibfib_r',
+  'spring_r',
+  'bifurcate_r',
+  'cervical_talocalc_r',
+  'io_talocalc_r',
+  'post_talocalc_r',
+  'med_talocalc_r',
+  ...LISFRANC,
+  'long_plantar_r',
+  'flex_retinac_ankle_r',
+  'calcaneal_r',
+]
 const FOREFOOT: readonly string[] = FOOT.filter(
   (n) => n.startsWith('metatarsal') || n.startsWith('phal_foot'),
 )
@@ -312,17 +339,29 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
       'Athlete lies on their side with the bottom hip and knee flexed. The examiner supports the upper leg, abducts and extends the hip, then slowly lowers the leg towards the table.',
     positive: 'The leg remains elevated and does not drop towards the table, with tightness along the lateral thigh — a tight ITB.',
     highlight: ['it_tract_r'],
-    context: ['hip_r', 'femur_r', 'patella_r', 'tibia_r', 'fibula_r'],
+    context: ['hip_r', 'femur_r', 'patella_r', 'tibia_r', 'fibula_r', ...FOOT],
     frame: ['hip_r', 'femur_r', 'tibia_r', 'it_tract_r'],
     view: 'lateral',
-    focus: 'patella_r',
+    focus: 'it_tract_r',
     focusHalf: 0.2,
+    frameParts: ['it_tract_r'],
+    hideLeft: true,
     pivots: [
       {
         anchor: 'femur_r',
         end: 'proximal',
         midline: 0.18,
-        meshes: ['femur_r', 'patella_r', ...SHANK, ...MENISCI, 'it_tract_r', 'acl_r', 'pcl_r', 'lcl_r'],
+        meshes: [
+          'femur_r',
+          'patella_r',
+          ...SHANK,
+          ...MENISCI,
+          'it_tract_r',
+          'acl_r',
+          'pcl_r',
+          'lcl_r',
+          ...FOOT_SOFT,
+        ],
       },
     ],
     keys: [
@@ -485,7 +524,9 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     view: 'posterior-lateral',
     focus: 'calcaneus_r',
     focusHalf: 0.17,
-    pivots: [footPivot(['calcaneal_r'])],
+    frameParts: ['calcaneus_r', 'talus_r', 'calcaneal_r'],
+    hideLeft: true,
+    pivots: [footPivot(FOOT_SOFT)],
     keys: [
       { u: 0, pose: [{}], caption: 'Prone, foot hanging free' },
       { u: 0.35, pose: [{}], caption: 'Squeeze the calf muscle belly' },
@@ -541,13 +582,13 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
     focusHalf: 0.18,
     pivots: [
       shankPivot(['acl_r', 'pcl_r', 'lcl_r']),
-      { anchor: 'talus_r', end: 'center', meshes: [...FOOT, 'atfl_r', 'cfl_r', 'deltoid_r'], parent: 0 },
+      { anchor: 'talus_r', end: 'center', meshes: [...FOOT, ...FOOT_SOFT], parent: 0 },
     ],
     keys: [
       { u: 0, pose: [{}, {}], caption: 'Knee extended, foot at 90°' },
-      { u: 0.25, pose: [{}, { rot: [-22 * DEG, 0, 0] }], caption: 'Dorsiflex with the knee straight — gastrocnemius on stretch' },
-      { u: 0.5, pose: [{ rot: [45 * DEG, 0, 0] }, { rot: [-22 * DEG, 0, 0] }], caption: 'Flex the knee to relax the gastrocnemius' },
-      { u: 0.78, pose: [{ rot: [45 * DEG, 0, 0] }, { rot: [-36 * DEG, 0, 0] }], caption: 'Dorsiflex again — more range implicates gastrocnemius' },
+      { u: 0.25, pose: [{}, { rot: [-30 * DEG, 0, 0] }], caption: 'Dorsiflex with the knee straight — gastrocnemius on stretch' },
+      { u: 0.5, pose: [{ rot: [45 * DEG, 0, 0] }, { rot: [-64 * DEG, 0, 0] }], caption: 'Flex the knee to relax the gastrocnemius' },
+      { u: 0.78, pose: [{ rot: [45 * DEG, 0, 0] }, { rot: [-70 * DEG, 0, 0] }], caption: 'Dorsiflex again — more range implicates gastrocnemius' },
       { u: 1, pose: [{}, {}], caption: 'Compare the two measurements' },
     ],
   },
