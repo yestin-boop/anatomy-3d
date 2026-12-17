@@ -5375,7 +5375,7 @@ export class ThoraxScene {
           mesh.visible = true
           this.applyPalette(mat, VIEW_BONE, { transparent: false, depthWrite: true })
           mesh.renderOrder = 2
-        } else if (view === 'isolate') {
+        } else if (view === 'isolate' || view === 'only-bone') {
           mesh.visible = false
         } else {
           mesh.visible = true
