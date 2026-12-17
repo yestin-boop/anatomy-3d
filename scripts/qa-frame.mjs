@@ -1891,7 +1891,7 @@ async function assertAclScene(cdp) {
     note(label, 'menu subtitle', menu.sub === 'soccer · cutting and landing', menu.sub)
     note(label, 'menu region', menu.region === 'knee' && menu.regionLabel === 'Knee', `${menu.region} ${menu.regionLabel}`)
     note(label, 'menu row', menu.rowId === 'btn-acl-rupture-case', menu.rowId)
-    note(label, 'group order', menu.groups === 'prevention|ankle-foot|thigh|knee', menu.groups)
+    note(label, 'group order', menu.groups === 'prevention|ankle-foot|thigh|special-tests|knee', menu.groups)
     note(label, 'menu row visible', menu.visible === true && menu.hudHidden === true && menu.panelHidden === true, JSON.stringify({ visible: menu.visible }))
     await shot(`${label}-menu`)
 
@@ -2087,7 +2087,7 @@ async function assertPreventionScene(cdp) {
     note(label, 'menu title', menu.title === 'Injury prevention', menu.title)
     note(label, 'menu subtitle', menu.sub === 'warm-up, load, rest is training', menu.sub)
     note(label, 'menu region', menu.region === 'prevention' && menu.regionLabel === 'Prevention', `${menu.region} ${menu.regionLabel}`)
-    note(label, 'group order', menu.groups === 'prevention|ankle-foot|thigh|knee', menu.groups)
+    note(label, 'group order', menu.groups === 'prevention|ankle-foot|thigh|special-tests|knee', menu.groups)
     note(
       label,
       'row order',
