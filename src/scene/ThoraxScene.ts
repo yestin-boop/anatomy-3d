@@ -288,14 +288,6 @@ const VIEW_MUSCLE = {
   roughness: 0.72,
   metalness: 0.02,
 }
-/** Dark enough that a stack of context muscles cannot converge on the selected red. */
-const VIEW_MUSCLE_DIM = {
-  color: 0x5a3036,
-  emissive: 0x000000,
-  emissiveIntensity: 0,
-  roughness: 0.84,
-  metalness: 0.02,
-}
 const VIEW_MUSCLE_SELECTED = {
   color: 0xc45a5e,
   emissive: 0x4a1014,
@@ -345,7 +337,7 @@ const VIEW_TISSUE_XRAY = {
   opacity: 0.55,
 }
 const VIEW_DIM_OPACITY_BONE = 0.13
-const VIEW_DIM_OPACITY_MUSCLE = 0.42
+const VIEW_DIM_OPACITY_MUSCLE = 0.1
 /** Non-target muscles that sit in front of the quiz target. Low enough that a solid target still reads. */
 const OCCLUDER_OPACITY = 0.03
 
@@ -2348,7 +2340,7 @@ export class ThoraxScene {
       }
 
       if (kind === 'muscle') {
-        const pal = selected ? VIEW_MUSCLE_SELECTED : dim ? VIEW_MUSCLE_DIM : VIEW_MUSCLE
+        const pal = selected ? VIEW_MUSCLE_SELECTED : VIEW_MUSCLE
         mat.color.setHex(pal.color)
         mat.emissive.setHex(pal.emissive)
         mat.emissiveIntensity = pal.emissiveIntensity
@@ -5321,47 +5313,25 @@ export class ThoraxScene {
       this.frameFullBody()
       return
     }
-    const names = new Set<string>([...test.frame, ...test.highlight])
+    // Close view centres on the target structure with a fixed half-extent,
+    // sampled across the procedure so the moving target stays in frame.
+    // (Framing the whole frame list pulled patellar grind / Ober / Thompson
+    // back to a small whole leg.)
+    const focusName = test.focus ?? test.highlight[0] ?? 'patella_r'
+    const half = test.focusHalf ?? 0.16
     const box = new THREE.Box3()
     for (const key of test.keys) {
       this.applySpecialPose(key.u)
-      for (const name of names) {
-        const mesh = this.meshByName.get(name)
-        if (!mesh) continue
-        mesh.updateWorldMatrix(true, false)
-        box.expandByObject(mesh)
-      }
+      const mesh = this.meshByName.get(focusName)
+      if (!mesh) continue
+      mesh.updateWorldMatrix(true, false)
+      const centre = new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3())
+      box.union(
+        new THREE.Box3(centre.clone().addScalar(-half), centre.clone().addScalar(half)),
+      )
     }
     this.applySpecialPose(this.specialU)
     if (box.isEmpty()) return
-    // Close view means the target joint, not the whole femur/tibia in the
-    // frame list: crop the envelope around the highlighted structure (or the
-    // patella for the valgus tests, whose MCL is not packed).
-    const focusNames = test.highlight.length > 0 ? test.highlight : ['patella_r']
-    const focusBox = new THREE.Box3()
-    for (const key of test.keys) {
-      this.applySpecialPose(key.u)
-      for (const name of focusNames) {
-        const mesh = this.meshByName.get(name)
-        if (!mesh) continue
-        mesh.updateWorldMatrix(true, false)
-        focusBox.expandByObject(mesh)
-      }
-    }
-    this.applySpecialPose(this.specialU)
-    if (!focusBox.isEmpty()) {
-      const centre = focusBox.getCenter(new THREE.Vector3())
-      const focusSize = focusBox.getSize(new THREE.Vector3())
-      const half = Math.max(0.17, Math.max(focusSize.x, focusSize.y, focusSize.z) * 0.75)
-      box.intersect(
-        new THREE.Box3(
-          centre.clone().addScalar(-half),
-          centre.clone().addScalar(half),
-        ),
-      )
-    }
-    const size = box.getSize(new THREE.Vector3())
-    box.expandByScalar(Math.max(0.03, Math.max(size.x, size.y, size.z) * 0.08))
     this.frameLockedBox(box, test.view)
   }
 
@@ -5416,19 +5386,25 @@ export class ThoraxScene {
         continue
       }
       // Surrounding soft tissue: muscles, ligaments, tendons, fascia, cartilage.
-      const showSoft = this.specialSoftTissue && (view === 'close' || view === 'full')
+      // Close view: right-side soft tissue only, faint, so the other leg and
+      // the tan ligament/fascia mass cannot cover the target (windlass).
+      const rightSide = name.endsWith('_r') || /_r\d+$/.test(name)
+      const showSoft =
+        this.specialSoftTissue &&
+        (view === 'full' || (view === 'close' && rightSide))
       mesh.visible = showSoft
       if (!showSoft) continue
       if (kind === 'muscle') {
         this.applyPalette(mat, MUSCLE_CONTEXT_FADE, { transparent: true, depthWrite: false })
-        mat.opacity = view === 'full' ? 0.35 : 0.12
+        mat.opacity = view === 'full' ? 0.25 : 0.1
         mesh.renderOrder = 2
       } else if (kind === 'cartilage') {
         this.applyPalette(mat, VIEW_CARTILAGE, { transparent: true, depthWrite: false })
+        mat.opacity = view === 'full' ? 0.6 : 0.35
         mesh.renderOrder = 4
       } else {
         this.applyPalette(mat, VIEW_TISSUE, { transparent: true, depthWrite: false })
-        mat.opacity = 0.55
+        mat.opacity = view === 'full' ? 0.4 : 0.22
         mesh.renderOrder = 6
       }
     }
@@ -5638,7 +5614,15 @@ export class ThoraxScene {
     }
     for (const pivot of this.studyPivots) pivot.updateMatrixWorld(true)
     this.clearStudySkins()
-    for (const home of this.studyHomes) home.parent.attach(home.mesh)
+    // A mesh claimed by two pivots (foot bones in the shank and foot pivots)
+    // records two homes; only the first is its real parent. Restoring every
+    // record left meshes parented to a removed pivot — the detached foot.
+    const restored = new Set<THREE.Mesh>()
+    for (const home of this.studyHomes) {
+      if (restored.has(home.mesh)) continue
+      restored.add(home.mesh)
+      home.parent.attach(home.mesh)
+    }
     this.studyHomes = []
     for (const pivot of this.studyPivots) pivot.removeFromParent()
     this.studyPivots = []
@@ -5714,6 +5698,9 @@ export class ThoraxScene {
     for (const [name, mesh] of this.meshByName) {
       if ((this.kindByName.get(name) ?? '') !== 'muscle') continue
       const highlighted = this.studyHighlight.has(name)
+      // Special tests: highlighted muscles stay put. Skinning them to the
+      // pivots dragged the gastrocnemius across the shin in Silfverskiöld.
+      if (highlighted && this.specialTest) continue
       if (!highlighted && !mesh.visible) continue
       mesh.updateWorldMatrix(true, false)
       const box = new THREE.Box3().setFromObject(mesh)
