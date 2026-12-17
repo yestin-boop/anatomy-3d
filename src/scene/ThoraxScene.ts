@@ -283,14 +283,6 @@ const VIEW_MUSCLE = {
   roughness: 0.72,
   metalness: 0.02,
 }
-/** Dark enough that a stack of context muscles cannot converge on the selected red. */
-const VIEW_MUSCLE_DIM = {
-  color: 0x5a3036,
-  emissive: 0x000000,
-  emissiveIntensity: 0,
-  roughness: 0.84,
-  metalness: 0.02,
-}
 const VIEW_MUSCLE_SELECTED = {
   color: 0xc45a5e,
   emissive: 0x4a1014,
@@ -340,7 +332,7 @@ const VIEW_TISSUE_XRAY = {
   opacity: 0.55,
 }
 const VIEW_DIM_OPACITY_BONE = 0.13
-const VIEW_DIM_OPACITY_MUSCLE = 0.42
+const VIEW_DIM_OPACITY_MUSCLE = 0.1
 /** Non-target muscles that sit in front of the quiz target. Low enough that a solid target still reads. */
 const OCCLUDER_OPACITY = 0.03
 
@@ -2333,7 +2325,7 @@ export class ThoraxScene {
       }
 
       if (kind === 'muscle') {
-        const pal = selected ? VIEW_MUSCLE_SELECTED : dim ? VIEW_MUSCLE_DIM : VIEW_MUSCLE
+        const pal = selected ? VIEW_MUSCLE_SELECTED : VIEW_MUSCLE
         mat.color.setHex(pal.color)
         mat.emissive.setHex(pal.emissive)
         mat.emissiveIntensity = pal.emissiveIntensity
