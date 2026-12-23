@@ -585,11 +585,11 @@ export const SPECIAL_TESTS: readonly SpecialTest[] = [
       { anchor: 'talus_r', end: 'center', meshes: [...FOOT, ...FOOT_SOFT], parent: 0 },
     ],
     keys: [
-      { u: 0, pose: [{}, {}], caption: 'Knee extended, foot at 90°' },
+      { u: 0, pose: [{}, { rot: [-20 * DEG, 0, 0] }], caption: 'Knee extended, foot at 90°' },
       { u: 0.25, pose: [{}, { rot: [-50 * DEG, 0, 0] }], caption: 'Dorsiflex with the knee straight — gastrocnemius on stretch' },
       { u: 0.5, pose: [{ rot: [45 * DEG, 0, 0] }, { rot: [-82 * DEG, 0, 0] }], caption: 'Flex the knee to relax the gastrocnemius' },
       { u: 0.78, pose: [{ rot: [45 * DEG, 0, 0] }, { rot: [-90 * DEG, 0, 0] }], caption: 'Dorsiflex again — more range implicates gastrocnemius' },
-      { u: 1, pose: [{}, {}], caption: 'Compare the two measurements' },
+      { u: 1, pose: [{}, { rot: [-20 * DEG, 0, 0] }], caption: 'Compare the two measurements' },
     ],
   },
   {

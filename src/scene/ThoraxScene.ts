@@ -5169,10 +5169,20 @@ export class ThoraxScene {
     this.studyHide = new Set()
     this.studyContext = new Set(test.context)
     this.buildSpecialPivots(test)
-    this.applySpecialPose(0)
-    this.applySpecialLook()
-    this.bindStudyMuscles()
-    this.bindSpecialTendon(test)
+    if (test.id === 'silfverskiold') {
+      // The Silfverskiold start pose is no longer the model rest pose, so bind
+      // the tendon (and record pivot rest) on the untouched rest pose first.
+      // Otherwise later steps deform the tendon from the rotated start.
+      this.applySpecialLook()
+      this.bindStudyMuscles()
+      this.bindSpecialTendon(test)
+      this.applySpecialPose(0)
+    } else {
+      this.applySpecialPose(0)
+      this.applySpecialLook()
+      this.bindStudyMuscles()
+      this.bindSpecialTendon(test)
+    }
     this.frameSpecial()
     this.applySpecialPose(0)
   }

@@ -808,7 +808,8 @@ html.touch-quiz .target-word {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0.08em;
+  /* Sit the dash on the baseline, just under the typed letters. */
+  bottom: -0.1em;
   height: 0.1em;
   border-radius: 1px;
   background: var(--text-primary);
