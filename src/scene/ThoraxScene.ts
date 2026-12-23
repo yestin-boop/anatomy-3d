@@ -527,6 +527,10 @@ export class ThoraxScene {
   /** Bones the selection attaches to, and a selected attachment's muscle. */
   private isolateKeep = new Set<string>()
   private selectionIncludesMuscle = false
+  /** Sites and footprint labels for the current View selection. Footprint labels wait for the attachment meshes. */
+  private pendingAttachmentSites: ViewAttachmentSite[] = []
+  private pendingFootprintLabels: { meshNames: string[]; text: string; kind?: 'origin' | 'insertion' }[] = []
+  private selectionMarkerGen = 0
   private viewSubjectFilter: ViewSubjectFilter = 'both'
   private muscleLayerFilter: MuscleLayerFilter = 'all'
   private cartilageVisible = true
@@ -1931,6 +1935,9 @@ export class ThoraxScene {
     this.controls.enablePan = false
     this.controls.minDistance = DEFAULT_MIN_DISTANCE
     this.viewSelected.clear()
+    this.pendingAttachmentSites = []
+    this.pendingFootprintLabels = []
+    this.selectionMarkerGen += 1
     this.clearViewMarkers()
     this.applyViewLighting(this.look === 'solid')
     this.spinning = shouldResumeIdleSpinOnMenuOrExitView({
@@ -1974,22 +1981,34 @@ export class ThoraxScene {
   ): void {
     this.viewSelected = new Set(meshNames ?? [])
     this.selectionIncludesMuscle = [...this.viewSelected].some((name) => this.kindByName.get(name) === 'muscle')
+    this.pendingAttachmentSites = attachments ?? []
+    this.pendingFootprintLabels = footprintLabels ?? []
+    const gen = ++this.selectionMarkerGen
     this.clearViewMarkers()
     if (!this.viewMode) return
     this.applyViewPresentation()
-    void this.ensureViewDrawnOrigins().then(() => {
-      if (!this.viewMode || this.disposed) return
-      this.applyViewPresentation()
-    })
-    if (this.viewSelected.size > 0 && attachments && attachments.length > 0) {
-      this.placeAttachmentMarkers(attachments)
-    }
-    if (this.viewSelected.size > 0 && footprintLabels) {
-      for (const label of footprintLabels) this.placeFootprintLabel(label.meshNames, label.text, label.kind ?? 'origin')
-    }
+    // Nearest-point labels use muscle and bone meshes that are already loaded.
+    // Packed footprint labels need the attachment patches, which a selection loads on demand.
+    this.placeStoredSelectionMarkers()
     // Paint immediately. Headless Chrome can stall requestAnimationFrame after a
     // screenshot, and a label only enters the page when the CSS2D pass runs.
     this.paintViewFrame()
+    void this.ensureViewDrawnOrigins().then(() => {
+      if (!this.viewMode || this.disposed || gen !== this.selectionMarkerGen) return
+      this.applyViewPresentation()
+      this.placeStoredSelectionMarkers()
+      this.paintViewFrame()
+    })
+  }
+
+  /** Place the current selection labels. Footprint labels skip until their patch meshes exist. */
+  private placeStoredSelectionMarkers(): void {
+    this.clearViewMarkers()
+    if (this.viewSelected.size === 0) return
+    if (this.pendingAttachmentSites.length > 0) this.placeAttachmentMarkers(this.pendingAttachmentSites)
+    for (const label of this.pendingFootprintLabels) {
+      this.placeFootprintLabel(label.meshNames, label.text, label.kind ?? 'origin')
+    }
   }
 
   /** One WebGL plus label pass, so a selection change is on screen before the next frame. */
@@ -2829,6 +2848,10 @@ export class ThoraxScene {
 
   async whenPoseSettled(): Promise<void> {
     await this.ensureViewDrawnOrigins()
+    if (this.viewMode && !this.disposed) {
+      this.placeStoredSelectionMarkers()
+      this.paintViewFrame()
+    }
     return new Promise((resolve) => {
       const start = performance.now()
       let settled = false

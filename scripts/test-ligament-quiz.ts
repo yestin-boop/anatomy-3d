@@ -186,6 +186,13 @@ assert.equal(attachmentLoad.includes('landmarks/manifest'), false, 'attachments 
 const enterView = scene.slice(scene.indexOf('async enterView'), scene.indexOf('exitView'))
 assert.equal(enterView.includes('ensureAttachmentsLoaded'), false, 'opening View does not wait on attachment films')
 assert.equal(enterView.includes('ensureLandmarksLoaded'), false, 'opening View does not wait on landmark discs')
+const setViewSelection = scene.slice(scene.indexOf('  setViewSelection('), scene.indexOf('  /** One WebGL plus label pass'))
+assert.ok(setViewSelection.includes('ensureViewDrawnOrigins'), 'a muscle selection loads the attachment films it draws')
+assert.ok(
+  setViewSelection.indexOf('ensureViewDrawnOrigins') < setViewSelection.lastIndexOf('placeStoredSelectionMarkers'),
+  'footprint labels are placed again after the attachment meshes exist',
+)
+assert.ok(scene.includes('placeFootprintLabel'), 'packed footprint labels stay on the attachment patches')
 assert.ok(enterView.includes('ensureMusclesLoaded'))
 assert.ok(enterView.includes('ensureTissueLoaded'))
 assert.equal(scene.includes('Warm muscles'), false)
