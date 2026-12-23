@@ -34,5 +34,8 @@ for (const row of BONE_LANDMARKS) {
 for (const id of ['landmark_spine_of_scapula','landmark_acromion','landmark_coracoid_process','landmark_greater_trochanter','landmark_ischial_tuberosity','landmark_tibial_tuberosity','landmark_deltoid_tuberosity']) {
   assert(BONE_LANDMARKS.some((r) => r.id === id), `${id} present`)
 }
+const scene = readFileSync(join(root, 'src/scene/ThoraxScene.ts'), 'utf8')
+assert(scene.includes("if (subject === 'landmarks') await this.ensureLandmarksLoaded()"), 'landmark drill loads landmark discs')
+assert(!scene.includes("subject === 'attachments' || subject === 'landmarks') await this.ensureOriginsLoaded()"), 'landmark drill does not share the attachment pack load')
 if (failed > 0) { console.error(`\n${failed} failed, ${passed} passed`); process.exit(1) }
 console.log(`bone landmarks: ${passed} passed`)

@@ -447,8 +447,10 @@ export class ThoraxScene {
   private tendonsLoading: Promise<void> | null = null
   private fasciaLoaded = false
   private fasciaLoading: Promise<void> | null = null
-  private originsLoaded = false
-  private originsLoading: Promise<void> | null = null
+  private attachmentsLoaded = false
+  private attachmentsLoading: Promise<void> | null = null
+  private landmarksLoaded = false
+  private landmarksLoading: Promise<void> | null = null
   private ankleLabelsWanted = false
   private ankleLabelGroup = new THREE.Group()
   private studyCase = false
@@ -686,7 +688,7 @@ export class ThoraxScene {
   private musclesLoading: Promise<void> | null = null
   private muscleUrls: string[] = []
   private cartilageUrls: string[] = []
-  private originUrls: string[] = []
+  private attachmentUrls: string[] = []
 
   async load(_ignoredThoraxUrl?: string): Promise<void> {
     const loader = new GLTFLoader()
@@ -696,6 +698,7 @@ export class ThoraxScene {
     this.kindByName.clear()
     this.musclesLoaded = false
     this.musclesLoading = null
+    this.muscleUrls = []
     this.ligamentsLoaded = false
     this.ligamentsLoading = null
     this.ligamentsInflated = false
@@ -703,19 +706,19 @@ export class ThoraxScene {
     this.tendonsLoading = null
     this.fasciaLoaded = false
     this.fasciaLoading = null
-    this.originsLoaded = false
-    this.originsLoading = null
+    this.attachmentsLoaded = false
+    this.attachmentsLoading = null
+    this.attachmentUrls = []
+    this.landmarksLoaded = false
+    this.landmarksLoading = null
 
     // thorax.glb and spine-360.glb are not in these manifests and are not fetched.
-    const [boneUrls, muscleUrls, cartilageUrls, originUrls] = await Promise.all([
+    // Muscle, attachment, and landmark manifests wait until a mode that draws them.
+    const [boneUrls, cartilageUrls] = await Promise.all([
       fetchManifest('models/extra/manifest.json'),
-      fetchManifest('models/extra/muscles/manifest.json'),
       fetchManifest('models/extra/cartilage/manifest.json'),
-      fetchManifest('models/extra/attachments/manifest.json'),
     ])
-    this.muscleUrls = muscleUrls
     this.cartilageUrls = cartilageUrls
-    this.originUrls = originUrls
 
     if (boneUrls.length === 0) {
       throw new Error('No skeleton meshes in /models/extra/manifest.json')
@@ -804,15 +807,18 @@ export class ThoraxScene {
   async ensureMusclesLoaded(): Promise<void> {
     if (this.musclesLoaded) return
     if (this.musclesLoading) return this.musclesLoading
-    if (this.muscleUrls.length === 0) {
-      this.musclesLoaded = true
-      return
-    }
     this.musclesLoading = this.loadMusclesInternal()
     await this.musclesLoading
   }
 
   private async loadMusclesInternal(): Promise<void> {
+    if (this.muscleUrls.length === 0) {
+      this.muscleUrls = await fetchManifest('models/extra/muscles/manifest.json')
+    }
+    if (this.muscleUrls.length === 0) {
+      this.musclesLoaded = true
+      return
+    }
     const loader = new GLTFLoader()
     await this.loadGroup(loader, this.muscleUrls, 'muscle', 'muscles', 'muscles')
     // Re-center once so muscle extents don't shift upright frame mid-session
@@ -940,8 +946,11 @@ export class ThoraxScene {
     if (subject === 'ligaments') {
       void this.ensureLigamentsLoaded().then(() => this.applySubjectVisibility())
     }
-    if (subject === 'attachments' || subject === 'landmarks') {
-      void this.ensureOriginsLoaded().then(() => this.applySubjectVisibility())
+    if (subject === 'attachments') {
+      void this.ensureAttachmentsLoaded().then(() => this.applySubjectVisibility())
+    }
+    if (subject === 'landmarks') {
+      void this.ensureLandmarksLoaded().then(() => this.applySubjectVisibility())
     }
     this.applySubjectVisibility()
   }
@@ -950,7 +959,8 @@ export class ThoraxScene {
     this.subject = subject
     if (subject === 'muscles') await this.ensureMusclesLoaded()
     if (subject === 'ligaments') await this.ensureLigamentsLoaded()
-    if (subject === 'attachments' || subject === 'landmarks') await this.ensureOriginsLoaded()
+    if (subject === 'attachments') await this.ensureAttachmentsLoaded()
+    if (subject === 'landmarks') await this.ensureLandmarksLoaded()
     this.applySubjectVisibility()
   }
 
@@ -1896,16 +1906,16 @@ export class ThoraxScene {
     this.controls.enablePan = true
     this.controls.screenSpacePanning = true
     this.applyViewLighting(true)
-    // Muscles, ligaments, tendons, fascia, and origin films are on this screen.
-    // The packs are independent, so one slow pack does not hold the others.
-    await Promise.all([
-      this.ensureMusclesLoaded(),
-      this.ensureTissueLoaded(),
-      this.ensureOriginsLoaded(),
-    ])
+    // Default View draws muscles, ligaments, tendons, and fascia.
+    // Attachment films and landmark discs wait until that filter or a selection shows them.
+    await Promise.all([this.ensureMusclesLoaded(), this.ensureTissueLoaded()])
     if (!this.viewMode || this.disposed) return
     this.applyViewPresentation()
     this.frameFullBody()
+    void this.ensureViewDrawnOrigins().then(() => {
+      if (!this.viewMode || this.disposed) return
+      this.applyViewPresentation()
+    })
   }
 
   exitView(): void {
@@ -1967,6 +1977,10 @@ export class ThoraxScene {
     this.clearViewMarkers()
     if (!this.viewMode) return
     this.applyViewPresentation()
+    void this.ensureViewDrawnOrigins().then(() => {
+      if (!this.viewMode || this.disposed) return
+      this.applyViewPresentation()
+    })
     if (this.viewSelected.size > 0 && attachments && attachments.length > 0) {
       this.placeAttachmentMarkers(attachments)
     }
@@ -2130,7 +2144,13 @@ export class ThoraxScene {
     if (opts.ligamentsVisible !== undefined) this.ligamentsVisible = opts.ligamentsVisible
     if (opts.tissueVisible !== undefined) this.tissueVisible = opts.tissueVisible
     if (opts.landmarksVisible !== undefined) this.landmarksVisible = opts.landmarksVisible
-    if (this.viewMode) this.applyViewPresentation()
+    if (this.viewMode) {
+      this.applyViewPresentation()
+      void this.ensureViewDrawnOrigins().then(() => {
+        if (!this.viewMode || this.disposed) return
+        this.applyViewPresentation()
+      })
+    }
   }
 
   setLook(look: MaterialLook): void {
@@ -2807,7 +2827,8 @@ export class ThoraxScene {
     this.refitFramedDistance()
   }
 
-  whenPoseSettled(): Promise<void> {
+  async whenPoseSettled(): Promise<void> {
+    await this.ensureViewDrawnOrigins()
     return new Promise((resolve) => {
       const start = performance.now()
       let settled = false
@@ -4193,12 +4214,46 @@ export class ThoraxScene {
     await this.fasciaLoading
   }
 
-  /** Origin films. The bone menu and the ligament drill do not draw them. */
-  private async ensureOriginsLoaded(): Promise<void> {
-    if (this.originsLoaded) return
-    if (this.originsLoading) return this.originsLoading
-    this.originsLoading = this.loadOriginsInternal()
-    await this.originsLoading
+  /** Attachment films. The bone menu, landmarks drill, and default View do not draw them. */
+  private async ensureAttachmentsLoaded(): Promise<void> {
+    if (this.attachmentsLoaded) return
+    if (this.attachmentsLoading) return this.attachmentsLoading
+    this.attachmentsLoading = this.loadAttachmentsInternal()
+    await this.attachmentsLoading
+  }
+
+  /** Landmark discs. The attachments drill and default View do not draw them. */
+  private async ensureLandmarksLoaded(): Promise<void> {
+    if (this.landmarksLoaded) return
+    if (this.landmarksLoading) return this.landmarksLoading
+    this.landmarksLoading = this.loadLandmarksInternal()
+    await this.landmarksLoading
+  }
+
+  /**
+   * View draws attachment films on the Attachments filter and on a selection
+   * that shows them. Landmark discs draw only on the Attachments filter.
+   */
+  async ensureViewDrawnOrigins(): Promise<void> {
+    if (!this.viewMode) return
+    const jobs: Promise<void>[] = []
+    if (this.viewNeedsAttachments()) jobs.push(this.ensureAttachmentsLoaded())
+    if (this.viewNeedsLandmarks()) jobs.push(this.ensureLandmarksLoaded())
+    if (jobs.length > 0) await Promise.all(jobs)
+  }
+
+  private viewNeedsAttachments(): boolean {
+    if (this.viewSubjectFilter === 'attachments') return true
+    if (!this.showAttachments || this.viewSelected.size === 0) return false
+    if (this.selectionIncludesMuscle) return true
+    for (const name of this.viewSelected) {
+      if (this.kindByName.get(name) === 'origin' && !name.startsWith('landmark_')) return true
+    }
+    return false
+  }
+
+  private viewNeedsLandmarks(): boolean {
+    return this.landmarksVisible && this.viewSubjectFilter === 'attachments'
   }
 
   private async loadLigamentsInternal(): Promise<void> {
@@ -4226,15 +4281,25 @@ export class ThoraxScene {
     this.fasciaLoaded = true
   }
 
-  private async loadOriginsInternal(): Promise<void> {
-    if (this.originUrls.length > 0) {
-      await this.loadGroup(new GLTFLoader(), this.originUrls, 'origin', 'attachments', 'bones')
+  private async loadAttachmentsInternal(): Promise<void> {
+    if (this.attachmentUrls.length === 0) {
+      this.attachmentUrls = await fetchManifest('models/extra/attachments/manifest.json')
     }
+    if (this.attachmentUrls.length > 0) {
+      await this.loadGroup(new GLTFLoader(), this.attachmentUrls, 'origin', 'attachments', 'bones')
+    }
+    this.attachmentsLoaded = true
+    if (this.disposed) return
+    if (this.viewMode) this.applyViewPresentation()
+    else this.applySubjectVisibility()
+  }
+
+  private async loadLandmarksInternal(): Promise<void> {
     const landmarkUrls = await fetchManifest('models/extra/landmarks/manifest.json')
     if (landmarkUrls.length > 0) {
       await this.loadGroup(new GLTFLoader(), landmarkUrls, 'origin', 'landmarks', 'bones')
     }
-    this.originsLoaded = true
+    this.landmarksLoaded = true
     if (this.disposed) return
     if (this.viewMode) this.applyViewPresentation()
     else this.applySubjectVisibility()
