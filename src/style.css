@@ -808,7 +808,8 @@ html.touch-quiz .target-word {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0.08em;
+  /* Sit the dash on the baseline, just under the typed letters. */
+  bottom: -0.1em;
   height: 0.1em;
   border-radius: 1px;
   background: var(--text-primary);
@@ -3368,3 +3369,64 @@ html.book-read .target-word .tw-caret::after {
   background: var(--sheet-ink);
   box-shadow: none;
 }
+
+/* Special-test animations panel */
+.special-panel { max-height: min(82vh, 760px); }
+.special-body { max-height: none; }
+html.study-quiet .special-panel {
+  max-height: min(82vh, 760px);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-case);
+  backdrop-filter: blur(20px) saturate(140%);
+  padding: var(--space-4);
+}
+html.study-quiet .special-body { max-height: none; }
+.special-caption, .special-views { flex: 0 0 auto; }
+@media (max-width: 900px) {
+  .special-panel, html.study-quiet .special-panel { max-height: min(62vh, 560px); }
+}
+.special-caption {
+  margin: var(--space-2) 0 0;
+  font-size: var(--type-label);
+  font-weight: 600;
+  color: var(--text-secondary);
+  min-height: 1.2em;
+}
+.special-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+.special-views[hidden] { display: none !important; }
+.special-group {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: var(--type-caption);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.special-items { display: flex; flex-direction: column; gap: var(--space-1); }
+.special-item {
+  appearance: none;
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm, 10px);
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-primary);
+  font: 600 var(--type-label)/1.25 var(--font);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.special-item small { font-weight: 400; color: var(--text-secondary); }
+/* Phone list: drop the intro paragraph so more than one test name shows
+   when the list opens. The desktop list keeps its intro. */
+@media (max-width: 900px) {
+  .special-panel .special-body > p:first-child { display: none; }
+  .special-panel .special-body > .special-group:first-of-type { margin-top: 0; }
+}
+.special-item--on { border-color: var(--accent); }

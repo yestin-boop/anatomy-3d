@@ -94,6 +94,11 @@ import {
 } from '../data/lisfrancInjury'
 import { classifyStudyMesh, type StudyFocus } from '../data/muscleActions'
 import {
+  specialPoseAt,
+  type SpecialTest,
+  type SpecialViewMode,
+} from '../data/specialTests'
+import {
   ACL_CONTEXT_BONES,
   ACL_JOINT_FRACTION,
   ACL_MEDIAL_MENISCUS,
@@ -283,14 +288,6 @@ const VIEW_MUSCLE = {
   roughness: 0.72,
   metalness: 0.02,
 }
-/** Dark enough that a stack of context muscles cannot converge on the selected red. */
-const VIEW_MUSCLE_DIM = {
-  color: 0x5a3036,
-  emissive: 0x000000,
-  emissiveIntensity: 0,
-  roughness: 0.84,
-  metalness: 0.02,
-}
 const VIEW_MUSCLE_SELECTED = {
   color: 0xc45a5e,
   emissive: 0x4a1014,
@@ -340,7 +337,7 @@ const VIEW_TISSUE_XRAY = {
   opacity: 0.55,
 }
 const VIEW_DIM_OPACITY_BONE = 0.13
-const VIEW_DIM_OPACITY_MUSCLE = 0.42
+const VIEW_DIM_OPACITY_MUSCLE = 0.1
 /** Non-target muscles that sit in front of the quiz target. Low enough that a solid target still reads. */
 const OCCLUDER_OPACITY = 0.03
 
@@ -477,6 +474,15 @@ export class ThoraxScene {
     pivotB: Int16Array
     t: Float32Array
   }> = []
+  /** Special-test animation stage. Shares the study pivots and muscle seating. */
+  private specialTest: SpecialTest | null = null
+  private specialView: SpecialViewMode = 'close'
+  private specialSoftTissue = true
+  private specialMotion: { t: number; duration: number; playing: boolean } | null = null
+  private specialU = 0
+  private specialCaption = ''
+  /** Called when the procedure phase caption changes during playback. */
+  onSpecialCaption: ((caption: string) => void) | null = null
   private studyHighlight = new Set<string>()
   private studyQuiet = new Set<string>()
   private studyHide = new Set<string>()
@@ -1672,6 +1678,7 @@ export class ThoraxScene {
     this.tickViewFrame(dt)
     this.tickAnkleMotion(dt)
     this.tickStudyMotion(dt)
+    this.tickSpecialMotion(dt)
     this.controls.update()
     this.applyFramingOffset()
     this.ensureSideViews()
@@ -2333,7 +2340,7 @@ export class ThoraxScene {
       }
 
       if (kind === 'muscle') {
-        const pal = selected ? VIEW_MUSCLE_SELECTED : dim ? VIEW_MUSCLE_DIM : VIEW_MUSCLE
+        const pal = selected ? VIEW_MUSCLE_SELECTED : VIEW_MUSCLE
         mat.color.setHex(pal.color)
         mat.emissive.setHex(pal.emissive)
         mat.emissiveIntensity = pal.emissiveIntensity
@@ -5071,7 +5078,9 @@ export class ThoraxScene {
   }
 
   exitStudyCase(): void {
-    if (!this.studyCase && this.studyPivots.length === 0) return
+    if (!this.studyCase && this.studyPivots.length === 0 && !this.specialTest) return
+    this.specialTest = null
+    this.specialMotion = null
     this.clearStudyPivots()
     this.studyCase = false
     this.studyCue = 'none'
@@ -5126,6 +5135,353 @@ export class ThoraxScene {
     this.studyMotionU = u
     this.applyStudyPose(limbPoseAt(this.studyCue, u))
     this.applyStudyLook()
+  }
+
+
+  /** Enter the special-test stage: muscles, ligaments, tendons and fascia loaded. */
+  async enterSpecialTests(): Promise<void> {
+    this.studyCase = true
+    this.spinning = false
+    this.spin.rotation.y = 0
+    this.viewMode = false
+    this.targetIds = new Set()
+    this.controls.enablePan = true
+    this.controls.screenSpacePanning = true
+    this.controls.minDistance = VIEW_MIN_DISTANCE
+    await Promise.all([this.ensureMusclesLoaded(), this.ensureTissueLoaded()])
+  }
+
+  isSpecialTest(): boolean {
+    return this.specialTest !== null
+  }
+
+  /** Pose the existing right-side meshes for one special test and frame it. */
+  setSpecialTest(test: SpecialTest, view: SpecialViewMode, softTissue: boolean): void {
+    if (!this.studyCase) return
+    this.clearStudyPivots()
+    this.specialMotion = null
+    this.specialTest = test
+    this.specialView = view
+    this.specialSoftTissue = softTissue
+    this.studyCue = 'none'
+    this.studyHighlight = new Set(test.highlight)
+    this.studyQuiet = new Set()
+    this.studyHide = new Set()
+    this.studyContext = new Set(test.context)
+    this.buildSpecialPivots(test)
+    if (test.id === 'silfverskiold') {
+      // The Silfverskiold start pose is no longer the model rest pose, so bind
+      // the tendon (and record pivot rest) on the untouched rest pose first.
+      // Otherwise later steps deform the tendon from the rotated start.
+      this.applySpecialLook()
+      this.bindStudyMuscles()
+      this.bindSpecialTendon(test)
+      this.applySpecialPose(0)
+    } else {
+      this.applySpecialPose(0)
+      this.applySpecialLook()
+      this.bindStudyMuscles()
+      this.bindSpecialTendon(test)
+    }
+    this.frameSpecial()
+    this.applySpecialPose(0)
+  }
+
+  /**
+   * Silfverskiöld: the Achilles tendon is one rigid mesh. Parented to the foot
+   * it swung off the calf whenever the foot dorsiflexed. Bind its lower end to
+   * the heel (foot pivot) and its upper part to the shank, blending between,
+   * so it stays on the heel and along the back of the leg.
+   */
+  private bindSpecialTendon(test: SpecialTest): void {
+    if (test.id !== 'silfverskiold' || this.studyPivots.length < 2) return
+    const mesh = this.meshByName.get('calcaneal_r')
+    if (!mesh) return
+    const pos = mesh.geometry.getAttribute('position')
+    if (!pos || pos.count < 3) return
+    mesh.updateWorldMatrix(true, false)
+    const count = pos.count
+    const restWorld = new Float32Array(count * 3)
+    const pivotA = new Int16Array(count)
+    const pivotB = new Int16Array(count)
+    const blend = new Float32Array(count)
+    const ys = new Float32Array(count)
+    const v = new THREE.Vector3()
+    let minY = Infinity
+    let maxY = -Infinity
+    for (let i = 0; i < count; i += 1) {
+      v.fromBufferAttribute(pos, i)
+      mesh.localToWorld(v)
+      restWorld[i * 3] = v.x
+      restWorld[i * 3 + 1] = v.y
+      restWorld[i * 3 + 2] = v.z
+      ys[i] = v.y
+      minY = Math.min(minY, v.y)
+      maxY = Math.max(maxY, v.y)
+    }
+    const span = Math.max(maxY - minY, 1e-4)
+    for (let i = 0; i < count; i += 1) {
+      const h = ((ys[i] ?? minY) - minY) / span
+      // Foot pivot is 1, shank pivot is 0.
+      pivotA[i] = 1
+      pivotB[i] = 0
+      blend[i] = h <= 0.12 ? 0 : h >= 0.42 ? 1 : (h - 0.12) / 0.3
+    }
+    const original = mesh.geometry
+    const clone = original.clone()
+    mesh.geometry = clone
+    this.studySkins.push({ mesh, original, clone, restWorld, pivotA, pivotB, t: blend })
+  }
+
+  /** Change close / isolate / only-bone / full and soft-tissue visibility. */
+  setSpecialView(view: SpecialViewMode, softTissue: boolean): void {
+    if (!this.specialTest) return
+    this.specialView = view
+    this.specialSoftTissue = softTissue
+    this.applySpecialLook()
+    this.frameSpecial()
+  }
+
+  /** Play the procedure from setup to release (about 4 seconds). */
+  replaySpecialTest(): void {
+    if (!this.specialTest) return
+    this.specialU = 0
+    this.specialMotion = { t: 0, duration: 4, playing: true }
+    this.applySpecialPose(0)
+  }
+
+  /** Hold the procedure at unit time u. Used by QA screenshots. */
+  holdSpecialTest(u: number): void {
+    if (!this.specialTest) return
+    this.specialMotion = null
+    this.applySpecialPose(u)
+  }
+
+  getSpecialReport(): {
+    active: boolean
+    testId: string | null
+    view: SpecialViewMode
+    softTissue: boolean
+    playing: boolean
+    u: number
+    caption: string
+    highlighted: string[]
+    visibleHighlight: string[]
+    camera: { x: number; y: number; z: number }
+    target: { x: number; y: number; z: number }
+  } {
+    const round = (v: THREE.Vector3) => ({
+      x: +v.x.toFixed(4),
+      y: +v.y.toFixed(4),
+      z: +v.z.toFixed(4),
+    })
+    return {
+      active: this.specialTest !== null,
+      testId: this.specialTest?.id ?? null,
+      view: this.specialView,
+      softTissue: this.specialSoftTissue,
+      playing: Boolean(this.specialMotion?.playing),
+      u: +this.specialU.toFixed(4),
+      caption: this.specialCaption,
+      highlighted: [...(this.specialTest?.highlight ?? [])],
+      visibleHighlight: (this.specialTest?.highlight ?? []).filter(
+        (name) => this.meshByName.get(name)?.visible,
+      ),
+      camera: round(this.camera.position),
+      target: round(this.controls.target),
+    }
+  }
+
+  private buildSpecialPivots(test: SpecialTest): void {
+    const built: THREE.Group[] = []
+    for (const spec of test.pivots) {
+      const world = this.anchorPoint(spec.anchor, spec.end, spec.midline ?? 0)
+      const pivot = new THREE.Group()
+      pivot.name = `special-pivot-${built.length}`
+      pivot.rotation.order = 'XYZ'
+      pivot.userData.seatBones = spec.meshes
+      const parent =
+        spec.parent !== undefined && built[spec.parent] ? built[spec.parent]! : this.spin
+      parent.add(pivot)
+      parent.updateMatrixWorld(true)
+      if (world) pivot.position.copy(parent.worldToLocal(world.clone()))
+      pivot.userData.restPosition = pivot.position.clone()
+      pivot.updateMatrixWorld(true)
+      for (const name of spec.meshes) {
+        const mesh = this.meshByName.get(name)
+        const meshParent = mesh?.parent
+        if (!mesh || !meshParent || meshParent === pivot) continue
+        this.studyHomes.push({ mesh, parent: meshParent })
+        pivot.attach(mesh)
+      }
+      this.studyPivots.push(pivot)
+      built.push(pivot)
+    }
+  }
+
+  private applySpecialPose(u: number): void {
+    const test = this.specialTest
+    if (!test) return
+    this.specialU = u
+    const { pose, caption } = specialPoseAt(test, u)
+    pose.forEach((t, i) => {
+      const pivot = this.studyPivots[i]
+      if (!pivot) return
+      pivot.rotation.set(t.rot[0], t.rot[1], t.rot[2])
+      const rest = pivot.userData.restPosition as THREE.Vector3 | undefined
+      if (rest) {
+        // Move is in body axes; the pivot parent carries the upright pose,
+        // so convert through the parent's world rotation only.
+        const parent = pivot.parent
+        const offset = new THREE.Vector3(t.move[0], t.move[1], t.move[2])
+        if (parent) {
+          parent.updateMatrixWorld(true)
+          const q = new THREE.Quaternion()
+          parent.getWorldQuaternion(q)
+          offset.applyQuaternion(q.invert())
+        }
+        pivot.position.copy(rest).add(offset)
+      }
+    })
+    this.deformStudyMuscles()
+    if (caption !== this.specialCaption) {
+      this.specialCaption = caption
+      this.onSpecialCaption?.(caption)
+    }
+  }
+
+  private tickSpecialMotion(dt: number): void {
+    const motion = this.specialMotion
+    if (!motion?.playing || !this.specialTest) return
+    motion.t += dt
+    const u = Math.min(1, motion.t / motion.duration)
+    this.applySpecialPose(u)
+    if (u >= 1) motion.playing = false
+  }
+
+  private frameSpecial(): void {
+    const test = this.specialTest
+    if (!test) return
+    if (this.specialView === 'full') {
+      this.holdUserOrbit = false
+      this.spinning = false
+      this.spin.rotation.y = 0
+      this.studyFrameLocked = false
+      this.frameFullBody()
+      return
+    }
+    // Close view centres on the target structure with a fixed half-extent,
+    // sampled across the procedure so the moving target stays in frame.
+    // (Framing the whole frame list pulled patellar grind / Ober / Thompson
+    // back to a small whole leg.)
+    const focusName = test.focus ?? test.highlight[0] ?? 'patella_r'
+    const half = test.focusHalf ?? 0.16
+    const box = new THREE.Box3()
+    for (const key of test.keys) {
+      this.applySpecialPose(key.u)
+      if (test.frameParts) {
+        for (const name of test.frameParts) {
+          const part = this.meshByName.get(name)
+          if (!part) continue
+          part.updateWorldMatrix(true, false)
+          box.expandByObject(part)
+        }
+        continue
+      }
+      const mesh = this.meshByName.get(focusName)
+      if (!mesh) continue
+      mesh.updateWorldMatrix(true, false)
+      const centre = new THREE.Box3().setFromObject(mesh).getCenter(new THREE.Vector3())
+      box.union(
+        new THREE.Box3(centre.clone().addScalar(-half), centre.clone().addScalar(half)),
+      )
+    }
+    if (test.frameParts && !box.isEmpty()) {
+      const size = box.getSize(new THREE.Vector3())
+      box.expandByScalar(Math.max(0.02, Math.max(size.x, size.y, size.z) * 0.08))
+    }
+    this.applySpecialPose(this.specialU)
+    if (box.isEmpty()) return
+    this.frameLockedBox(box, test.view)
+  }
+
+  /**
+   * Close: target lit, context bones solid, surroundings faded.
+   * Isolate: target and its bones only. Only bone: bones, no soft tissue.
+   * Full: whole body, target lit. Soft tissue toggles muscle/tissue context
+   * in close and full views. Attachment films and landmark discs stay hidden
+   * here; the View controls that govern them are unchanged.
+   */
+  private applySpecialLook(): void {
+    const test = this.specialTest
+    if (!test) return
+    const highlight = new Set(test.highlight)
+    const context = new Set(test.context)
+    const view = this.specialView
+    for (const [name, mat] of this.materials) {
+      const mesh = this.meshByName.get(name)
+      if (!mesh) continue
+      const kind = this.kindByName.get(name) ?? 'bone'
+      if (kind === 'origin' || name === 'diaphragm') {
+        mesh.visible = false
+        continue
+      }
+      if (highlight.has(name)) {
+        mesh.visible = view !== 'only-bone' || kind === 'bone'
+        const pal =
+          kind === 'muscle'
+            ? MUSCLE_TARGET
+            : kind === 'cartilage'
+              ? VIEW_CARTILAGE_SELECTED
+              : isTissueKind(kind)
+                ? VIEW_TISSUE_SELECTED
+                : VIEW_BONE_SELECTED
+        this.applyPalette(mat, pal, { transparent: false, depthWrite: true })
+        mesh.renderOrder = 10
+        continue
+      }
+      if (kind === 'bone') {
+        if (test.hideLeft && view === 'close' && name.endsWith('_l')) {
+          mesh.visible = false
+          continue
+        }
+        if (context.has(name) || view === 'full') {
+          mesh.visible = true
+          this.applyPalette(mat, VIEW_BONE, { transparent: false, depthWrite: true })
+          mesh.renderOrder = 2
+        } else if (view === 'isolate' || view === 'only-bone') {
+          mesh.visible = false
+        } else {
+          mesh.visible = true
+          this.applyPalette(mat, BONE_CONTEXT_FADE, { transparent: true, depthWrite: false })
+          mat.opacity = 0.07
+          mesh.renderOrder = 0
+        }
+        continue
+      }
+      // Surrounding soft tissue: muscles, ligaments, tendons, fascia, cartilage.
+      // Close view: right-side soft tissue only, faint, so the other leg and
+      // the tan ligament/fascia mass cannot cover the target (windlass).
+      const rightSide = name.endsWith('_r') || /_r\d+$/.test(name)
+      const showSoft =
+        this.specialSoftTissue &&
+        (view === 'full' || (view === 'close' && rightSide))
+      mesh.visible = showSoft
+      if (!showSoft) continue
+      if (kind === 'muscle') {
+        this.applyPalette(mat, MUSCLE_CONTEXT_FADE, { transparent: true, depthWrite: false })
+        mat.opacity = view === 'full' ? 0.25 : 0.1
+        mesh.renderOrder = 2
+      } else if (kind === 'cartilage') {
+        this.applyPalette(mat, VIEW_CARTILAGE, { transparent: true, depthWrite: false })
+        mat.opacity = view === 'full' ? 0.6 : 0.35
+        mesh.renderOrder = 4
+      } else {
+        this.applyPalette(mat, VIEW_TISSUE, { transparent: true, depthWrite: false })
+        mat.opacity = view === 'full' ? 0.4 : 0.22
+        mesh.renderOrder = 6
+      }
+    }
   }
 
   pickStudy(clientX: number, clientY: number): { hit: string; meshName: string } | null {
@@ -5325,10 +5681,22 @@ export class ThoraxScene {
   private clearStudyPivots(): void {
     this.studyMotion = null
     this.studyMotionU = 0
-    for (const pivot of this.studyPivots) pivot.rotation.set(0, 0, 0)
+    for (const pivot of this.studyPivots) {
+      pivot.rotation.set(0, 0, 0)
+      const rest = pivot.userData.restPosition as THREE.Vector3 | undefined
+      if (rest) pivot.position.copy(rest)
+    }
     for (const pivot of this.studyPivots) pivot.updateMatrixWorld(true)
     this.clearStudySkins()
-    for (const home of this.studyHomes) home.parent.attach(home.mesh)
+    // A mesh claimed by two pivots (foot bones in the shank and foot pivots)
+    // records two homes; only the first is its real parent. Restoring every
+    // record left meshes parented to a removed pivot — the detached foot.
+    const restored = new Set<THREE.Mesh>()
+    for (const home of this.studyHomes) {
+      if (restored.has(home.mesh)) continue
+      restored.add(home.mesh)
+      home.parent.attach(home.mesh)
+    }
     this.studyHomes = []
     for (const pivot of this.studyPivots) pivot.removeFromParent()
     this.studyPivots = []
@@ -5383,7 +5751,7 @@ export class ThoraxScene {
   private bindStudyMuscles(): void {
     this.clearStudySkins()
     this.studySeatCount = { skins: 0, rides: 0 }
-    if (this.studyCue === 'none' || this.studyPivots.length === 0) return
+    if ((this.studyCue === 'none' && !this.specialTest) || this.studyPivots.length === 0) return
     const moving = new Set<string>()
     for (const pivot of this.studyPivots) {
       const bones = pivot.userData.seatBones as readonly string[] | undefined
@@ -5404,6 +5772,9 @@ export class ThoraxScene {
     for (const [name, mesh] of this.meshByName) {
       if ((this.kindByName.get(name) ?? '') !== 'muscle') continue
       const highlighted = this.studyHighlight.has(name)
+      // Special tests: highlighted muscles stay put. Skinning them to the
+      // pivots dragged the gastrocnemius across the shin in Silfverskiöld.
+      if (highlighted && this.specialTest) continue
       if (!highlighted && !mesh.visible) continue
       mesh.updateWorldMatrix(true, false)
       const box = new THREE.Box3().setFromObject(mesh)

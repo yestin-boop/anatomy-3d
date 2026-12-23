@@ -78,7 +78,7 @@ assert(rehabBlock.includes('data-region="thigh"') && rehabBlock.includes('>Grade
 assert(rehabBlock.includes('data-region="knee"') && rehabBlock.includes('>ACL rupture<'), 'ACL stays in Knee')
 const rehabRegions = [...rehabBlock.matchAll(/data-region="([^"]+)"/g)].map((match) => match[1])
 assert(
-  rehabRegions.join('|') === 'prevention|ankle-foot|thigh|knee',
+  rehabRegions.join('|') === 'prevention|ankle-foot|thigh|special-tests|knee',
   `Rehab groups are unchanged, got ${rehabRegions.join('|')}`,
 )
 
