@@ -1841,6 +1841,11 @@ specialReplay.addEventListener('click', () => {
   scene.replaySpecialTest()
 })
 
+function closeSpecialTests(): void {
+  specialPanel.hidden = true
+  specialActive = false
+}
+
 function showMenu(): void {
   if (state.caseActive || scene.isAnkleCase() || scene.isStudyCase() || scene.isKneeCase()) {
     scene.exitAnkleCase()
@@ -1863,8 +1868,7 @@ function showMenu(): void {
   state.revealing = false
   state.missed = false
   casePanel.hidden = true
-  specialPanel.hidden = true
-  specialActive = false
+  closeSpecialTests()
   menuOverlay.hidden = false
   playHud.hidden = true
   viewPanel.hidden = true
@@ -2762,6 +2766,7 @@ async function startView(): Promise<void> {
     document.documentElement.classList.remove('ankle-case', 'study-quiet', 'case-learn', 'book-read')
     casePanel.hidden = true
   }
+  closeSpecialTests()
   statusEl.style.display = ''
   statusEl.classList.remove('error')
   statusEl.textContent = 'Loading study model…'
@@ -2802,6 +2807,7 @@ async function startView(): Promise<void> {
     tissueVisible: viewTissueVisible,
     landmarksVisible: viewLandmarksVisible,
   })
+    await scene.ensureViewDrawnOrigins()
   } catch (err) {
     console.error(err)
     statusEl.classList.add('error')
@@ -3602,9 +3608,16 @@ document.querySelectorAll<HTMLButtonElement>('[data-subject]').forEach((btn) => 
     if (!next || next === state.subject) return
     state.subject = next
     void (async () => {
-      if (next === 'muscles') {
+      if (next === 'muscles' || next === 'ligaments' || next === 'attachments' || next === 'landmarks') {
         statusEl.style.display = ''
-        statusEl.textContent = 'Loading muscles…'
+        statusEl.textContent =
+          next === 'muscles'
+            ? 'Loading muscles…'
+            : next === 'ligaments'
+              ? 'Loading ligaments…'
+              : next === 'landmarks'
+                ? 'Loading landmarks…'
+                : 'Loading attachments…'
         statusEl.classList.remove('error')
       }
       await scene.setSubjectAsync(next)
@@ -6222,6 +6235,7 @@ async function qaShowQuiz(
     document.documentElement.classList.remove('ankle-case', 'study-quiet', 'case-learn', 'book-read')
     casePanel.hidden = true
   }
+  closeSpecialTests()
   if (state.viewing) {
     scene.exitView()
     state.viewing = false

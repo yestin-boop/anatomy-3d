@@ -166,6 +166,35 @@ assert.equal(ligamentLoad.includes('tendons/manifest'), false)
 assert.equal(ligamentLoad.includes('tissue/manifest'), false)
 assert.ok(scene.includes('this.ensureTendonsLoaded()'))
 assert.ok(main.includes("setSubjectAsync('attachments')"))
+assert.ok(scene.includes("setSubjectAsync(subject: 'bones' | 'muscles' | 'attachments' | 'ligaments' | 'landmarks')"))
+assert.ok(scene.includes("if (subject === 'attachments') await this.ensureAttachmentsLoaded()"))
+assert.ok(scene.includes("if (subject === 'landmarks') await this.ensureLandmarksLoaded()"))
+const firstLoad = scene.slice(scene.indexOf('async load('), scene.indexOf('private async ingestGlb'))
+assert.equal(firstLoad.includes('muscles/manifest'), false, 'first screen does not fetch the muscle manifest')
+assert.equal(firstLoad.includes('attachments/manifest'), false, 'first screen does not fetch the attachment manifest')
+assert.equal(firstLoad.includes('landmarks/manifest'), false, 'first screen does not fetch the landmark manifest')
+const landmarkLoad = scene.slice(
+  scene.indexOf('private async loadLandmarksInternal'),
+  scene.indexOf('private inflateLoadedLigaments'),
+)
+assert.equal(landmarkLoad.includes('attachments/manifest'), false, 'landmarks drill does not load attachment films')
+const attachmentLoad = scene.slice(
+  scene.indexOf('private async loadAttachmentsInternal'),
+  scene.indexOf('private async loadLandmarksInternal'),
+)
+assert.equal(attachmentLoad.includes('landmarks/manifest'), false, 'attachments drill does not load landmark discs')
+const enterView = scene.slice(scene.indexOf('async enterView'), scene.indexOf('exitView'))
+assert.equal(enterView.includes('ensureAttachmentsLoaded'), false, 'opening View does not wait on attachment films')
+assert.equal(enterView.includes('ensureLandmarksLoaded'), false, 'opening View does not wait on landmark discs')
+const setViewSelection = scene.slice(scene.indexOf('  setViewSelection('), scene.indexOf('  /** One WebGL plus label pass'))
+assert.ok(setViewSelection.includes('ensureViewDrawnOrigins'), 'a muscle selection loads the attachment films it draws')
+assert.ok(
+  setViewSelection.indexOf('ensureViewDrawnOrigins') < setViewSelection.lastIndexOf('placeStoredSelectionMarkers'),
+  'footprint labels are placed again after the attachment meshes exist',
+)
+assert.ok(scene.includes('placeFootprintLabel'), 'packed footprint labels stay on the attachment patches')
+assert.ok(enterView.includes('ensureMusclesLoaded'))
+assert.ok(enterView.includes('ensureTissueLoaded'))
 assert.equal(scene.includes('Warm muscles'), false)
 assert.equal(startButtonLabel(24, 'ligaments'), 'Start · 24 ligaments')
 assert.equal(startButtonLabel(1, 'ligaments'), 'Start · 1 ligament')
